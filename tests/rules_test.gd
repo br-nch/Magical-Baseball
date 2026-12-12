@@ -1,0 +1,136 @@
+extends SceneTree
+## Headless checks for the baseball rules around balls in play and baserunning.
+## godot --headless --fixed-fps 60 -s tests/rules_test.gd
+
+var m: MatchController
+var fails := 0
+var frames := 0
+
+
+func _initialize() -> void:
+	m = _new_match()
+
+
+func _new_match() -> MatchController:
+	var away := RosterFactory.generic_team("Away", "AWY", Color.RED, Color.WHITE, 11)
+	var home := RosterFactory.generic_team("Home", "HOM", Color.GREEN, Color.WHITE, 22)
+	var mc := MatchController.new()
+	var sources: Array[InputSource] = [InputSource.new(), InputSource.new()]
+	mc.setup(away, home, SandlotPark.new(), 3, sources)
+	root.add_child(mc)
+	return mc
+
+
+func _check(name: String, ok: bool, detail := "") -> void:
+	print("%s %s %s" % ["ok  " if ok else "FAIL", name, detail])
+	if not ok:
+		fails += 1
+
+
+## Put runners on the given bases with `outs` and respawn them for a fresh pitch.
+func _set_situation(bases: Array, outs: int, strikes := 0) -> void:
+	m.state.bases = bases
+	m.state.outs = outs
+	m.state.strikes = strikes
+	m._begin_pitch()
+
+
+func _hit(speed: float, launch: float, spray: float, bunt := false) -> void:
+	m.play_was_bunt = bunt
+	m.plate_pos = Vector3(0, 0.8, 0)
+	m._launch_hit({"speed": speed, "launch": launch, "spray": spray, "quality": 0.5})
+
+
+func _process(_dt: float) -> bool:
+	frames += 1
+	if frames < 5:
+		return false
+	_run()
+	print("FAILS: %d" % fails)
+	quit(1 if fails else 0)
+	return true
+
+
+func _run() -> void:
+	# infield fly: pop-up with runners on 1st and 2nd, nobody out
+	_set_situation([0, 1, -1], 0)
+	_hit(17.0, 72.0, 8.0)
+	_check("infield fly declared", m.infield_fly, "land=%s" % m.ball.predict_landing())
+	_check("infield fly: batter out", m.state.outs == 1)
+	var forced := false
+	for r in m.runners:
+		if r.live() and r.forced:
+			forced = true
+	_check("infield fly: runners not forced", not forced)
+	# foul takes it back
+	m._foul_ball()
+	_check("infield fly, foul: out taken back", m.state.outs == 0)
+
+	# not with two outs
+	_set_situation([0, 1, -1], 2)
+	_hit(17.0, 72.0, 8.0)
+	_check("no infield fly with two outs", not m.infield_fly)
+	# not with only a runner on first
+	_set_situation([0, -1, -1], 0)
+	_hit(17.0, 72.0, 8.0)
+	_check("no infield fly with only first occupied", not m.infield_fly)
+	# not on a line drive
+	_set_situation([0, 1, -1], 0)
+	_hit(22.0, 15.0, 8.0)
+	_check("no infield fly on a liner", not m.infield_fly)
+
+	# foul bunt with two strikes is a strikeout
+	_set_situation([-1, -1, -1], 0, 2)
+	_hit(5.0, -3.0, 70.0, true)
+	m._foul_ball()
+	_check("two-strike foul bunt: strikeout", m.state.outs == 1 and m.state.strikes == 0)
+	_set_situation([-1, -1, -1], 0, 2)
+	_hit(20.0, 20.0, 70.0)
+	m._foul_ball()
+	_check("two-strike foul swing: still alive", m.state.outs == 0 and m.state.strikes == 2)
+
+	# runner passing the runner ahead is out
+	_set_situation([0, -1, -1], 0)
+	_hit(15.0, -5.0, -10.0)
+	var lead: Runner
+	var trail: Runner
+	for r in m.runners:
+		if r.is_batter:
+			trail = r
+		else:
+			lead = r
+	lead.base_from = 1
+	lead.heading = 2
+	lead.position = m.base_pos(1).lerp(m.base_pos(2), 0.1)
+	trail.base_from = 1
+	trail.heading = 2
+	trail.position = m.base_pos(1).lerp(m.base_pos(2), 0.3)
+	m._check_passing()
+	_check("passing runner is out", trail.out and not lead.out)
+
+	# fair batted ball hits a runner off the base
+	_set_situation([0, -1, -1], 0)
+	_hit(15.0, -5.0, 20.0)
+	var on_first: Runner
+	for r in m.runners:
+		if not r.is_batter:
+			on_first = r
+	on_first.position = m.base_pos(1).lerp(m.base_pos(2), 0.2)
+	m.ball.position = Vector3(on_first.position.x, 0.3, on_first.position.z)
+	var hit := m._check_runner_hit()
+	_check("runner hit by batted ball is out", hit and on_first.out and m.state.outs == 1)
+	_check("batter awarded first", m.state.bases[0] != -1 and m.state.bases[1] == -1, str(m.state.bases))
+
+	# walk-off single with the bases loaded: only the winning run counts
+	m.state.top = false
+	m.state.inning = m.state.innings_total
+	m.state.score = [3, 5]
+	m.last_play_hr = false
+	m._after_play()
+	_check("walk-off: only the winning run counts", m.state.score[1] == 4, str(m.state.score))
+
+	# fielders stay out of the yards beyond the foul boundary
+	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))
+	_check("fielder clamped inside the foul boundary", Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), m.stage.play_area), str(p))
+	var q := m.stage.clamp_in_play(Vector3(5, 0, -20))
+	_check("fielder in fair ground untouched", q.is_equal_approx(Vector3(5, 0, -20)))

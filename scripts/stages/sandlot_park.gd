@@ -12,6 +12,8 @@ var donut_center := Vector3.ZERO
 var donut_radius := 0.0
 var donut_tube := 0.0
 var donut_axis := Vector3.FORWARD
+var donut_hole := 0.0
+var donut_bonus := 0
 var _spots := {}
 
 
@@ -47,6 +49,16 @@ func _load_data() -> void:
 	var fp: Dictionary = d.get("flagpole", {})
 	if not fp.is_empty():
 		poles.append({"xz": Vector2(fp.xz[0], fp.xz[1]), "radius": float(fp.radius), "height": float(fp.height)})
+	var fb: Dictionary = d.get("foul_boundary", {})
+	if not fb.is_empty():
+		# fence (left pole to right pole), down the right side, back up the left
+		play_area = fence_poly.duplicate()
+		for q in fb.right_xz:
+			play_area.append(Vector2(q[0], q[1]))
+		var left: Array = fb.left_xz.duplicate()
+		left.reverse()
+		for q in left:
+			play_area.append(Vector2(q[0], q[1]))
 	var sp: Dictionary = d.get("fielder_spots_xz", {})
 	for k in sp.keys():
 		_spots[k] = Vector3(sp[k][0], 0, sp[k][1])
@@ -56,19 +68,15 @@ func _load_data() -> void:
 		donut_center = Vector3(c[0], c[1], c[2])
 		donut_radius = float(dn.hole_radius) + float(dn.tube_radius)
 		donut_tube = float(dn.tube_radius)
+		donut_hole = float(dn.hole_radius)
+		donut_bonus = int(dn.get("bonus_runs_through_hole", 0))
 		donut_axis = Vector3(donut_center.x, 0, donut_center.z).normalized()  # faces home plate
 
 
 func fielder_spots() -> Dictionary:
 	var s := super.fielder_spots()
 	for k in _spots.keys():
-		var p: Vector3 = _spots[k]
-		if k in ["LF", "CF", "RF"]:
-			# keep the field's angles, but play at our tuned depth (86% of the fence)
-			# so outfielders don't run down every liner
-			var a := atan2(p.x, -p.z)
-			p = Vector3(sin(a), 0, -cos(a)) * fence_distance(a) * 0.86
-		s[k] = p
+		s[k] = _spots[k]
 	return s
 
 
@@ -110,7 +118,7 @@ func collide_obstacles(ball: Ball) -> bool:
 	var rl := radial.length()
 	if rl < 0.001:
 		return hit
-	var ring_r := donut_radius - donut_tube
+	var ring_r := donut_radius  # centre line of the tube
 	var q := rl - ring_r
 	var dist := sqrt(q * q + along * along)
 	var lim := donut_tube + Ball.RADIUS
@@ -121,3 +129,28 @@ func collide_obstacles(ball: Ball) -> bool:
 		ball.position += n * (lim - dist + 0.01)
 		hit = true
 	return hit
+
+
+## The donut hangs on the fence line, so a homer is decided before the ball
+## reaches it: follow the rest of the flight and pay out if it threads the hole.
+func home_run_bonus(ball: Ball) -> int:
+	if donut_bonus <= 0 or donut_tube <= 0.0:
+		return 0
+	var dt := 1.0 / 240.0
+	# rewind a quarter second: the ball may already be through the plane
+	var back := 0.25
+	var v := ball.vel + Vector3(0, Ball.GRAVITY * back, 0)
+	var p := ball.position - ball.vel * back - Vector3(0, 0.5 * Ball.GRAVITY * back * back, 0)
+	var prev_along := (p - donut_center).dot(donut_axis)
+	for i in 960:
+		v.y -= Ball.GRAVITY * dt
+		p += v * dt
+		if p.y <= Ball.RADIUS:
+			return 0
+		var d := p - donut_center
+		var along := d.dot(donut_axis)
+		var radial := (d - donut_axis * along).length()
+		if signf(along) != signf(prev_along):
+			return donut_bonus if radial < donut_hole - Ball.RADIUS else 0
+		prev_along = along
+	return 0

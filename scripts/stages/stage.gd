@@ -113,6 +113,38 @@ func collide_obstacles(ball: Ball) -> bool:
 	return hit
 
 
+## Where players are allowed to stand (x, z), or empty for anywhere.
+var play_area := PackedVector2Array()
+
+
+## Keeps a fielder inside the park's play area (a little in from its edge).
+func clamp_in_play(p: Vector3) -> Vector3:
+	if play_area.size() < 3:
+		return p
+	var q := Vector2(p.x, p.z)
+	var inset := 0.6
+	var best := q
+	var best_d := INF
+	var inside := Geometry2D.is_point_in_polygon(q, play_area)
+	for i in play_area.size():
+		var c := Geometry2D.get_closest_point_to_segment(q, play_area[i], play_area[(i + 1) % play_area.size()])
+		var d := q.distance_to(c)
+		if d < best_d:
+			best_d = d
+			best = c
+	if inside and best_d >= inset:
+		return p
+	# step back inside, toward home plate's side of the edge
+	var toward := (Vector2(0, -20) - best).normalized()
+	var out := best + toward * inset
+	return Vector3(out.x, p.y, out.y)
+
+
+## Extra runs a home run earns on its way out (e.g. through the sandlot donut).
+func home_run_bonus(_ball: Ball) -> int:
+	return 0
+
+
 func fielder_spots() -> Dictionary:
 	var b1 := base_position(1)
 	var b2 := base_position(2)
