@@ -118,6 +118,7 @@ class Builder:
     def __init__(self):
         self.verts, self.faces, self.face_mats, self.weights, self.mats = [], [], [], [], []
         self.uvs = {}
+        self.detail = False  # True keeps the full side counts
         self.boxy = 0.55  # below 1 squares off cross-sections
 
     def _mi(self, m):
@@ -138,7 +139,8 @@ class Builder:
         """rings: dicts with c (centre), r (radius or (side, front)), optional w
         (bone weights) and m (material for the band ending at this ring).
         power < 1 makes the cross-section boxier."""
-        segments, power = low(segments), power * self.boxy
+        if not self.detail:
+            segments, power = low(segments), power * self.boxy
         centres = [Vector(r["c"]) for r in rings]
         loops = []
         side_prev = None
@@ -174,7 +176,8 @@ class Builder:
             self.face(loops[-1], rings[-1].get("m", m))
 
     def ball(self, centre, radii, m, segments=14, stacks=9, w=None, rot=None, power=1.0):
-        segments, stacks, power = low(segments), 4, power * self.boxy
+        if not self.detail:
+            segments, stacks, power = low(segments), 4, power * self.boxy
         c = Vector(centre)
         rot = rot or Matrix.Identity(3)
         loops = []

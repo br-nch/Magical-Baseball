@@ -25,3 +25,12 @@ The batter is right-handed. The pitch arrives from the character's left, so turn
 ## bat.glb, glove.glb, ball.glb
 
 Add a `BoneAttachment3D` under the player's `Skeleton3D`, set its bone to `bat_socket` or `glove_socket`, and add the model as a child with no offset. The ball's radius is 0.075 m.
+
+## characters/: hedgehog.glb, stilts.glb, gremlin.glb
+
+Three test characters with the same animation names and sockets as `player.glb`. Each has its own look on purpose, so don't unify their materials.
+
+- `stilts.glb` is about 3 m tall. Its feet (stilt tips) are still at the origin.
+- `gremlin.glb` is about 1.2 m and moves in steps, like stop motion. During `catch` its tongue reaches about 1.2 m forward, fully out from 0.27 to 0.37 s. To stick a ball to it, use a `BoneAttachment3D` on `tongue_tip`. It needs no glove.
+
+Rebuild with `blender -b -P tools/blender/characters.py`.
