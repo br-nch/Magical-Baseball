@@ -61,9 +61,64 @@
   "away": 18,
   "formula": "h=height*(1-d*d)^2 for d<1; d=hypot(across/half_width, out/(away if out>0 else toward_home))"
  },
- "foul_walls": {
-  "offset_outside_foul_lines": 9.5,
-  "behind_home": 8.0,
-  "height": 1.1
+ "foul_boundary": {
+  "note": "out of play beyond these lines (yard fences, hedges, shrubs)",
+  "left_xz": [
+   [
+    -28.3,
+    -28.3
+   ],
+   [
+    -33,
+    -21
+   ],
+   [
+    -31,
+    -9
+   ],
+   [
+    -24,
+    0
+   ],
+   [
+    -20,
+    10
+   ],
+   [
+    -10,
+    14.5
+   ]
+  ],
+  "right_xz": [
+   [
+    35.4,
+    -35.4
+   ],
+   [
+    36,
+    -27
+   ],
+   [
+    33,
+    -16
+   ],
+   [
+    26,
+    -4
+   ],
+   [
+    22,
+    8
+   ],
+   [
+    10,
+    14.5
+   ]
+  ],
+  "backstop": {
+   "behind_home": 8.0,
+   "half_width": 5.44,
+   "height": 3.2
+  }
  }
 }

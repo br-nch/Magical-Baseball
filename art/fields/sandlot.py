@@ -109,25 +109,37 @@ def walls(rng):
         box("plank", (c.x, c.y, h / 2), (w + 0.02, 0.18, h),
             M["planks_grey" if rng.random() < 0.15 else "planks"], yaw)
 
-    # foul territory: waist-high boards
-    off, back, near = OFF, BACK, NEAR
+    foul_boundary(rng)
 
-    def run(a, b):
-        a, b = Vector((*a, 0)), Vector((*b, 0))
-        d = b - a
-        k = int(d.length / 1.8) + 1
-        for i in range(k):
-            c = a + d * (i + 0.5) / k
-            box("scrap", (c.x, c.y, 0.55), (d.length / k - 0.04, 0.16, 1.1 + rng.uniform(-0.06, 0.06)),
-                M["planks"], math.atan2(d.y, d.x))
 
-    for sx, pole_r in ((-1, LEFT_POLE), (1, RIGHT_POLE)):
-        pole = pole_r * S
-        far = (sx * (pole + off * S * 0.4), pole - off * S * 0.4)
-        run((sx * near, -back), far)
-        run(far, (sx * pole, pole))
-        x, y = sx * pole, pole
-        beam("foul_pole", (x, y, 0), (x, y, 9), 0.12, 0.1, M["rust"], 6)
+# out of play in foul ground: a loose, far-off edge of yard fences and hedges (x, y)
+FOUL_LEFT = ((-28.3, 28.3), (-33, 21), (-31, 9), (-24, 0), (-20, -10), (-10, -14.5))
+FOUL_RIGHT = ((35.4, 35.4), (36, 27), (33, 16), (26, 4), (22, -8), (10, -14.5))
+
+
+def foul_boundary(rng):
+    for sx, pole in ((-1, LEFT_POLE * S), (1, RIGHT_POLE * S)):
+        beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, 9), 0.12, 0.1, M["rust"], 6)
+    for line, kinds in ((FOUL_LEFT, ("fence", "hedge", "fence", "bushes", "hedge")),
+                        (FOUL_RIGHT, ("hedge", "bushes", "fence", "hedge", "fence"))):
+        for (a, b), kind in zip(zip(line, line[1:]), kinds):
+            a, b = Vector((*a, 0)), Vector((*b, 0))
+            d = b - a
+            yaw = math.atan2(d.y, d.x)
+            if kind == "fence":  # somebody's back fence, boards a bit uneven
+                k = int(d.length / 0.8) + 1
+                for i in range(k):
+                    c = a + d * (i + 0.5) / k
+                    h = 1.7 + rng.uniform(-0.12, 0.18)
+                    box("yard_board", (c.x, c.y, h / 2), (d.length / k * 0.86, 0.1, h),
+                        M["planks_grey" if rng.random() < 0.2 else "planks"], yaw)
+            else:
+                k = int(d.length / (1.3 if kind == "hedge" else 3.2)) + 1
+                for i in range(k):
+                    c = a + d * (i + 0.5) / k
+                    r = rng.uniform(0.8, 1.05) if kind == "hedge" else rng.uniform(0.7, 1.4)
+                    rock(kind, (c.x + rng.uniform(-0.2, 0.2), c.y + rng.uniform(-0.2, 0.2), r * 0.7),
+                         (r, r, r), M["leaf" if rng.random() < 0.6 else "leaf_b"], 1000 + i + int(a.x))
 
 
 def chain_run(a, b, height, posts, kick=1.1):
@@ -150,13 +162,8 @@ def chain_run(a, b, height, posts, kick=1.1):
 
 def backstop():
     chain_run((-NEAR, -BACK), (NEAR, -BACK), 3.2, 4)
-    for sx in (-1, 1):  # wings running up each foul line, past the dugout
-        def on_wall(u, sx=sx):
-            return (sx * (u + OFF) * S, (u - OFF) * S)
-
-        corner = (sx * NEAR, -BACK)
-        chain_run(corner, on_wall(4), 2.9, 3)
-        chain_run(on_wall(4), on_wall(18), 2.4, 5)
+    for sx in (-1, 1):  # short angled wings, then open grass
+        chain_run((sx * NEAR, -BACK), (sx * (NEAR + 2.6), -BACK + 2.6), 2.6, 2)
 
 
 def car(x, y, yaw, paint):
@@ -301,34 +308,30 @@ def seating():
         def at(u, v, z, along=along, out=out):
             return tuple(along * u + out * v + Vector((0, 0, z)))
 
-        # sunken-looking wooden dugout tight against the foul wall
-        box("dugout_floor", at(11, OFF + 1.6, 0.03), (10, 2.8, 0.06), M["track"], yaw)
-        box("dugout_back", at(11, OFF + 3.0, 1.25), (10, 0.22, 2.5), M["planks"], yaw)
-        for u in (6.0, 16.0):
-            box("dugout_side", at(u, OFF + 1.7, 1.25), (0.22, 2.6, 2.5), M["board"], yaw)
-        for u in (6.0, 9.3, 12.7, 16.0):
-            box("dugout_post", at(u, OFF + 0.35, 1.3), (0.18, 0.18, 2.6), M["trim"], yaw)
-        box("dugout_roof", at(11, OFF + 1.6, 2.7), (10.8, 3.4, 0.2), M["tin_roof"], yaw)
-        box("dugout_fascia", at(11, OFF - 0.05, 2.62), (10.8, 0.12, 0.35), M["board"], yaw)
-        box("bench", at(11, OFF + 2.4, 0.5), (8.8, 0.5, 0.12), M["planks_grey"], yaw)
-        for u in (7.0, 11.0, 15.0):
-            box("bench_leg", at(u, OFF + 2.4, 0.23), (0.14, 0.4, 0.46), M["trunk"], yaw)
-        for k in range(6):  # bats in a rack, helmets on the shelf
-            beam("bat", at(6.6 + k * 0.22, OFF + 0.6, 0.05), at(6.6 + k * 0.22, OFF + 0.85, 1.0), 0.03, 0.06,
-                 M["planks"], 5)
-            rock("helmet", at(8.6 + k * 1.1, OFF + 2.8, 1.9), (0.22, 0.22, 0.18), M["car_blue" if sx < 0 else "car"], k)
-        beam("cooler", at(15.3, OFF + 0.8, 0), at(15.3, OFF + 0.8, 0.9), 0.35, 0.35, M["yellow"], 8)
+        # a plank bench on worn dirt, a short screen in front, gear lying around
+        flat("bench_dirt", [at(u, v, 0)[:2] for u, v in ((5.0, 8.2), (8.0, 7.4), (14.5, 7.8), (16.0, 10.4),
+                                                        (12.0, 11.6), (6.0, 11.2))], 0.017, M["dirt"])
+        box("bench", at(10.5, OFF + 0.6, 0.5), (6.5, 0.5, 0.12), M["planks_grey"], yaw)
+        for u in (7.8, 10.5, 13.2):
+            box("bench_leg", at(u, OFF + 0.6, 0.23), (0.14, 0.45, 0.46), M["trunk"], yaw)
+        screen = [at(u, 8.0, 0)[:2] for u in (8.0, 13.0)]
+        chain_run(screen[0], screen[1], 1.9, 2, kick=0.12)
+        for k in range(5):
+            beam("bat", at(14.0 + k * 0.2, 9.6, 0.05), at(14.0 + k * 0.2, 9.85, 0.95), 0.03, 0.06, M["planks"], 5)
+            rock("helmet", at(8.4 + k * 0.9, OFF + 0.55, 0.72), (0.2, 0.2, 0.17),
+                 M["car_blue" if sx < 0 else "car"], k)
+        beam("cooler", at(6.6, 9.8, 0), at(6.6, 9.8, 0.85), 0.33, 0.33, M["yellow"], 8)
 
         # solid wooden bleachers further up the line
         for row in range(5):
-            v, z = OFF + 1.0 + row * 0.9, 0.5 + row * 0.42
+            v, z = OFF + 7.5 + row * 0.9, 0.5 + row * 0.42
             box("seat", at(25, v, z), (10, 0.45, 0.1), M["planks"], yaw)
             box("stand_skirt", at(25, v + 0.32, z / 2 - 0.05), (10, 0.2, z), M["planks_grey" if row % 2 else "planks"], yaw)
             for u in (20.0, 30.0):
                 box("riser", at(u, v + 0.05, z / 2), (0.2, 0.9, z), M["board"], yaw)
         for u in (20.0, 23.3, 26.7, 30.0):
-            box("rail_post", at(u, OFF + 5.1, 1.8), (0.12, 0.12, 3.6), M["steel"], yaw)
-        box("rail", at(25, OFF + 5.1, 3.5), (10.2, 0.1, 0.1), M["steel"], yaw)
+            box("rail_post", at(u, OFF + 11.6, 1.8), (0.12, 0.12, 3.6), M["steel"], yaw)
+        box("rail", at(25, OFF + 11.6, 3.5), (10.2, 0.1, 0.1), M["steel"], yaw)
 
         # houses and trees beyond
         for u, v, w, h, wall, roof in ((8, OFF + 17, 8, 5.4, "white" if sx < 0 else "blue", "shingle"),
