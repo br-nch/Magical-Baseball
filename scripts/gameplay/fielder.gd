@@ -6,7 +6,11 @@ var pos_name := ""
 var home_spot := Vector3.ZERO
 var has_ball := false
 var no_catch_time := 0.0
-var speed := 5.4
+## Base sprint speed (m/s) before the Speed stat. Kept below big-league
+## range on purpose: even a perfect read leaves some balls uncatchable.
+const BASE_SPEED := 4.5
+
+var speed := BASE_SPEED
 var figure: PlayerFigure
 var last_speed := 0.0
 
@@ -15,7 +19,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	character = c
 	pos_name = pos
 	home_spot = spot
-	speed = 5.4 * c.speed_mult()
+	speed = BASE_SPEED * c.speed_mult()
 	name = "Fielder_" + pos
 	figure = PlayerFigure.new()
 	add_child(figure)
@@ -24,7 +28,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 
 
 func reset_position() -> void:
-	speed = 5.4 * character.speed_mult()
+	speed = BASE_SPEED * character.speed_mult()
 	position = home_spot
 	has_ball = false
 	no_catch_time = 0.0
@@ -68,7 +72,7 @@ func speed_toward(dir: Vector3) -> float:
 	if out.length() < 1.0 or dir.length() < 0.01:
 		return speed
 	var away := maxf(0.0, dir.normalized().dot(out.normalized()))
-	var back_mult := 0.9 if pos_name in ["LF", "CF", "RF"] else 0.6
+	var back_mult := 0.8 if pos_name in ["LF", "CF", "RF"] else 0.6
 	return speed * lerpf(1.0, back_mult, away)
 
 

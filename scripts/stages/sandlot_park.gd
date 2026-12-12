@@ -66,13 +66,7 @@ func _load_data() -> void:
 func fielder_spots() -> Dictionary:
 	var s := super.fielder_spots()
 	for k in _spots.keys():
-		var p: Vector3 = _spots[k]
-		if k in ["LF", "CF", "RF"]:
-			# keep the field's angles, but play at our tuned depth (86% of the fence)
-			# so outfielders don't run down every liner
-			var a := atan2(p.x, -p.z)
-			p = Vector3(sin(a), 0, -cos(a)) * fence_distance(a) * 0.86
-		s[k] = p
+		s[k] = _spots[k]
 	return s
 
 

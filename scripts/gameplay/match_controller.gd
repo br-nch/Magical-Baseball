@@ -680,7 +680,7 @@ func _launch_hit(hit: Dictionary) -> void:
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
 	ball.launch(plate_pos + Vector3(0, 0, -0.2), v)
 	var land := ball.predict_landing()
-	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing()])
+	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f ang=%.0f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing(), rad_to_deg(atan2(land.x, -land.z))])
 	_begin_play()
 
 
