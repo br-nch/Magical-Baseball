@@ -56,7 +56,7 @@ func rows() -> Array:
 	return [
 		{"id": "innings", "title": "INNINGS", "enabled": true, "blurb": "How long a game lasts. Extra innings if it's tied."},
 		{"id": "park", "title": "PARK", "enabled": true, "blurb": "Where the game is played."},
-		{"id": "test_chars", "title": "ROSTER", "enabled": true, "blurb": "Test characters puts Sonnet, Stilts and Gremlin on both teams."},
+		{"id": "test_chars", "title": "ROSTER", "enabled": true, "blurb": "Test characters puts Sonnet, Stilts, Gremlin and Triple T on both teams."},
 		{"id": "back", "title": "BACK", "enabled": true, "blurb": ""},
 	]
 

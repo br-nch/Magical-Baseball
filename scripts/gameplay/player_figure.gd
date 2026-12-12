@@ -5,7 +5,6 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const BAT_SCENE := "res://assets/models/bat.glb"
 const GLOVE_SCENE := "res://assets/models/glove.glb"
 const LOOPING := ["idle", "run", "bat_idle"]
 
@@ -29,7 +28,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat:
-		bat_node = _attach(BAT_SCENE, "bat_socket")
+		bat_node = _attach(ModelDB.bat_scene_path(model_id), "bat_socket")
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
 	play("idle")

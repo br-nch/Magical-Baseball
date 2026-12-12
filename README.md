@@ -16,7 +16,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | | Batting | Pitching | Fielding | Running |
 |---|---|---|---|---|
 | Stick | move the swing ring | aim before the pitch, curve it in flight | run | |
-| A | swing (hold before the pitch to charge, release to swing) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | with stick: throw (right 1B, up 2B, left 3B, down home); alone: throw ahead of the lead runner | |
+| A | tap: slap swing. Hold: a ring closes onto your swing ring; let go (that swings) when it's smallest for a full-power charged swing (it flashes gold) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | with stick: throw (right 1B, up 2B, left 3B, down home); alone: throw ahead of the lead runner | |
 | B | hold to bunt | changeup | | all runners back |
 | X | | | | all runners go one base |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | | |
@@ -27,7 +27,9 @@ Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6,
 How pitching works: aim with the stick (up/down as well as left/right, unlike Mario Baseball), then bend the pitch with the stick in flight. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Aiming slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
 How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul).
-The ring versus the ball sets the launch: ring above the ball hits grounders, below it lifts flies. Charging hits harder with a smaller ring and window.
+The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
+Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
+Charged swings work like the fastball: hold A and a ring closes onto your swing ring, smallest after half a second, then it opens up again. Letting go is the swing, so you time both the charge and the ball: start holding about half a second before the ball arrives. A perfect charge hits with full Charge Power; a mistimed one is barely harder than a slap and still has the charged swing's smaller ring and window. Letting go before the pitch is thrown cancels the charge.
 
 ## Character stats
 
@@ -40,7 +42,9 @@ Every player has twelve visible 1-10 stats plus a trajectory, loosely inspired b
 Press **F1** (or the controller's Back / View button) in a game to open the Stat Lab and drag the sliders for the current batter, pitcher and fielder live.
 Stats also have sliders in the Godot Inspector on `CharacterData`. How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
-Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Set **Options > Roster > Test characters** to swap the test characters (Sonnet, Stilts, Gremlin) into both teams.
+The strike zone box only shows before the pitch: it disappears the moment the pitcher lets go, so balls and strikes are judged by eye.
+
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Set **Options > Roster > Test characters** to swap the test characters (Sonnet, Stilts, Gremlin, Triple T) into both teams.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
