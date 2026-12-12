@@ -1,0 +1,36 @@
+class_name AbilityDB
+extends RefCounted
+## Lookup for star swings, special pitches and powers by id. New characters
+## add entries here (or new Power scripts) rather than touching the match.
+
+
+static func star_swing_name(id: StringName) -> String:
+	match id:
+		&"moonshot": return "MOONSHOT"
+	return "STAR SWING"
+
+
+## hit has keys speed (m/s), launch (deg), spray (deg). Mutate in place.
+static func apply_star_swing(id: StringName, hit: Dictionary) -> void:
+	match id:
+		&"moonshot":
+			hit.speed *= 1.3
+			hit.launch = clampf(hit.launch + 10.0, 18.0, 45.0)
+		_:
+			hit.speed *= 1.2
+
+
+## Returns a pitch profile, same shape as PitchTypes.TABLE entries.
+static func special_pitch(id: StringName) -> Dictionary:
+	match id:
+		&"wobbler":
+			return {"name": "WOBBLER", "duration": 0.8, "break_accel": 2.0, "arc": 0.2, "wobble_amp": 0.45, "wobble_freq": 2.5}
+	return {"name": "SPECIAL", "duration": 0.6, "break_accel": 3.0, "arc": 0.1, "wobble_amp": 0.0, "wobble_freq": 0.0}
+
+
+static func create_power(id: StringName) -> Power:
+	match id:
+		&"":
+			return null
+	push_warning("Unknown power id %s" % id)
+	return null

@@ -1,0 +1,1163 @@
+﻿class_name MatchController
+extends Node3D
+## Runs one game of 1v1 baseball: pitch, swing, field, run, score.
+##
+## Netcode-minded layout: everything advances in _physics_process at a fixed
+## tick, reads only InputFrames from `inputs` (local pad, bot, or later a
+## network peer), and uses the seeded `rng`. Ownership for the planned online
+## model: the batting side drives PRE_PITCH .. PITCH_FLIGHT, the fielding side
+## drives IN_PLAY.
+
+signal game_finished
+signal restart_requested
+
+enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
+
+const SWING_LAG := 0.08          # press -> bat reaches the zone
+const ZONE_MIN := Vector2(-0.28, 0.45)
+const ZONE_MAX := Vector2(0.28, 1.15)
+const CURSOR_MIN := Vector2(-0.75, 0.2)
+const CURSOR_MAX := Vector2(0.75, 1.55)
+const CURSOR_SPEED := 1.7
+const AIM_MIN := Vector2(-0.65, 0.25)
+const AIM_MAX := Vector2(0.65, 1.4)
+const AIM_SPEED := 1.3
+const WINDUP_TIME := 0.6
+const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
+const SWING_CONTACT_AT := 0.30   # in the "swing" animation
+const CATCH_RADIUS := 1.1
+const CATCH_HEIGHT := 2.4
+const TAG_RADIUS := 0.9
+const BASE_TOUCH := 1.1
+const ON_BASE := 0.35
+const THROW_SPEED := 24.0
+const INFIELD_DEPTH := 21.0
+const BATTER_X := 1.0
+const LEAD_OFF := 1.5
+
+var state := GameState.new()
+var teams: Array[TeamData] = []
+var stage: Stage
+var inputs: Array[InputSource] = []
+var rng := RandomNumberGenerator.new()
+var log_events := false
+
+var phase: Phase = Phase.INTRO
+var phase_time := 0.0
+var result_wait := 1.0
+
+var ball: Ball
+var camera: BroadcastCamera
+var hud: Hud
+var fielders: Array[Fielder] = []
+var fielder_by_pos := {}
+var runners: Array[Runner] = []
+var batter_fig: PlayerFigure
+var zone_node: Node3D
+var cursor_ring: MeshInstance3D
+var aim_ring: MeshInstance3D
+var control_ring: MeshInstance3D
+var coverage := {}
+
+# at-bat
+var pitch := {}
+var pitch_t := 0.0
+var pitch_start := Vector3.ZERO
+var aim := Vector2(0, 0.8)
+var break_off := Vector2.ZERO
+var break_vel := Vector2.ZERO
+var cursor := Vector2(0, 0.8)
+var charging := false
+var charge := 0.0
+var swing_time := -1.0
+var swing_charged := false
+var bunting := false
+var star_armed := false
+var plate_pos := Vector3.ZERO
+var arrived := false
+
+# ball in play
+var controlled: Fielder
+var holder: Fielder
+var throw_target := -1
+var throw_receiver: Fielder
+var fly_out := false
+var fair_locked := false
+var ball_touched := false
+var runs_this_play := 0
+var idle_time := 0.0
+var play_time := 0.0
+
+
+func setup(away: TeamData, home: TeamData, stage_: Stage, innings: int, sources: Array[InputSource]) -> void:
+	teams = [away, home]
+	stage = stage_
+	state.innings_total = innings
+	inputs = sources
+	rng.seed = Time.get_ticks_usec()
+
+
+func _ready() -> void:
+	add_child(stage)
+	stage.build()
+	ball = Ball.new()
+	add_child(ball)
+	camera = BroadcastCamera.new()
+	add_child(camera)
+	camera.make_current()
+	hud = Hud.new()
+	add_child(hud)
+	_build_markers()
+	_start_half_inning()
+
+
+func _log(s: String) -> void:
+	if log_events:
+		print("[%s%d %d-%d %do] %s" % ["T" if state.top else "B", state.inning, state.score[0], state.score[1], state.outs, s])
+
+
+# ---------------------------------------------------------------- helpers
+
+func bat_team() -> int:
+	return state.batting_team()
+
+
+func fld_team() -> int:
+	return state.fielding_team()
+
+
+func batter_char() -> CharacterData:
+	return teams[bat_team()].lineup[state.batter_idx[bat_team()]]
+
+
+func pitcher() -> Fielder:
+	return fielder_by_pos["P"]
+
+
+func base_pos(i: int) -> Vector3:
+	return stage.base_position(i)
+
+
+func _flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _set_phase(p: Phase) -> void:
+	phase = p
+	phase_time = 0.0
+
+
+# ---------------------------------------------------------------- setup
+
+func _build_markers() -> void:
+	zone_node = Node3D.new()
+	add_child(zone_node)
+	var zc := Color(1, 1, 1, 0.55)
+	var w := ZONE_MAX.x - ZONE_MIN.x
+	var h := ZONE_MAX.y - ZONE_MIN.y
+	var cx := (ZONE_MIN.x + ZONE_MAX.x) * 0.5
+	var cy := (ZONE_MIN.y + ZONE_MAX.y) * 0.5
+	for e in [[Vector3(w, 0.015, 0.015), Vector3(cx, ZONE_MAX.y, 0)], [Vector3(w, 0.015, 0.015), Vector3(cx, ZONE_MIN.y, 0)],
+			[Vector3(0.015, h, 0.015), Vector3(ZONE_MIN.x, cy, 0)], [Vector3(0.015, h, 0.015), Vector3(ZONE_MAX.x, cy, 0)]]:
+		var bm := BoxMesh.new()
+		bm.size = e[0]
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.material_override = _unshaded(zc)
+		mi.position = e[1]
+		zone_node.add_child(mi)
+	cursor_ring = _ring(0.2, 0.025, Color(1.0, 0.9, 0.2, 0.9))
+	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
+	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
+	control_ring.rotation = Vector3.ZERO
+	control_ring.top_level = true
+
+
+func _unshaded(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true
+	return m
+
+
+func _ring(radius: float, thickness: float, c: Color) -> MeshInstance3D:
+	var t := TorusMesh.new()
+	t.inner_radius = radius - thickness
+	t.outer_radius = radius
+	t.rings = 24
+	t.ring_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = t
+	mi.material_override = _unshaded(c)
+	mi.rotation = Vector3(PI / 2.0, 0, 0)
+	add_child(mi)
+	return mi
+
+
+func _start_half_inning() -> void:
+	for f in fielders:
+		f.queue_free()
+	fielders.clear()
+	fielder_by_pos.clear()
+	var team := teams[fld_team()]
+	var spots := stage.fielder_spots()
+	for pos in TeamData.POSITIONS:
+		var f := Fielder.new()
+		add_child(f)
+		f.setup(team.player_at(pos), pos, spots[pos], team)
+		fielders.append(f)
+		fielder_by_pos[pos] = f
+	_clear_runners()
+	if batter_fig:
+		batter_fig.queue_free()
+		batter_fig = null
+	var half := "TOP" if state.top else "BOTTOM"
+	hud.flash("%s %d" % [half, state.inning], Color.WHITE, 2.0)
+	hud.sub_label.text = "%s batting" % teams[bat_team()].team_name
+	camera.set_mode(BroadcastCamera.Mode.OVERVIEW)
+	_show_markers(false)
+	ball.visible = false
+	_set_phase(Phase.INTRO)
+	_log("half inning starts")
+
+
+func _show_markers(on: bool) -> void:
+	zone_node.visible = on
+	cursor_ring.visible = on
+	aim_ring.visible = on
+
+
+func _clear_runners() -> void:
+	for r in runners:
+		r.queue_free()
+	runners.clear()
+
+
+func _spawn_runner(idx: int, base: int) -> Runner:
+	var r := Runner.new()
+	add_child(r)
+	var team := teams[bat_team()]
+	var pos := base_pos(base) if base > 0 else Vector3(-BATTER_X, 0, 0)
+	r.setup(team.lineup[idx], idx, base, team, pos)
+	runners.append(r)
+	return r
+
+
+func _begin_pitch() -> void:
+	_set_phase(Phase.PRE_PITCH)
+	aim = Vector2(0, 0.8)
+	cursor = Vector2(0, 0.8)
+	charging = false
+	charge = 0.0
+	swing_time = -1.0
+	swing_charged = false
+	bunting = false
+	star_armed = false
+	arrived = false
+	break_off = Vector2.ZERO
+	break_vel = Vector2.ZERO
+	holder = null
+	controlled = null
+	throw_receiver = null
+	throw_target = -1
+	for f in fielders:
+		f.reset_position()
+		f.figure.play("idle")
+	var c := fielder_by_pos["C"] as Fielder
+	c.face_point(stage.mound_position())
+	c.position.z = 1.6
+	c.figure.scale = Vector3(1.15, 0.6, 1.15)  # crouch so the zone stays visible
+	pitcher().face_point(Vector3.ZERO)
+	_clear_runners()
+	for b in 3:
+		if state.bases[b] >= 0:
+			var r := _spawn_runner(state.bases[b], b + 1)
+			var lead_dir := (base_pos(b + 2) - r.position).normalized()
+			r.position += lead_dir * LEAD_OFF
+			r.figure.face(lead_dir)
+	_setup_batter()
+	holder = pitcher()
+	holder.has_ball = true
+	ball.hold()
+	ball.visible = true
+	camera.set_mode(BroadcastCamera.Mode.PITCH)
+	_show_markers(true)
+	control_ring.visible = false
+	hud.sub_label.text = ""
+
+
+func _setup_batter() -> void:
+	if batter_fig:
+		batter_fig.queue_free()
+	var c := batter_char()
+	var team := teams[bat_team()]
+	batter_fig = PlayerFigure.new()
+	add_child(batter_fig)
+	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale)
+	var side := 1.0 if c.bats_left else -1.0
+	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
+	batter_fig.face(Vector3(-side, 0, 0))
+	if c.bats_left:
+		batter_fig.scale = Vector3(-1, 1, 1)
+	batter_fig.play("bat_idle")
+
+
+# ---------------------------------------------------------------- main loop
+
+func _physics_process(dt: float) -> void:
+	var frames: Array[InputFrame] = [inputs[0].poll(self), inputs[1].poll(self)]
+	var bat_in := frames[bat_team()]
+	var fld_in := frames[fld_team()]
+	phase_time += dt
+	match phase:
+		Phase.INTRO:
+			if phase_time > 2.0:
+				_begin_pitch()
+		Phase.PRE_PITCH:
+			_tick_pre_pitch(dt, bat_in, fld_in)
+		Phase.WINDUP:
+			_tick_windup(dt, bat_in, fld_in)
+		Phase.PITCH_FLIGHT:
+			_tick_flight(dt, bat_in, fld_in)
+		Phase.PITCH_RESULT, Phase.PLAY_OVER:
+			if phase_time > result_wait:
+				_after_play()
+		Phase.IN_PLAY:
+			_tick_in_play(dt, bat_in, fld_in)
+		Phase.GAME_OVER:
+			if phase_time > 2.0 and ((frames[0].pressed | frames[1].pressed) & (InputFrame.START | InputFrame.A)) != 0:
+				restart_requested.emit()
+	_update_visuals()
+	_update_hud()
+
+
+# ---------------------------------------------------------------- pitching / batting
+
+func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
+	_batter_controls(dt, bat_in, false)
+	aim = (aim + fld_in.stick * AIM_SPEED * dt).clamp(AIM_MIN, AIM_MAX)
+	if fld_in.just(InputFrame.RB):
+		_use_power(pitcher().character)
+	if phase_time < 0.4:
+		return
+	var kind := ""
+	if fld_in.just(InputFrame.A):
+		kind = "fastball"
+	elif fld_in.just(InputFrame.B):
+		kind = "changeup"
+	elif fld_in.just(InputFrame.X):
+		kind = "control"
+	elif fld_in.just(InputFrame.Y):
+		if state.stars[fld_team()] > 0:
+			kind = "special"
+		else:
+			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
+	if kind != "":
+		_start_windup(kind)
+
+
+func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
+	if swing_time >= 0.0:
+		return
+	cursor = (cursor + bat_in.stick * CURSOR_SPEED * dt).clamp(CURSOR_MIN, CURSOR_MAX)
+	bunting = bat_in.is_held(InputFrame.B) and not charging
+	if bat_in.just(InputFrame.RB):
+		_use_power(batter_char())
+	if not in_flight:
+		if bat_in.just(InputFrame.Y):
+			if star_armed:
+				star_armed = false
+			elif state.stars[bat_team()] > 0:
+				star_armed = true
+				hud.flash(AbilityDB.star_swing_name(batter_char().star_swing_id) + " READY", Color(1, 0.9, 0.3), 1.0)
+			else:
+				hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
+		if bat_in.just(InputFrame.A) and not bunting:
+			charging = true
+			charge = 0.0
+		if charging:
+			charge = minf(1.0, charge + dt / 0.6)
+			if bat_in.let_go(InputFrame.A):
+				charging = false
+				charge = 0.0
+	else:
+		if charging:
+			charge = minf(1.0, charge + dt / 0.6)
+			if bat_in.let_go(InputFrame.A):
+				_swing(charge >= 0.5)
+		elif bat_in.just(InputFrame.A) and not bunting:
+			_swing(false)
+
+
+func _swing(charged: bool) -> void:
+	swing_time = pitch_t
+	swing_charged = charged
+	charging = false
+	batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
+
+
+func _start_windup(kind: String) -> void:
+	var p := pitcher()
+	pitch = PitchTypes.make(kind, p.character)
+	if kind == "special":
+		state.stars[fld_team()] -= 1
+		hud.flash(pitch.name + "!", Color(0.6, 0.9, 1.0), 1.0)
+	var pw := AbilityDB.create_power(p.character.power_id)
+	if pw:
+		pw.modify_pitch(pitch)
+	p.figure.play("pitch", PITCH_RELEASE_AT - WINDUP_TIME)
+	aim_ring.visible = false
+	_set_phase(Phase.WINDUP)
+	_log("pitch: " + pitch.name)
+
+
+func _tick_windup(dt: float, bat_in: InputFrame, _fld_in: InputFrame) -> void:
+	_batter_controls(dt, bat_in, false)
+	if phase_time >= WINDUP_TIME:
+		_release_pitch()
+
+
+func _release_pitch() -> void:
+	var p := pitcher()
+	pitch_start = p.position + Vector3(-0.35, 1.9, 0.8)
+	p.has_ball = false
+	holder = null
+	ball.state = Ball.State.PITCHED
+	ball.position = pitch_start
+	pitch_t = 0.0
+	_set_phase(Phase.PITCH_FLIGHT)
+
+
+func _pitch_position(t: float) -> Vector3:
+	var dur: float = pitch.duration
+	var s := t / dur
+	var target := Vector3(aim.x + break_off.x, aim.y + break_off.y, 0.0)
+	var p := pitch_start.lerp(target, s)
+	if s < 1.0:
+		p.y += float(pitch.arc) * 4.0 * s * (1.0 - s)
+		if float(pitch.wobble_amp) > 0.0:
+			p.x += sin(s * TAU * float(pitch.wobble_freq)) * float(pitch.wobble_amp) * sin(PI * s)
+	return p
+
+
+func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
+	pitch_t += dt
+	var dur: float = pitch.duration
+	if pitch_t < dur:
+		break_vel += Vector2(fld_in.stick.x, fld_in.stick.y * 0.5) * float(pitch.break_accel) * dt
+		break_off = (break_off + break_vel * dt).limit_length(0.9)
+	_batter_controls(dt, bat_in, true)
+	ball.position = _pitch_position(minf(pitch_t, dur + 0.12))
+	if not arrived and pitch_t >= dur:
+		arrived = true
+		plate_pos = Vector3(aim.x + break_off.x, aim.y + break_off.y, 0.0)
+	if arrived and pitch_t >= dur + 0.035:
+		_resolve_pitch()
+
+
+func _resolve_pitch() -> void:
+	var b2 := Vector2(plate_pos.x, plate_pos.y)
+	var in_zone := b2.x >= ZONE_MIN.x and b2.x <= ZONE_MAX.x and b2.y >= ZONE_MIN.y and b2.y <= ZONE_MAX.y
+	var c := batter_char()
+	var dist := cursor.distance_to(b2)
+	if swing_time < 0.0 and bunting:
+		if dist <= 0.45 * c.contact:
+			_contact_bunt(b2)
+		else:
+			_strike("BUNT MISSED")
+		return
+	if swing_time >= 0.0:
+		var star := star_armed
+		if star:
+			state.stars[bat_team()] -= 1
+			star_armed = false
+		var window := 0.1 * c.contact
+		var reach := 0.34 * c.contact
+		if swing_charged:
+			window *= 0.75
+			reach *= 0.82
+		if star:
+			window *= 1.2
+			reach *= 1.25
+		var err := swing_time + SWING_LAG - float(pitch.duration)
+		_log("swing err=%.3f dist=%.2f window=%.3f reach=%.2f" % [err, dist, window, reach])
+		if absf(err) <= window and dist <= reach:
+			_contact_swing(b2, err, window, dist, reach, star)
+		else:
+			_strike("SWING AND A MISS")
+		return
+	if in_zone:
+		_strike("STRIKE")
+	else:
+		_ball()
+
+
+func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: float, star: bool) -> void:
+	var c := batter_char()
+	var qt := 1.0 - absf(err) / window
+	var qp := 1.0 - dist / reach
+	var q := clampf(0.55 * qt + 0.45 * qp, 0.0, 1.0)
+	var hand := -1.0 if c.bats_left else 1.0
+	var spray := (err / window) * 52.0 * hand
+	spray += (b2.x - cursor.x) / reach * 8.0
+	spray += rng.randf_range(-6.0, 6.0) * (1.2 - q)
+	var dy := cursor.y - b2.y
+	var launch := 14.0 - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
+	launch = clampf(launch, -25.0, 75.0)
+	var speed := (16.0 + 18.0 * q) * c.power
+	if swing_charged:
+		speed *= 1.14
+	var hit := {"speed": speed, "launch": launch, "spray": spray, "quality": q}
+	if star:
+		AbilityDB.apply_star_swing(c.star_swing_id, hit)
+		hud.flash(AbilityDB.star_swing_name(c.star_swing_id) + "!", Color(1, 0.85, 0.2), 1.2)
+	elif q > 0.85:
+		hud.flash("NICE!", Color(0.6, 1.0, 0.6), 0.8)
+	var pw := AbilityDB.create_power(c.power_id)
+	if pw:
+		pw.modify_hit(hit)
+	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
+	_launch_hit(hit)
+
+
+func _contact_bunt(b2: Vector2) -> void:
+	batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
+	var hit := {
+		"speed": rng.randf_range(5.0, 7.5),
+		"launch": rng.randf_range(-8.0, 6.0),
+		"spray": clampf(cursor.x * 40.0 + rng.randf_range(-8.0, 8.0), -42.0, 42.0),
+		"quality": 0.3,
+	}
+	_log("bunt")
+	_launch_hit(hit)
+
+
+func _launch_hit(hit: Dictionary) -> void:
+	var phi := deg_to_rad(float(hit.spray))
+	var th := deg_to_rad(float(hit.launch))
+	var dir := Vector3(sin(phi), 0.0, -cos(phi))
+	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
+	ball.launch(plate_pos + Vector3(0, 0, -0.2), v)
+	_begin_play()
+
+
+func _strike(msg: String) -> void:
+	state.strikes += 1
+	if state.strikes >= 3:
+		state.outs += 1
+		hud.flash("STRIKEOUT!", Color(1, 0.4, 0.4), 1.4)
+		_log("strikeout")
+		_batter_done()
+	else:
+		hud.flash(msg, Color(1, 0.6, 0.4), 0.9)
+		_log(msg)
+	_pause_result(1.1)
+
+
+func _ball() -> void:
+	state.balls += 1
+	if state.balls >= 4:
+		hud.flash("WALK", Color(0.6, 0.9, 1.0), 1.2)
+		_log("walk")
+		var batter: int = state.batter_idx[bat_team()]
+		if state.bases[0] != -1:
+			if state.bases[1] != -1:
+				if state.bases[2] != -1:
+					_score_runs(1)
+				state.bases[2] = state.bases[1]
+			state.bases[1] = state.bases[0]
+		state.bases[0] = batter
+		_batter_done()
+	else:
+		hud.flash("BALL", Color(0.7, 0.85, 1.0), 0.8)
+		_log("ball")
+	_pause_result(1.1)
+
+
+func _batter_done() -> void:
+	state.advance_batter(teams[bat_team()].lineup.size())
+	state.reset_count()
+
+
+func _pause_result(wait: float) -> void:
+	result_wait = wait
+	_show_markers(false)
+	ball.visible = false
+	_set_phase(Phase.PITCH_RESULT)
+
+
+func _score_runs(n: int) -> void:
+	state.score[bat_team()] += n
+	_update_scoreboard()
+
+
+func _use_power(c: CharacterData) -> void:
+	var pw := AbilityDB.create_power(c.power_id)
+	if pw and pw.is_active_power():
+		if pw.activate(self):
+			hud.flash(pw.display_name() + "!", Color(0.9, 0.6, 1.0), 1.0)
+	else:
+		hud.flash("%s has no power yet" % c.display_name, Color(0.8, 0.8, 0.8), 0.8)
+
+
+# ---------------------------------------------------------------- ball in play
+
+func _begin_play() -> void:
+	_set_phase(Phase.IN_PLAY)
+	_show_markers(false)
+	fly_out = false
+	fair_locked = false
+	ball_touched = false
+	ball.allow_exit = true
+	runs_this_play = 0
+	idle_time = 0.0
+	play_time = 0.0
+	holder = null
+	throw_receiver = null
+	throw_target = -1
+	batter_fig.visible = false
+	(fielder_by_pos["C"] as Fielder).figure.scale = Vector3.ONE
+	var br := _spawn_runner(state.batter_idx[bat_team()], 0)
+	br.is_batter = true
+	br.forced = true
+	br.heading = 1
+	var chain := true
+	for b in [1, 2, 3]:
+		var r := _runner_starting_at(b)
+		if r == null:
+			chain = false
+		elif chain:
+			r.forced = true
+			r.heading = b + 1
+	controlled = null
+	_update_controlled()
+	camera.set_mode(BroadcastCamera.Mode.FOLLOW)
+	control_ring.visible = true
+
+
+func _runner_starting_at(b: int) -> Runner:
+	for r in runners:
+		if r.start_base == b and not r.is_batter:
+			return r
+	return null
+
+
+func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
+	play_time += dt
+	# 1. ball flight
+	if ball.state == Ball.State.LIVE:
+		ball.allow_exit = not ball_touched
+		for e in ball.step(dt, stage):
+			if e == "over_fence" and not ball_touched:
+				if stage.is_fair(ball.position):
+					if ball.has_bounced:
+						_ground_rule_double()
+					else:
+						_home_run()
+				else:
+					_foul_ball()
+				return
+		if throw_receiver and ball.on_ground:
+			throw_receiver = null
+		if not ball_touched and ball.has_bounced and not fair_locked:
+			var d := Vector2(ball.position.x, ball.position.z).length()
+			var fair := stage.is_fair(ball.position)
+			if fair and d > INFIELD_DEPTH:
+				fair_locked = true
+			elif not fair and (d > INFIELD_DEPTH or (ball.on_ground and ball.vel.length() < 0.4)):
+				_foul_ball()
+				return
+	elif holder:
+		ball.position = holder.hand_pos()
+	# 2. fielders
+	_update_controlled()
+	coverage = _compute_coverage()
+	for f in fielders:
+		f.no_catch_time = maxf(0.0, f.no_catch_time - dt)
+		if f == controlled:
+			var mv := Vector3(fld_in.stick.x, 0, -fld_in.stick.y)
+			if mv.length() < 0.1 and f == throw_receiver:
+				f.move_to(base_pos(throw_target), dt)
+			else:
+				f.move_dir(mv, dt)
+		else:
+			f.move_to(_ai_target(f), dt)
+	# 3. catches
+	if holder == null and ball.state == Ball.State.LIVE:
+		for f in fielders:
+			if f.no_catch_time > 0.0:
+				continue
+			var reach := CATCH_RADIUS * f.character.fielding * clampf(18.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
+			if _flat_dist(ball.position, f.position) < reach and ball.position.y < CATCH_HEIGHT:
+				_on_catch(f)
+				if phase != Phase.IN_PLAY:
+					return
+				break
+	# 4. throws
+	if holder and holder == controlled and fld_in.just(InputFrame.A):
+		var b := _base_from_stick(fld_in.stick)
+		if b < 0:
+			b = default_throw_base()
+		if b >= 0 and _flat_dist(holder.position, base_pos(b)) > 2.5:
+			_throw_to(b)
+	if fld_in.just(InputFrame.RB) and controlled:
+		_use_power(controlled.character)
+	# 5. runners
+	if bat_in.just(InputFrame.X):
+		for r in runners:
+			r.advance()
+	if bat_in.just(InputFrame.B):
+		for r in runners:
+			r.retreat()
+	for r in runners:
+		if r.live():
+			_move_runner(r, dt)
+			if phase != Phase.IN_PLAY:
+				return
+	# 6. outs
+	if holder:
+		_check_outs()
+		if phase != Phase.IN_PLAY:
+			return
+	# 7. play over?
+	var all_safe := true
+	for r in runners:
+		if r.live() and not _settled(r):
+			all_safe = false
+	if holder and all_safe:
+		idle_time += dt
+	else:
+		idle_time = 0.0
+	if idle_time > 0.5 or play_time > 45.0:
+		_end_play(false)
+
+
+func _settled(r: Runner) -> bool:
+	return r.heading == r.base_from and _flat_dist(r.position, base_pos(r.base_from)) < 0.05 and not r.must_retag
+
+
+func ball_target_point() -> Vector3:
+	if ball.state == Ball.State.LIVE and not ball.on_ground:
+		return ball.predict_landing()
+	return ball.position
+
+
+func _update_controlled() -> void:
+	if holder:
+		controlled = holder
+		return
+	if throw_receiver:
+		controlled = throw_receiver
+		return
+	var target := ball_target_point()
+	var best: Fielder = null
+	var best_t := INF
+	for f in fielders:
+		var t := _flat_dist(f.position, target) / f.speed
+		if t < best_t:
+			best_t = t
+			best = f
+	if controlled == null:
+		controlled = best
+	elif best != controlled:
+		var cur_t := _flat_dist(controlled.position, target) / controlled.speed
+		if best_t < cur_t * 0.7 - 0.15:
+			controlled = best
+
+
+func _compute_coverage() -> Dictionary:
+	var res := {}
+	var used := {}
+	var prefs := {
+		1: ["1B", "P", "2B"],
+		2: ["SS", "2B"] if ball.position.x >= 0.0 else ["2B", "SS"],
+		3: ["3B", "SS", "P"],
+		4: ["C", "P"],
+	}
+	for b in [4, 1, 3, 2]:
+		for p in prefs[b]:
+			var f: Fielder = fielder_by_pos[p]
+			if f == controlled or used.has(f) or f == throw_receiver:
+				continue
+			res[b] = f
+			used[f] = true
+			break
+	if throw_receiver:
+		res[throw_target] = throw_receiver
+	return res
+
+
+func _ai_target(f: Fielder) -> Vector3:
+	if f == throw_receiver:
+		return base_pos(throw_target)
+	for b in coverage.keys():
+		if coverage[b] == f:
+			return base_pos(b)
+	return f.home_spot
+
+
+func _on_catch(f: Fielder) -> void:
+	var batted_in_air := not ball_touched and not ball.has_bounced
+	if not ball_touched and ball.has_bounced and not fair_locked and not stage.is_fair(ball.position):
+		_foul_ball()
+		return
+	ball_touched = true
+	throw_receiver = null
+	holder = f
+	f.has_ball = true
+	ball.hold()
+	controlled = f
+	f.figure.play("catch", 0.15)
+	if batted_in_air:
+		fly_out = true
+		_log("fly out caught by " + f.pos_name)
+		for r in runners:
+			if r.is_batter:
+				_make_out(r, "CAUGHT!", false)
+				if phase != Phase.IN_PLAY:
+					return
+		for r in runners:
+			if not r.live() or r.is_batter:
+				continue
+			r.forced = false
+			if r.scored:
+				continue
+			r.base_from = r.start_base
+			r.heading = r.start_base
+			if _flat_dist(r.position, base_pos(r.start_base)) > 0.05:
+				r.must_retag = true
+		# runners who crossed home before the catch left too early
+		for r in runners:
+			if r.scored and not r.is_batter:
+				r.scored = false
+				state.score[bat_team()] -= 1
+				runs_this_play -= 1
+				_make_out(r, "LEFT TOO EARLY!", false)
+				if phase != Phase.IN_PLAY:
+					return
+	else:
+		_log("fielded by " + f.pos_name)
+
+
+func _base_from_stick(stick: Vector2) -> int:
+	if stick.length() < 0.5:
+		return -1
+	if absf(stick.x) > absf(stick.y):
+		return 1 if stick.x > 0.0 else 3
+	return 2 if stick.y > 0.0 else 4
+
+
+## The base the lead runner still in motion is heading for, or -1.
+func default_throw_base() -> int:
+	var best := -1
+	for r in runners:
+		if r.live() and not _settled(r):
+			var target := r.start_base if r.must_retag else r.heading
+			if target > best:
+				best = target
+	return best
+
+
+func _throw_to(b: int) -> void:
+	var from := holder.hand_pos()
+	var to := base_pos(b) + Vector3(0, 1.2, 0)
+	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
+	var spd := THROW_SPEED * holder.character.arm
+	var t := maxf(flat.length() / spd, 0.15)
+	var v := flat / t
+	v.y = (to.y - from.y) / t + 0.5 * Ball.GRAVITY * t
+	holder.has_ball = false
+	holder.no_catch_time = 0.4
+	holder.figure.face(flat)
+	holder.figure.play("throw", 0.2)
+	throw_target = b
+	throw_receiver = coverage.get(b)
+	if throw_receiver == null or throw_receiver == holder:
+		throw_receiver = null
+		var best_d := INF
+		for f in fielders:
+			if f == holder:
+				continue
+			var d := _flat_dist(f.position, base_pos(b))
+			if d < best_d:
+				best_d = d
+				throw_receiver = f
+	holder = null
+	ball.launch(from, v)
+	_log("throw to %d" % b)
+
+
+func _move_runner(r: Runner, dt: float) -> void:
+	var target := base_pos(r.heading)
+	var to := target - r.position
+	to.y = 0
+	var spd := r.speed
+	var pw := AbilityDB.create_power(r.character.power_id)
+	if pw:
+		spd = pw.modify_run_speed(spd)
+	var step := spd * dt
+	if to.length() <= step:
+		r.position = target
+		r.figure.locomotion(0.0)
+		if r.must_retag and r.heading == r.start_base:
+			r.must_retag = false
+		if r.heading != r.base_from:
+			r.base_from = r.heading
+			if r.forced and r.base_from > r.start_base:
+				r.forced = false
+			if r.base_from == 4:
+				r.scored = true
+				r.visible = false
+				runs_this_play += 1
+				_score_runs(1)
+				hud.flash("RUN SCORES!", Color(1, 0.9, 0.3), 1.0)
+				_log("run scores")
+	else:
+		r.position += to.normalized() * step
+		r.figure.face(to)
+		r.figure.locomotion(spd)
+
+
+func _check_outs() -> void:
+	var hp := holder.position
+	for b in [1, 2, 3, 4]:
+		if _flat_dist(hp, base_pos(b)) > BASE_TOUCH:
+			continue
+		for r in runners:
+			if not r.live():
+				continue
+			if r.forced and r.start_base + 1 == b and r.base_from < b:
+				_make_out(r, "FORCE OUT!", true)
+				if phase != Phase.IN_PLAY:
+					return
+			elif r.must_retag and r.start_base == b:
+				_make_out(r, "DOUBLED OFF!", false)
+				if phase != Phase.IN_PLAY:
+					return
+	for r in runners:
+		if not r.live():
+			continue
+		var on_base := _flat_dist(r.position, base_pos(r.base_from)) < ON_BASE and not r.must_retag
+		if not on_base and _flat_dist(hp, r.position) < TAG_RADIUS:
+			_make_out(r, "TAGGED OUT!", false)
+			if phase != Phase.IN_PLAY:
+				return
+
+
+func _make_out(r: Runner, msg: String, by_force: bool) -> void:
+	r.out = true
+	r.visible = false
+	state.outs += 1
+	for o in runners:
+		if o != r and o.start_base > r.start_base:
+			o.forced = false
+	hud.flash(msg, Color(1, 0.4, 0.4), 1.2)
+	_log("OUT: " + msg)
+	if state.outs >= 3:
+		var nullify := by_force or (r.is_batter and r.base_from == 0)
+		_end_play(nullify)
+
+
+func _end_play(nullify_runs: bool) -> void:
+	if phase != Phase.IN_PLAY:
+		return
+	if nullify_runs and runs_this_play > 0:
+		_score_runs(-runs_this_play)
+		_log("runs wiped by third-out force")
+	var nb := [-1, -1, -1]
+	var order := runners.duplicate()
+	order.sort_custom(func(a: Runner, b: Runner) -> bool: return a.start_base > b.start_base)
+	for r: Runner in order:
+		if not r.live():
+			continue
+		var b := r.base_from
+		if b < 1 or b > 3:
+			continue
+		if nb[b - 1] == -1:
+			nb[b - 1] = r.lineup_idx
+		elif state.outs < 3:
+			state.outs += 1
+			hud.flash("TWO ON ONE BASE - OUT!", Color(1, 0.4, 0.4), 1.2)
+	if state.outs >= 3:
+		nb = [-1, -1, -1]
+	state.bases = nb
+	_batter_done()
+	_finish_play(1.3)
+
+
+func _finish_play(wait: float) -> void:
+	result_wait = wait
+	control_ring.visible = false
+	_set_phase(Phase.PLAY_OVER)
+	_log("play over, bases " + str(state.bases))
+
+
+func _home_run() -> void:
+	var runs := 0
+	for r in runners:
+		if r.live():
+			runs += 1
+			r.scored = true
+			r.visible = false
+	_score_runs(runs)
+	state.bases = [-1, -1, -1]
+	_batter_done()
+	ball.visible = false
+	hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
+	hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
+	_log("HOME RUN, %d runs" % runs)
+	_finish_play(3.0)
+
+
+func _ground_rule_double() -> void:
+	_score_runs(-runs_this_play)
+	var nb := [-1, -1, -1]
+	var runs := 0
+	for r in runners:
+		if r.out:
+			continue
+		var dest := 2 if r.is_batter else r.start_base + 2
+		if dest >= 4:
+			runs += 1
+		else:
+			nb[dest - 1] = r.lineup_idx
+	_score_runs(runs)
+	state.bases = nb
+	_batter_done()
+	ball.visible = false
+	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
+	_log("ground rule double")
+	_finish_play(2.0)
+
+
+func _foul_ball() -> void:
+	if runs_this_play != 0:
+		_score_runs(-runs_this_play)
+	if state.strikes < 2:
+		state.strikes += 1
+	hud.flash("FOUL BALL", Color(1, 0.8, 0.5), 1.0)
+	_log("foul")
+	control_ring.visible = false
+	_pause_result(1.3)
+
+
+# ---------------------------------------------------------------- innings / game
+
+func _after_play() -> void:
+	hud.sub_label.text = ""
+	if not state.top and state.inning >= state.innings_total and state.score[1] > state.score[0]:
+		_game_over()
+		return
+	if state.outs >= 3:
+		_end_half()
+		return
+	_begin_pitch()
+
+
+func _end_half() -> void:
+	if state.top:
+		if state.inning >= state.innings_total and state.score[1] > state.score[0]:
+			_game_over()
+			return
+		state.top = false
+	else:
+		if state.inning >= state.innings_total and state.score[0] != state.score[1]:
+			_game_over()
+			return
+		state.inning += 1
+		state.top = true
+	state.outs = 0
+	state.bases = [-1, -1, -1]
+	state.reset_count()
+	_start_half_inning()
+
+
+func _game_over() -> void:
+	state.game_over = true
+	var w := 0 if state.score[0] > state.score[1] else 1
+	hud.flash("%s WIN!" % teams[w].team_name.to_upper(), teams[w].primary.lightened(0.3), 999.0)
+	hud.sub_label.text = "Final: %d - %d    Press A / Start for a new game" % [state.score[0], state.score[1]]
+	camera.set_mode(BroadcastCamera.Mode.OVERVIEW)
+	_show_markers(false)
+	control_ring.visible = false
+	_set_phase(Phase.GAME_OVER)
+	_log("GAME OVER %d-%d" % [state.score[0], state.score[1]])
+	game_finished.emit()
+
+
+# ---------------------------------------------------------------- visuals & HUD
+
+func _update_visuals() -> void:
+	if holder and ball.state == Ball.State.HELD:
+		ball.position = holder.hand_pos()
+	cursor_ring.position = Vector3(cursor.x, cursor.y, 0.02)
+	var reach_scale := 0.82 if charging and charge >= 0.5 else 1.0
+	if star_armed:
+		reach_scale *= 1.25
+	cursor_ring.scale = Vector3.ONE * reach_scale * batter_char().contact if phase != Phase.INTRO else Vector3.ONE
+	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
+	if phase == Phase.IN_PLAY:
+		camera.follow_point = ball.position
+		if controlled:
+			control_ring.global_position = Vector3(controlled.position.x, 0.05, controlled.position.z)
+		for f in fielders:
+			if f.has_ball and f != controlled:
+				f.face_point(Vector3.ZERO)
+	if batter_fig and phase in [Phase.PRE_PITCH, Phase.WINDUP]:
+		var side := 1.0 if batter_char().bats_left else -1.0
+		if bunting:
+			batter_fig.face(Vector3(-side * 0.6, 0, -1.0))
+		else:
+			batter_fig.face(Vector3(-side, 0, 0))
+
+
+func _update_scoreboard() -> void:
+	stage.set_scoreboard("%s %d   %s %d" % [teams[0].short_name, state.score[0], teams[1].short_name, state.score[1]])
+
+
+func _update_hud() -> void:
+	var arrow := "TOP" if state.top else "BOT"
+	hud.score_label.text = "%s  %d\n%s  %d" % [teams[0].team_name, state.score[0], teams[1].team_name, state.score[1]]
+	hud.score_label.text += "      %s %d / %d" % [arrow, state.inning, state.innings_total]
+	hud.count_label.text = "B %d   S %d   O %d" % [state.balls, state.strikes, state.outs]
+	var occ := [state.bases[0] >= 0, state.bases[1] >= 0, state.bases[2] >= 0]
+	if phase == Phase.IN_PLAY:
+		occ = [false, false, false]
+		for r in runners:
+			if r.live() and r.base_from >= 1 and r.base_from <= 3:
+				occ[r.base_from - 1] = true
+	hud.diamond.set_bases(occ)
+	if fielders.size() > 0:
+		var bc := batter_char()
+		hud.matchup_label.text = "AB: %s #%d  (%s)     P: %s #%d\nStars: %s %d  /  %s %d" % [
+			bc.display_name, bc.number, teams[bat_team()].short_name,
+			pitcher().character.display_name, pitcher().character.number,
+			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]]
+	hud.charge_bar.visible = charging and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]
+	hud.charge_bar.value = charge
+	for p in 2:
+		var role := ""
+		var hint := ""
+		var batting := p == bat_team()
+		match phase:
+			Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT:
+				if batting:
+					role = "BATTING"
+					hint = "Stick: move swing ring   A: swing (hold before pitch = charge)\nB (hold): bunt   Y: star swing   RB: power"
+				else:
+					role = "PITCHING"
+					hint = "Stick: aim, then curve in flight\nA: Fastball   B: Changeup   X: Control   Y: Special   RB: power"
+			Phase.IN_PLAY:
+				if batting:
+					role = "RUNNING"
+					hint = "X: all runners go   B: all runners back"
+				else:
+					role = "FIELDING"
+					hint = "Stick: move   A + stick: throw (right 1B, up 2B, left 3B, down home)\nA alone: throw ahead of the lead runner"
+			_:
+				role = ""
+		var who := "P%d  %s  [%s]" % [p + 1, teams[p].short_name, inputs[p].describe()]
+		hud.hint_labels[p].text = "%s  %s\n%s" % [who, role, hint]
+		hud.hint_labels[p].add_theme_color_override("font_color", teams[p].primary.lightened(0.45))

@@ -1,0 +1,146 @@
+﻿class_name Ball
+extends Node3D
+## The ball. Free flight uses simple deterministic integration (no physics
+## engine) so the same inputs always give the same flight, which keeps a
+## future online mode in sync and lets us predict where it will land.
+
+enum State { HELD, PITCHED, LIVE }
+
+const RADIUS := 0.12
+const GRAVITY := 14.0
+const ROLL_FRICTION := 4.5
+
+var state := State.HELD
+var vel := Vector3.ZERO
+var has_bounced := false
+var on_ground := false
+var allow_exit := true   # false once fielded: thrown balls bounce off the wall
+var shadow: MeshInstance3D
+var marker: MeshInstance3D
+var trail_time := 0.0
+
+
+func _ready() -> void:
+	var item: Node3D = (load("res://assets/models/ball.glb") as PackedScene).instantiate()
+	item.scale = Vector3.ONE * (RADIUS / 0.075)
+	add_child(item)
+	shadow = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = RADIUS * 1.2
+	disc.bottom_radius = RADIUS * 1.2
+	disc.height = 0.01
+	disc.radial_segments = 12
+	shadow.mesh = disc
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0, 0, 0, 0.45)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow.material_override = sm
+	shadow.top_level = true
+	add_child(shadow)
+	marker = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.55
+	ring.outer_radius = 0.75
+	ring.rings = 16
+	ring.ring_segments = 4
+	marker.mesh = ring
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(1.0, 0.85, 0.1, 0.8)
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker.material_override = mm
+	marker.top_level = true
+	marker.scale = Vector3(1, 0.05, 1)
+	add_child(marker)
+
+
+func launch(from: Vector3, v: Vector3) -> void:
+	position = from
+	vel = v
+	state = State.LIVE
+	has_bounced = false
+	on_ground = false
+	visible = true
+
+
+func hold() -> void:
+	state = State.HELD
+	vel = Vector3.ZERO
+	on_ground = false
+
+
+## Advances a live ball. Returns events: "landed" (first touch of ground),
+## "wall", "over_fence".
+func step(dt: float, stage: Stage) -> Array[String]:
+	var ev: Array[String] = []
+	var prev := position
+	if on_ground:
+		var h := Vector3(vel.x, 0, vel.z)
+		var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
+		vel = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
+		position += vel * dt
+	else:
+		vel.y -= GRAVITY * dt
+		position += vel * dt
+		if position.y <= RADIUS:
+			position.y = RADIUS
+			if not has_bounced:
+				ev.append("landed")
+			has_bounced = true
+			if absf(vel.y) < 2.2:
+				on_ground = true
+				vel.y = 0.0
+			else:
+				vel.y = -vel.y * 0.38
+				vel.x *= 0.7
+				vel.z *= 0.7
+	# outfield fence
+	var flat := Vector2(position.x, position.z)
+	var fence := stage.fence_distance_at(position)
+	var prev_flat := Vector2(prev.x, prev.z)
+	if flat.length() > fence and prev_flat.length() <= stage.fence_distance_at(prev) + 0.01 and -position.z > 0:
+		if allow_exit and position.y > stage.fence_height:
+			ev.append("over_fence")
+		else:
+			var n := flat.normalized()
+			var vh := Vector2(vel.x, vel.z)
+			vh = vh - 2.0 * vh.dot(n) * n
+			vh *= 0.35
+			vel.x = vh.x
+			vel.z = vh.y
+			var back := n * (fence - 0.2)
+			position.x = back.x
+			position.z = back.y
+			ev.append("wall")
+	# backstop and far foul ground: just stop it
+	if position.z > stage.backstop_z or flat.length() > stage.fence_center + 15.0:
+		vel = Vector3.ZERO
+		position.y = maxf(position.y, RADIUS)
+		on_ground = position.y <= RADIUS + 0.01
+	return ev
+
+
+## Where a ball in flight will next touch the ground.
+func predict_landing() -> Vector3:
+	if on_ground:
+		return position
+	var h := position.y - RADIUS
+	var t := (vel.y + sqrt(maxf(vel.y * vel.y + 2.0 * GRAVITY * h, 0.0))) / GRAVITY
+	return Vector3(position.x + vel.x * t, 0, position.z + vel.z * t)
+
+
+func time_to_landing() -> float:
+	if on_ground:
+		return 0.0
+	var h := position.y - RADIUS
+	return (vel.y + sqrt(maxf(vel.y * vel.y + 2.0 * GRAVITY * h, 0.0))) / GRAVITY
+
+
+func _process(_dt: float) -> void:
+	shadow.visible = visible
+	shadow.global_position = Vector3(global_position.x, 0.02, global_position.z)
+	marker.visible = visible and state == State.LIVE and not on_ground and position.y > 1.0 and vel.y > -40.0
+	if marker.visible:
+		var p := predict_landing()
+		marker.global_position = Vector3(p.x, 0.03, p.z)
