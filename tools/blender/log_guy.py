@@ -12,25 +12,15 @@ import player as P
 from common import Builder, mat
 
 V = Vector
-JOINTS = dict(SHOULDER=(0.29, 0, 0.95), ELBOW=(0.445, 0.015, 0.775), WRIST=(0.595, 0, 0.605))
+# Tall and narrow, on slightly short legs.
+JOINTS = dict(HIPS=(0, 0, 0.52), SPINE=(0, 0, 0.63), CHEST=(0, 0, 0.80), NECK=(0, 0, 1.03),
+              THIGH=(0.095, 0, 0.50), KNEE=(0.11, -0.012, 0.30), ANKLE=(0.12, 0, 0.10), TOE=(0.125, -0.17, 0.05),
+              SHOULDER=(0.215, 0, 1.00), ELBOW=(0.375, 0.015, 0.82), WRIST=(0.53, 0, 0.645))
 # Corners of the trunk, in degrees from straight ahead. The front face is widest.
 CORNERS = (-32, 32, 72, 114, 158, -158, -114, -72)
-RINGS = ((0.49, 0.245), (0.53, 0.270), (0.82, 0.268), (1.06, 0.270), (1.28, 0.268),
-         (1.46, 0.270), (1.50, 0.245))
-TW, TH = 512, 384
-FONT = {"T": ("###", ".#.", ".#.", ".#.", ".#."), "P": ("##.", "#.#", "##.", "#..", "#.."),
-        "A": (".#.", "#.#", "###", "#.#", "#.#"), "R": ("##.", "#.#", "##.", "#.#", "#.#"),
-        "O": ("###", "#.#", "#.#", "#.#", "###"), "D": ("##.", "#.#", "#.#", "#.#", "##."),
-        "Y": ("#.#", "#.#", ".#.", ".#.", ".#.")}
-
-
-def _stamped(text, x, y):
-    """Is (x, y), each 0..1 from the bottom left of the word, inside a letter?"""
-    if not (0 <= x < 1 and 0 <= y < 1):
-        return False
-    col = int(x * (len(text) * 4 - 1))
-    letter, c = divmod(col, 4)
-    return c < 3 and FONT[text[letter]][4 - int(y * 5)][c] == "#"
+RINGS = ((0.43, 0.170), (0.47, 0.192), (0.80, 0.188), (1.15, 0.192), (1.50, 0.189),
+         (1.78, 0.192), (1.82, 0.170))
+TW, TH = 512, 512
 
 
 def _image(name, w, h, pixel):
@@ -74,75 +64,77 @@ def _rgb(h):
 PALE, MID, DARK, DEEP = _rgb("d9a866"), _rgb("b9824a"), _rgb("80512c"), _rgb("3a2313")
 
 
-def trunk_image(face_u, back_u):
-    """Smooth, warm heartwood with a deadpan face in front and brands front and back."""
-    wobble, broad, fine = _noise("w", 8, 6), _noise("b", 5, 3), _noise("f", 160, 20)
-    honey, amber, grain = _rgb("e0ab64"), _rgb("c4843f"), _rgb("8a5126")
-    knots = ((0.14, 0.34, 0.020), (0.84, 0.72, 0.016), (0.69, 0.14, 0.012))
-    left, right = face_u
-    width = right - left
-    back_mid = sum(back_u) / 2
+STAIN, DARKSTAIN, RED = _rgb("7c4524"), _rgb("3f1f10"), _rgb("9a5a2c")
+
+
+def _lumber():
+    """Cheap stained lumber: tight straight grain and a blotchy stain, no tree rings."""
+    sway, blotch, streak = _noise("s", 6, 4), _noise("bl", 9, 7), _noise("st", 70, 3)
+    fleck = _noise("fk", 256, 110)
+
+    def at(u, v):
+        g = u * 92 + 1.6 * sway(u, v) + 1.3 * streak(u, v)
+        line = abs(math.sin(g * math.pi))
+        c = _mix(STAIN, RED, blotch(u, v) * 1.8 - 0.55)
+        c = _mix(c, DARKSTAIN, max(0.52 - blotch(u * 0.7 + 0.3, v), 0) * 1.6)  # uneven stain
+        c = _mix(c, DARKSTAIN, (1 - line) ** 2.5 * (0.25 + 0.9 * streak(u, v * 0.5)))
+        f = fleck(u, v)
+        if f < 0.27:  # open pores
+            c = _mix(c, DARKSTAIN, (0.27 - f) * 4)
+        return c
+
+    return at
+
+
+def trunk_image(around):
+    """Stained wood all round, with a wide-eyed cheeky face. around: perimeter in metres."""
+    wood = _lumber()
+    white, ink, gum = _rgb("fbf4df"), _rgb("170b05"), _rgb("5a1810")
+    z0, z1 = RINGS[0][0], RINGS[-1][0]
 
     def pixel(x, y):
         u, v = x / TW, y / TH
-        bend, ring = 0.0, None
-        for ku, kv, kr in knots:
-            du, dv = (u - ku) * 1.5, (v - kv) * 0.75
-            d = math.hypot(du, dv * 0.7)
-            bend += math.copysign(kr * 1.3, du) * math.exp(-(d / (kr * 2.4)) ** 2)
-            if d < kr:
-                ring = d / kr
-        g = (u - bend) * 34 + 0.9 * wobble(u, v) + 2.0 * broad(u, v)
-        line = abs(math.sin(g * math.pi))
-        c = _mix(honey, amber, broad(u, v) * 1.7 - 0.35)
-        c = _mix(c, grain, (1 - line) ** 6 * (0.35 + 0.8 * wobble(u * 0.5, v)))
-        c = _mix(c, _rgb("f0c587"), max(line - 0.9, 0) * 4)
-        if ring is not None:
-            c = _mix(DEEP, grain, ring)
-        c = tuple(k * (0.95 + 0.10 * fine(u, v)) for k in c)
-
-        fx = (u - left) / width  # across the front face, 0..1
-        # A level, heavy-lidded stare.
-        for cx in (0.23, 0.77):
-            dx, dy = fx - cx, (v - 0.66) * 3.4
-            d = math.hypot(dx, dy)
-            if d < 0.19:
-                if dy > 0.02:  # lid
-                    c = _mix(c, grain, 0.45)
-                elif d < 0.16:
-                    c = DEEP if math.hypot(dx, dy + 0.04) < 0.065 else _rgb("f6e7bd")
-                else:
-                    c = DEEP
-            if abs(dx) < 0.20 and abs(dy - 0.025) < 0.028:
-                c = DEEP
-        if 0.01 < fx < 0.99 and 0.748 < v < 0.772:
-            c = DEEP  # one straight brow
-        if 0.27 < fx < 0.73 and 0.500 < v < 0.514:
-            c = DEEP  # flat mouth
-        # Branded on, as unsubtle as possible.
-        if _stamped("TTT", (fx - 0.10) / 0.80, (v - 0.22) / 0.13):
-            c = _mix(c, DEEP, 0.9)
-        if _stamped("PARODY", ((u - back_mid + 0.5) % 1 - 0.5) / 0.26 + 0.5, (v - 0.52) / 0.085):
-            c = _mix(c, _rgb("9c2f1e"), 0.92)
+        c = wood(u, v)
+        fx, z = (u - 0.5) * around, z0 + v * (z1 - z0)  # metres on the front
+        for cx, r in ((-0.062, 0.056), (0.062, 0.056)):
+            d = math.hypot(fx - cx, z - 1.515)
+            if d < r:
+                c = white if d < r - 0.008 else ink
+                if math.hypot(fx - cx * 0.82, z - 1.512) < 0.023:
+                    c = ink
+                if math.hypot(fx - cx * 0.82 + 0.008, z - 1.522) < 0.007:
+                    c = white
+        # One brow cocked higher than the other.
+        for cx, h, tilt in ((-0.064, 1.592, 0.10), (0.064, 1.618, 0.22)):
+            t = (fx - cx) / 0.048
+            if abs(t) < 1 and abs(z - (h - 0.014 * t * t + tilt * (fx - cx))) < 0.008:
+                c = ink
+        # A lopsided toothy grin.
+        lean = 0.17 * fx
+        top = 1.375 + 1.6 * fx * fx + lean
+        bottom = 1.308 + 9.5 * fx * fx + lean
+        if abs(fx) < 0.098:
+            if bottom < z < top:
+                c = white
+                if abs(((fx + 0.015) % 0.036) - 0.018) < 0.0025 or abs(z - (top + bottom) / 2) < 0.0025:
+                    c = gum
+            if abs(z - top) < 0.007 and bottom - 0.007 < top or abs(z - bottom) < 0.007 and bottom < top + 0.007:
+                c = ink
+        for side in (-1, 1):  # creases at the corners
+            if math.hypot(fx - side * 0.094, (z - (1.390 + 0.17 * side * 0.094)) * 0.45) < 0.007:
+                c = ink
         return c
 
     return _image("triple_t_trunk", TW, TH, pixel)
 
 
-def rings_image():
-    wob, fine = _noise("r", 24, 8), _noise("rf", 64, 64)
+def ends_image():
+    wood = _lumber()
 
     def pixel(x, y):
-        dx, dy = (x - 63.5) / 63.5, (y - 63.5) / 63.5
-        a = math.atan2(dy, dx) / math.tau % 1
-        d = math.hypot(dx + 0.08, dy - 0.05)
-        line = abs(math.sin((d * 9 + 0.7 * wob(a, d * 0.6)) * math.pi))
-        c = _mix(PALE, DARK, (1 - line) ** 3)
-        if (abs(a - 0.13) < 0.006 / max(d, 0.1) and d > 0.2) or (abs(a - 0.62) < 0.004 / max(d, 0.1) and d > 0.45):
-            c = DEEP
-        return tuple(k * (0.92 + 0.14 * fine(x / 128, y / 128)) for k in c)
+        return tuple(k * 0.9 for k in wood(x / 128 * 0.4, y / 128))
 
-    return _image("triple_t_rings", 128, 128, pixel)
+    return _image("triple_t_ends", 128, 128, pixel)
 
 
 def _corner(z, r, deg):
@@ -152,7 +144,7 @@ def _corner(z, r, deg):
 
 def _trunk(b):
     w = {"chest": 1}
-    r = 0.27
+    r = 0.19
     pts = [_corner(0, r, d) for d in CORNERS]
     lengths = [(pts[(i + 1) % 8] - pts[i]).length for i in range(8)]
     total = sum(lengths)
@@ -162,9 +154,9 @@ def _trunk(b):
     for length in lengths:
         us.append(us[-1] + length / total)
 
-    wood = mat("TripleTTrunk", "ffffff", image=trunk_image((us[0], us[1]), (us[4], us[5])))
+    wood = mat("TripleTTrunk", "ffffff", image=trunk_image(total))
     wood.node_tree.nodes["Image Texture"].extension = "REPEAT"
-    end = mat("TripleTRings", "ffffff", image=rings_image())
+    end = mat("TripleTRings", "ffffff", image=ends_image())
 
     z0, z1 = RINGS[0][0], RINGS[-1][0]
     loops = [[b.vert(_corner(z, rad, d), w) for d in CORNERS] for z, rad in RINGS]
@@ -183,13 +175,13 @@ def _trunk(b):
 def mesh():
     b = Builder()
     _trunk(b)
-    limb = mat("TripleTLimb", "a5733f", grain="wood")
-    knuckle = mat("TripleTKnuckle", "7d512b", grain="wood")
+    limb = mat("TripleTLimb", "7a4826", grain="wood")
+    knuckle = mat("TripleTKnuckle", "552f18", grain="wood")
 
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = (P.mirror(V(JOINTS[n]), s) for n in ("SHOULDER", "ELBOW", "WRIST"))
         ua, fa, ha = f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}"
-        b.loft([{"c": (s * 0.22, 0, 0.95), "r": 0.050, "w": {"chest": 1}},
+        b.loft([{"c": (s * 0.14, 0, sh.z), "r": 0.050, "w": {"chest": 1}},
                 {"c": sh, "r": 0.040, "w": {ua: 1}},
                 {"c": sh.lerp(el, 0.9), "r": 0.030, "w": {ua: 1}},
                 {"c": el, "r": 0.045, "w": {ua: .5, fa: .5}, "m": knuckle},

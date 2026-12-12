@@ -399,9 +399,8 @@ def retarget(kind, p):
         for side in ("L", "R"):
             h = p[f"hand{side}"]
             if h.y < 0.1:
-                h.y -= 0.17 * max(1 - (h.x / 0.45) ** 2, 0)
-                h.z -= 0.08 * max(1 - (h.x / 0.45) ** 2, 0)  # below the eyes
-            h.x *= 1.15
+                h.y -= 0.11 * max(1 - (h.x / 0.40) ** 2, 0)
+            p[f"foot{side}"].x *= 0.85
     if kind == "stilts":
         for side in ("L", "R"):
             p[f"hand{side}"].z += STILT
@@ -459,7 +458,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind == "gremlin":
+    if kind in ("gremlin", "triple_t"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
