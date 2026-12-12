@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"entity"
+display_name = "The Entity"
+number = 0
+slap_power = 6
+charge_power = 7
+contact = 5
+bunting = 3
+velocity = 5
+control = 6
+stamina = 5
+changeup = 5
+speed = 5
+arm = 6
+glove = 6
+reach = 9
+sure_hands = 5
+trajectory = 2
+hit_direction = 1
+spread = 1
+model_id = "entity"
