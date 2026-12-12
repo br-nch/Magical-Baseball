@@ -14,6 +14,10 @@
    -56.63
   ],
   [
+   -5.03,
+   -57.53
+  ],
+  [
    0.0,
    -58.0
   ],
@@ -38,7 +42,17 @@
  "tall_wall": {
   "height": 6.0,
   "from_corner": 0,
-  "to_corner": 1
+  "to_corner": 3,
+  "continues_past_left_pole_xz": [
+   [
+    -33,
+    -21
+   ],
+   [
+    -28.3,
+    -28.3
+   ]
+  ]
  },
  "donut": {
   "hole_center_xyz": [

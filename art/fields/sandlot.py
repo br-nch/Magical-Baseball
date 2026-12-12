@@ -9,14 +9,14 @@ from kit import beam, box, flat, mesh, ngon, rock, shade, texture
 M = {}
 WALL_HEIGHT = 3.0     # matches the gameplay collision
 TALL_HEIGHT = 6.0     # the left-field quirk
-TALL_UNTIL = -16 / 45  # t along the fence, -1 is the left-field pole
+TALL_UNTIL = -5 / 45   # t along the fence, -1 is the left-field pole
 S = 1 / math.sqrt(2)
 OFF, BACK = 9.5, 8.0    # foul walls: metres outside each line, and behind home
 NEAR = OFF * math.sqrt(2) - BACK  # half width of the backstop
 
 
 # outfield corners as (degrees from dead center, metres from home); negative is left
-CORNERS = ((-45, 40.0), (-16, 52.0), (-10, 57.5), (0, 58.0), (11, 57.5), (22, 57.0), (34, 56.0), (45, 50.0))
+CORNERS = ((-45, 40.0), (-16, 52.0), (-10, 57.5), (-5, 57.75), (0, 58.0), (11, 57.5), (22, 57.0), (34, 56.0), (45, 50.0))
 LEFT_POLE, RIGHT_POLE = CORNERS[0][1], CORNERS[-1][1]
 
 
@@ -92,7 +92,13 @@ def along_fence(t0, t1, step):
 
 def walls(rng):
     # left field: a tall wall of roofing tin on timber posts
-    for c, yaw, w in along_fence(-1, TALL_UNTIL, 2.4):
+    past_pole = []  # the neighbours' wall doesn't stop just because the field does
+    a, b = Vector((*FOUL_LEFT[1], 0)), Vector((*FOUL_LEFT[0], 0))
+    n = round((b - a).length / 2.4)
+    for i in range(n):
+        p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+        past_pole.append(((p + q) / 2, math.atan2(b.y - a.y, b.x - a.x), (q - p).length))
+    for c, yaw, w in past_pole + list(along_fence(-1, TALL_UNTIL, 2.4)):
         h = TALL_HEIGHT + rng.uniform(-0.05, 0.15)
         sheet = box("left_wall", (c.x, c.y, h / 2), (w + 0.05, 0.14, h), M[rng.choice(("tin", "tin_old", "tin_clean"))], yaw)
         offset = rng.random()
@@ -120,7 +126,7 @@ FOUL_RIGHT = ((35.4, 35.4), (36, 27), (33, 16), (26, 4), (22, -8), (10, -14.5))
 def foul_boundary(rng):
     for sx, pole in ((-1, LEFT_POLE * S), (1, RIGHT_POLE * S)):
         beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, 9), 0.12, 0.1, M["rust"], 6)
-    for line, kinds in ((FOUL_LEFT, ("fence", "hedge", "fence", "bushes", "hedge")),
+    for line, kinds in ((FOUL_LEFT, ("tin", "hedge", "fence", "bushes", "hedge")),
                         (FOUL_RIGHT, ("hedge", "bushes", "fence", "hedge", "fence"))):
         for (a, b), kind in zip(zip(line, line[1:]), kinds):
             a, b = Vector((*a, 0)), Vector((*b, 0))
@@ -133,7 +139,7 @@ def foul_boundary(rng):
                     h = 1.7 + rng.uniform(-0.12, 0.18)
                     box("yard_board", (c.x, c.y, h / 2), (d.length / k * 0.86, 0.1, h),
                         M["planks_grey" if rng.random() < 0.2 else "planks"], yaw)
-            else:
+            elif kind != "tin":  # the tin run is built with the outfield wall
                 k = int(d.length / (1.3 if kind == "hedge" else 3.2)) + 1
                 for i in range(k):
                     c = a + d * (i + 0.5) / k
@@ -388,7 +394,7 @@ def neighbourhood(rng):
 
     # backyards past the fence, fronts turned toward the field
     for t, out, w, d, h, wall, roof in (
-            (-1.15, 14, 8, 6, 5.6, "white", "shingle"), (-0.7, 17, 7, 6, 3.4, "blue", "shingle_red"),
+            (-1.15, 14, 8, 6, 5.6, "white", "shingle"), (-0.66, 6.5, 9, 6, 6.4, "blue", "shingle_red"),
             (-0.32, 20, 9, 7, 5.8, "yellow", "shingle"), (0.42, 18, 8, 6, 3.4, "green", "shingle"),
             (0.78, 15, 7, 6, 5.6, "white", "shingle_red"), (1.15, 14, 9, 6, 3.4, "yellow", "shingle")):
         x, y = beyond(t, out)
