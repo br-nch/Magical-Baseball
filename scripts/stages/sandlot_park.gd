@@ -85,14 +85,14 @@ func _environment() -> void:
 		sky.sky_material = ProceduralSkyMaterial.new()
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 0.85
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0

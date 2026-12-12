@@ -41,8 +41,8 @@ def fence(t, inset=0.0):
 def materials():
     specs = {
         "grass": ("6f9a3e", "noise", 3.0, 0.11), "grass_b": ("658f39", "noise", 3.0, 0.11),
-        "rough": ("77923f", "noise", 5.0, 0.16), "dirt": ("b5824f", "noise", 2.5, 0.10),
-        "track": ("9d6b43", "noise", 2.5, 0.13), "chalk": ("e9e3cf", "noise", 1.0, 0.05),
+        "rough": ("77923f", "noise", 5.0, 0.16), "dirt": ("80502b", "noise", 2.5, 0.10),
+        "track": ("704527", "noise", 2.5, 0.13), "chalk": ("e9e3cf", "noise", 1.0, 0.05),
         "dough": ("c48a48", "noise", 2.0, 0.09), "frosting": ("cf6f82", "noise", 2.0, 0.06),
         "car_blue": ("47668a", "noise", 3.0, 0.05), "car_tan": ("b7a27c", "noise", 3.0, 0.05),
         "bag": ("ded8c4", "noise", 0.6, 0.09),
