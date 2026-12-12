@@ -103,7 +103,7 @@ func _show_title() -> void:
 			["", 20, Color.WHITE],
 			["A  /  Enter:  2 players (same screen)", 30, Color.WHITE],
 			["X  /  U:  play against the CPU", 30, Color.WHITE],
-			["Y  /  I:  test characters (Sonnet, Stilts, Gremlin): OFF", 22, Color(0.75, 0.9, 1.0)],
+			["Y  /  I:  test characters (Sonnet, Stilts, Gremlin, Triple T): OFF", 22, Color(0.75, 0.9, 1.0)],
 			["", 20, Color.WHITE],
 			["Controllers: P1 = first pad (or WASD + J K U I O),  P2 = second pad (or arrows + numpad)", 16, Color(0.8, 0.8, 0.8)]]:
 		var l := Label.new()
@@ -141,7 +141,7 @@ func _physics_process(dt: float) -> void:
 
 func _refresh_test_label() -> void:
 	if test_label:
-		test_label.text = "Y  /  I:  test characters (Sonnet, Stilts, Gremlin): %s" % ("ON" if test_chars else "OFF")
+		test_label.text = "Y  /  I:  test characters (Sonnet, Stilts, Gremlin, Triple T): %s" % ("ON" if test_chars else "OFF")
 
 
 func _leave_title(mode: String) -> void:
