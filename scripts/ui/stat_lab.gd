@@ -75,6 +75,10 @@ func _add_tab(title: String, c: CharacterData) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = title
 	tabs.add_child(scroll)
+	var ic := Portraits.icon(c)
+	if ic:
+		tabs.set_tab_icon(tabs.get_tab_count() - 1, ic)
+		tabs.get_tab_bar().set_tab_icon_max_width(tabs.get_tab_count() - 1, 24)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

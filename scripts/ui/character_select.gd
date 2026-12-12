@@ -234,7 +234,7 @@ class View extends Control:
 				var pc := CharacterDB.get_character(s.picks[i])
 				var ic := Portraits.icon(pc)
 				if ic:
-					draw_texture_rect(ic, Rect2(Vector2(lx + 16, y - 16), Vector2(21, 21)), false)
+					draw_texture_rect(ic, Rect2(Vector2(lx + 15, y - 18), Vector2(24, 24)), false)
 				MenuStyle.text(self, Vector2(lx + 42, y), pc.display_name if pc else str(s.picks[i]), 14, MenuStyle.CHALK, MenuStyle.font(0.3))
 			else:
 				MenuStyle.text(self, Vector2(lx + 42, y), "-", 14, MenuStyle.MUTED)
