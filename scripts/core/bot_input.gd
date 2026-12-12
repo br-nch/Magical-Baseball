@@ -14,6 +14,7 @@ var _pitch_button := InputFrame.A
 var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
 var _aim_goal := Vector2.ZERO
 var _curve := 0.0
+var _rubber_goal := 0.0
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
@@ -43,6 +44,12 @@ func poll(m) -> InputFrame:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
 			else:
+				var rx: float = m.rubber_x[team]
+				if m.phase_time < 0.7 and absf(rx - _rubber_goal) > 0.05:
+					# slide along the rubber first
+					sustained |= InputFrame.LB
+					f.stick = Vector2(signf(_rubber_goal - rx), 0)
+					return finish(f, held | sustained)
 				f.stick = _steer(m.aim, _aim_goal)
 				if m.phase_time > _pitch_delay:
 					if _pitch_button == InputFrame.A:
@@ -110,6 +117,9 @@ func _on_phase(m) -> void:
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
 			_curve = rng.randf_range(-0.6, 0.6)
+			# now and then, move to another spot on the rubber
+			if rng.randf() < 0.25:
+				_rubber_goal = rng.randf_range(-MatchController.RUBBER_HALF, MatchController.RUBBER_HALF)
 			# one in three swings is a power swing, started during the windup
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)

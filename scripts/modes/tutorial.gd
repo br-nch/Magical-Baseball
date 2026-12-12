@@ -9,6 +9,7 @@ signal back
 const SECTIONS := [
 	["PITCHING", [
 		["STICK", "Aim. Up and down as well as side to side"],
+		["LB", "Hold + stick left/right: move along the rubber"],
 		["A", "Tap for a control pitch"],
 		["A", "Hold, let go when the ring is smallest: fastball"],
 		["B", "Changeup"],
@@ -80,7 +81,7 @@ class View extends Control:
 					MenuStyle.text(self, Vector2(x + 70, y + 5), row[1], 15, MenuStyle.CHALK, MenuStyle.font(0.1))
 					y += 27.0
 				y += 14.0
-		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, Enter.   P2 = arrows + numpad 1 2 4 5 6, numpad Enter.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
+		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, Enter, Q = LB.   P2 = arrows + numpad 1 2 4 5 6, numpad Enter, numpad 3 = LB.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
 		var bx := MenuStyle.button(self, Vector2(x0 + 11, p.y + h - 34), "A", "PRACTICE GAME")
 		MenuStyle.button(self, Vector2(bx + 11, p.y + h - 34), "B", "MAIN MENU")
 
