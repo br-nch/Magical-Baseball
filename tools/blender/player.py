@@ -133,10 +133,11 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     loops = []
     for z, half, front, back in rings:
         ridge = 0.026 * min(half / 0.235, 1)
+        sweep = 0.056 * min(half / 0.235, 1)  # outer edges fall back, so the two halves angle apart
         loops.append([b.vert(p, w) for p in (
-            (0, front - ridge, z), (half * 0.86, front, z), (half, front * 0.3, z),
+            (0, front - ridge, z), (half * 0.86, front + sweep, z), (half, front * 0.3, z),
             (half * 0.68, back * 0.92, z), (-half * 0.68, back * 0.92, z),
-            (-half, front * 0.3, z), (-half * 0.86, front, z))])
+            (-half, front * 0.3, z), (-half * 0.86, front + sweep, z))])
     face_polys = []
     for i, (low, high) in enumerate(zip(loops, loops[1:])):
         for k in range(7):
