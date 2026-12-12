@@ -11,6 +11,8 @@ WALL_HEIGHT = 3.0     # matches the gameplay collision
 TALL_HEIGHT = 6.0     # the left-field quirk
 TALL_UNTIL = -16 / 45  # t along the fence, -1 is the left-field pole
 S = 1 / math.sqrt(2)
+OFF, BACK = 9.5, 8.0    # foul walls: metres outside each line, and behind home
+NEAR = OFF * math.sqrt(2) - BACK  # half width of the backstop
 
 
 # outfield corners as (degrees from dead center, metres from home); negative is left
@@ -42,6 +44,7 @@ def materials():
         "rough": ("77923f", "noise", 5.0, 0.16), "dirt": ("b5824f", "noise", 2.5, 0.10),
         "track": ("9d6b43", "noise", 2.5, 0.13), "chalk": ("e9e3cf", "noise", 1.0, 0.05),
         "dough": ("c48a48", "noise", 2.0, 0.09), "frosting": ("cf6f82", "noise", 2.0, 0.06),
+        "car_blue": ("47668a", "noise", 3.0, 0.05), "car_tan": ("b7a27c", "noise", 3.0, 0.05),
         "bag": ("ded8c4", "noise", 0.6, 0.09),
         "planks": ("8f6c49", "planks", 2.0, 0.07), "planks_grey": ("8b857a", "planks", 2.0, 0.07),
         "tin": ("8f9a9c", "corrugated", 3.1, 0.06), "tin_roof": ("7b6a60", "corrugated", 2.4, 0.08),
@@ -67,6 +70,7 @@ def build():
     rng = random.Random(11)
     walls(rng)
     backstop()
+    behind_home(rng)
     flag()
     scoreboard()
     donut()
@@ -106,8 +110,7 @@ def walls(rng):
             M["planks_grey" if rng.random() < 0.15 else "planks"], yaw)
 
     # foul territory: waist-high boards
-    off, back = 8.0, 9.0
-    near = off * math.sqrt(2) - back
+    off, back, near = OFF, BACK, NEAR
 
     def run(a, b):
         a, b = Vector((*a, 0)), Vector((*b, 0))
@@ -127,21 +130,128 @@ def walls(rng):
         beam("foul_pole", (x, y, 0), (x, y, 9), 0.12, 0.1, M["rust"], 6)
 
 
-def backstop():
-    off, back = 8.0, 9.0
-    near = off * math.sqrt(2) - back
-    xs = [-near + i * near / 2 for i in range(5)]
-    for x in xs:
-        beam("backstop_post", (x, -back, 0), (x, -back, 5.0), 0.07, 0.07, M["steel"], 5)
-    for a, b in zip(xs, xs[1:]):
-        mesh("chain_panel", [(a, -back, 1.0), (b, -back, 1.0), (b, -back, 4.9), (a, -back, 4.9)],
+def chain_run(a, b, height, posts, kick=1.1):
+    """Chain link on steel posts above a plank kickboard, from a to b on the ground."""
+    a, b = Vector((*a, 0)), Vector((*b, 0))
+    d = b - a
+    yaw = math.atan2(d.y, d.x)
+    for i in range(posts + 1):
+        c = a + d * i / posts
+        beam("backstop_post", (c.x, c.y, 0), (c.x, c.y, height + 0.1), 0.08, 0.08, M["steel"], 5)
+    for i in range(posts):
+        p, q = a + d * i / posts, a + d * (i + 1) / posts
+        mesh("chain_panel", [(p.x, p.y, kick), (q.x, q.y, kick), (q.x, q.y, height), (p.x, p.y, height)],
              [(0, 1, 2, 3)], M["chain"])
-    for z in (1.1, 5.0):
-        beam("backstop_rail", (-near, -back, z), (near, -back, z), 0.05, 0.05, M["steel"], 5)
+    mid = a + d / 2
+    box("kickboard", (mid.x, mid.y, kick / 2), (d.length, 0.18, kick), M["board"], yaw)
+    box("kick_cap", (mid.x, mid.y, kick), (d.length, 0.3, 0.1), M["trim"], yaw)
+    beam("backstop_rail", (a.x, a.y, height), (b.x, b.y, height), 0.07, 0.07, M["steel"], 5)
+
+
+def backstop():
+    chain_run((-NEAR, -BACK), (NEAR, -BACK), 3.2, 4)
+    for sx in (-1, 1):  # wings running up each foul line, past the dugout
+        def on_wall(u, sx=sx):
+            return (sx * (u + OFF) * S, (u - OFF) * S)
+
+        corner = (sx * NEAR, -BACK)
+        chain_run(corner, on_wall(4), 2.9, 3)
+        chain_run(on_wall(4), on_wall(18), 2.4, 5)
+
+
+def car(x, y, yaw, paint):
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def p(lx, ly, lz):
+        return (x + lx * c - ly * s, y + lx * s + ly * c, lz)
+
+    box("car_body", p(0, 0, 0.8), (1.9, 4.1, 0.7), M[paint], yaw)
+    box("car_cabin", p(0, -0.2, 1.45), (1.75, 2.1, 0.65), M["glass"], yaw)
+    box("car_roof", p(0, -0.2, 1.82), (1.8, 1.8, 0.12), M[paint], yaw)
+    for lx in (-0.95, 0.95):
+        for ly in (-1.35, 1.35):
+            beam("wheel", p(lx - 0.14, ly, 0.4), p(lx + 0.14, ly, 0.4), 0.42, 0.42, M["tire"], 8)
+
+
+def behind_home(rng):
+    """What the camera sees past the catcher: stands, a snack shack, the lot, the street."""
+    # covered wooden grandstand, five rows, solid skirt and a painted back wall
+    for row in range(5):
+        y, z = -10.0 - row * 0.95, 0.55 + row * 0.42
+        for x0 in (-7.9, 0.4):  # two blocks with an aisle
+            box("seat", (x0 + 3.75, y, z), (7.5, 0.5, 0.12), M["planks"])
+            box("stand_skirt", (x0 + 3.75, y - 0.35, z / 2 - 0.05), (7.5, 0.2, z), M["planks_grey" if row % 2 else "planks"])
+        box("aisle_step", (0, y - 0.1, z / 2 - 0.1), (0.9, 0.9, z), M["trunk"])
+    box("stand_back", (0, -15.0, 2.1), (17.0, 0.25, 4.2), M["board"])
+    box("stand_back_cap", (0, -15.0, 4.25), (17.2, 0.45, 0.14), M["trim"])
+    for sx in (-1, 1):
+        mesh("stand_side", [(sx * 8.1, -9.7, 0), (sx * 8.1, -15.0, 0), (sx * 8.1, -15.0, 3.2), (sx * 8.1, -9.7, 1.0)],
+             [(0, 1, 2, 3)], M["board"])
+    for x in (-8.2, -2.8, 2.8, 8.2):
+        beam("roof_post", (x, -12.9, 0), (x, -12.9, 4.6), 0.11, 0.11, M["trim"], 5)
+    mesh("stand_roof", [(-8.8, -12.4, 4.5), (8.8, -12.4, 4.5), (8.8, -15.4, 5.1), (-8.8, -15.4, 5.1)],
+         [(0, 1, 2, 3)], M["tin_roof"])
+    box("roof_fascia", (0, -12.4, 4.38), (17.6, 0.12, 0.3), M["board"])
+
+    # snack shack with a serving window and awning, and an equipment shed
+    box("shack", (-14.0, -11.5, 1.7), (5.0, 3.6, 3.4), M["white"], 0.45)
+    box("shack_roof", (-14.0, -11.5, 3.55), (5.6, 4.2, 0.3), M["shingle_red"], 0.45)
+    c, sn = math.cos(0.45), math.sin(0.45)
+    front = lambda lx, ly, z: (-14.0 + lx * c - ly * sn, -11.5 + lx * sn + ly * c, z)
+    box("shack_window", front(0, 1.82, 1.9), (2.8, 0.1, 1.2), M["glass"], 0.45)
+    box("shack_counter", front(0, 2.0, 1.25), (3.2, 0.5, 0.12), M["planks"], 0.45)
+    box("shack_awning", front(0, 2.3, 2.75), (3.6, 1.1, 0.12), M["board"], 0.45)
+    box("shed", (14.5, -11.0, 1.3), (3.6, 3.0, 2.6), M["planks_grey"], -0.5)
+    box("shed_roof", (14.5, -11.0, 2.75), (4.2, 3.6, 0.22), M["tin_roof"], -0.5)
+    for x, y in ((-11.0, -16.0), (12.0, -15.0)):  # picnic tables
+        box("table_top", (x, y, 0.8), (2.2, 1.0, 0.1), M["planks"], 0.2)
+        for dy in (-0.8, 0.8):
+            box("table_seat", (x, y + dy, 0.45), (2.2, 0.35, 0.08), M["planks_grey"], 0.2)
+        for dx in (-0.8, 0.8):
+            box("table_leg", (x + dx, y, 0.4), (0.12, 0.9, 0.8), M["trunk"], 0.2)
+    for x in (-11.5, 11.5):  # wooden floodlight poles
+        beam("light_pole", (x, -16.5, 0), (x, -16.5, 11), 0.24, 0.17, M["trunk"], 6)
+        box("light_bar", (x, -16.4, 11), (2.4, 0.25, 0.2), M["steel"])
+        for dx in (-0.8, 0, 0.8):
+            box("lamp", (x + dx, -16.2, 10.75), (0.55, 0.35, 0.45), M["trim"])
+
+    # gravel lot, street, and houses facing the field
+    flat("gravel_lot", [(-22, -18), (22, -18), (22, -29), (-22, -29)], 0.02, M["track"])
+    for x, paint in ((-16.5, "car"), (-9.0, "car_blue"), (-5.5, "car_tan"), (8.0, "car_tan"), (15.5, "car_blue")):
+        car(x + rng.uniform(-0.3, 0.3), -23.5 + rng.uniform(-0.6, 0.6), rng.uniform(-0.08, 0.08), paint)
+    flat("street", [(-90, -32), (90, -32), (90, -39), (-90, -39)], 0.03, M["asphalt"])
+    for i in range(-12, 13):
+        box("street_dash", (i * 6.0, -35.5, 0.045), (2.4, 0.18, 0.01), M["yellow"])
+    flat("sidewalk", [(-90, -39), (90, -39), (90, -41), (-90, -41)], 0.035, M["track"])
+    for x, w, h, wall, roof in ((-40, 8, 5.6, "yellow", "shingle"), (-27, 7, 3.4, "white", "shingle_red"),
+                                (-13, 9, 5.8, "blue", "shingle"), (2, 8, 3.4, "brick", "shingle"),
+                                (16, 7, 5.6, "green", "shingle_red"), (30, 9, 3.4, "yellow", "shingle"),
+                                (43, 7, 5.4, "white", "shingle")):
+        house(x, -48 + rng.uniform(-1.5, 1.5), math.pi, w, 6, h, wall, roof)
+    poles = [(x, -30.5) for x in (-66, -44, -22, 0, 22, 44, 66)]
+    for x, y in poles:
+        beam("utility_pole", (x, y, 0), (x, y, 9), 0.2, 0.15, M["trunk"], 6)
+    for (ax, ay), (bx, by) in zip(poles, poles[1:]):
+        mid = ((ax + bx) / 2, ay, 8.2)
+        beam("wire", (ax, ay, 8.9), mid, 0.04, 0.04, M["tire"], 3)
+        beam("wire", mid, (bx, by, 8.9), 0.04, 0.04, M["tire"], 3)
+
+    # trees and hills closing the horizon behind and beside home
+    for i in range(70):
+        x = -105 + i * 3.0 + rng.uniform(-1.5, 1.5)
+        tree(x, -62 + rng.uniform(-6, 5), rng.uniform(1.0, 1.6), rng.choice(("leaf", "leaf", "leaf_b")), 500 + i * 3)
+    for sx in (-1, 1):
+        for i in range(22):
+            y = -55 + i * 4.0 + rng.uniform(-1.5, 1.5)
+            tree(sx * (68 + rng.uniform(-6, 8)), y, rng.uniform(1.0, 1.5), rng.choice(("leaf", "leaf_b")),
+                 800 + i * 3 + sx)
+    for i, (x, y, r, h) in enumerate(((-55, -125, 50, 17), (25, -140, 65, 21), (110, -70, 45, 16),
+                                       (-115, -30, 45, 18), (112, 40, 40, 15))):
+        rock("hill_far", (x, y, -2), (r, r * 0.45, h), M["leaf_b"], 900 + i)
 
 
 # a gentle rise in left-center that carries on under the fence; 0 turns it off
-HILL = {"height": 1.3, "deg": -22, "r": 50.0, "half_width": 11.0, "toward_home": 13.0, "away": 18.0}
+HILL = {"height": 1.3, "deg": 17, "r": 50.0, "half_width": 11.0, "toward_home": 13.0, "away": 18.0}
 
 
 def ground_height(x, y):
@@ -154,8 +264,8 @@ def ground_height(x, y):
 
 def flag():
     """A Canadian flag flying just behind the center-field fence."""
-    x, y, top, h = -3.5, 63.0, 13.0, 2.4
-    beam("flagpole", (x, y, 0), (x, y, top + 0.2), 0.2, 0.1, M["trim"], 6)
+    x, y, top, h = -15.0, 70.0, 9.0, 1.3
+    beam("flagpole", (x, y, 0), (x, y, top + 0.2), 0.11, 0.07, M["trim"], 6)
     x0, zc = x + 0.15, top - h / 2
 
     def panel(name, pts, m, lift=0.0):
@@ -191,21 +301,43 @@ def seating():
         def at(u, v, z, along=along, out=out):
             return tuple(along * u + out * v + Vector((0, 0, z)))
 
-        # a player bench under a tin lean-to
-        box("bench", at(10, 10, 0.45), (6, 0.6, 0.12), M["planks_grey"], yaw)
-        for u in (7.4, 10, 12.6):
-            box("bench_leg", at(u, 10, 0.2), (0.15, 0.5, 0.4), M["planks_grey"], yaw)
-        for u in (6.6, 13.4):
-            for v in (9.2, 11.4):
-                box("leanto_post", at(u, v, 1.2), (0.16, 0.16, 2.4), M["trunk"], yaw)
-        box("leanto_roof", at(10, 10.3, 2.5), (7.4, 3.0, 0.12), M["tin_roof"], yaw)
-        # small wooden bleachers
-        for row in range(4):
-            v = 10.2 + row * 0.9
-            box("seat", at(24, v, 0.5 + row * 0.45), (9, 0.4, 0.1), M["planks"], yaw)
-            box("step", at(24, v - 0.35, 0.22 + row * 0.45), (9, 0.3, 0.08), M["planks_grey"], yaw)
-            for u in (19.8, 24, 28.2):
-                box("riser", at(u, v, 0.25 + row * 0.225), (0.15, 0.7, 0.5 + row * 0.45), M["trunk"], yaw)
+        # sunken-looking wooden dugout tight against the foul wall
+        box("dugout_floor", at(11, OFF + 1.6, 0.03), (10, 2.8, 0.06), M["track"], yaw)
+        box("dugout_back", at(11, OFF + 3.0, 1.25), (10, 0.22, 2.5), M["planks"], yaw)
+        for u in (6.0, 16.0):
+            box("dugout_side", at(u, OFF + 1.7, 1.25), (0.22, 2.6, 2.5), M["board"], yaw)
+        for u in (6.0, 9.3, 12.7, 16.0):
+            box("dugout_post", at(u, OFF + 0.35, 1.3), (0.18, 0.18, 2.6), M["trim"], yaw)
+        box("dugout_roof", at(11, OFF + 1.6, 2.7), (10.8, 3.4, 0.2), M["tin_roof"], yaw)
+        box("dugout_fascia", at(11, OFF - 0.05, 2.62), (10.8, 0.12, 0.35), M["board"], yaw)
+        box("bench", at(11, OFF + 2.4, 0.5), (8.8, 0.5, 0.12), M["planks_grey"], yaw)
+        for u in (7.0, 11.0, 15.0):
+            box("bench_leg", at(u, OFF + 2.4, 0.23), (0.14, 0.4, 0.46), M["trunk"], yaw)
+        for k in range(6):  # bats in a rack, helmets on the shelf
+            beam("bat", at(6.6 + k * 0.22, OFF + 0.6, 0.05), at(6.6 + k * 0.22, OFF + 0.85, 1.0), 0.03, 0.06,
+                 M["planks"], 5)
+            rock("helmet", at(8.6 + k * 1.1, OFF + 2.8, 1.9), (0.22, 0.22, 0.18), M["car_blue" if sx < 0 else "car"], k)
+        beam("cooler", at(15.3, OFF + 0.8, 0), at(15.3, OFF + 0.8, 0.9), 0.35, 0.35, M["yellow"], 8)
+
+        # solid wooden bleachers further up the line
+        for row in range(5):
+            v, z = OFF + 1.0 + row * 0.9, 0.5 + row * 0.42
+            box("seat", at(25, v, z), (10, 0.45, 0.1), M["planks"], yaw)
+            box("stand_skirt", at(25, v + 0.32, z / 2 - 0.05), (10, 0.2, z), M["planks_grey" if row % 2 else "planks"], yaw)
+            for u in (20.0, 30.0):
+                box("riser", at(u, v + 0.05, z / 2), (0.2, 0.9, z), M["board"], yaw)
+        for u in (20.0, 23.3, 26.7, 30.0):
+            box("rail_post", at(u, OFF + 5.1, 1.8), (0.12, 0.12, 3.6), M["steel"], yaw)
+        box("rail", at(25, OFF + 5.1, 3.5), (10.2, 0.1, 0.1), M["steel"], yaw)
+
+        # houses and trees beyond
+        for u, v, w, h, wall, roof in ((8, OFF + 17, 8, 5.4, "white" if sx < 0 else "blue", "shingle"),
+                                       (24, OFF + 19, 7, 3.4, "green" if sx < 0 else "white", "shingle_red")):
+            p = at(u, v, 0)
+            house(p[0], p[1], yaw + (math.pi if sx < 0 else 0), w, 6, h, wall, roof)
+        for i, u in enumerate((-2, 15, 31)):
+            p = at(u, OFF + 13 + (i % 2) * 3, 0)
+            tree(p[0], p[1], 1.1, "leaf", 600 + i * 4 + sx)
 
 
 def house(x, y, yaw, w, d, h, wall, roof, chimney=True):

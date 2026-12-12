@@ -64,7 +64,7 @@ def texture(name, hexcol, pattern="noise", tile=2.0, amount=0.08):
         shade *= 0.78 + 0.34 * ((y % 8) / 7)
         shade[(x + off) % 8 == 0] *= 0.8
     elif pattern == "chain":
-        alpha = (((x + y) % 8 < 2) | ((x - y) % 8 < 2)).astype(float)
+        alpha = (((x + y) % 16 < 2) | ((x - y) % 16 < 2)).astype(float)
     rgb = base * shade[..., None]
     rgb[..., 0] *= 1 + 0.05 * broad  # warm and cool patches, as a painter would
     rgb[..., 2] *= 1 - 0.07 * broad
@@ -186,7 +186,7 @@ def rock(name, center, size, m, seed=0):
     return mesh(name, v, faces, m)
 
 
-def drape(height, x_range, y_range, cell=2.0):
+def drape(height, x_range, y_range, cell=2.0, rigid=None):
     """Lay everything over the terrain: cut big ground faces into a grid, then lift each vertex."""
     scene = bpy.context.scene
     bpy.context.view_layer.update()
@@ -206,8 +206,9 @@ def drape(height, x_range, y_range, cell=2.0):
                 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
                                        plane_co=normal * at, plane_no=normal)
                 at += cell
-        for v in bm.verts:
-            v.co.z += height(v.co.x, v.co.y)
+        fixed = next((at for prefix, at in (rigid or {}).items() if ob.name.startswith(prefix)), None)
+        for v in bm.verts:  # rigid groups ride up together instead of bending
+            v.co.z += height(*fixed) if fixed else height(v.co.x, v.co.y)
         bm.normal_update()
         bm.transform(to_world.inverted())
         bm.to_mesh(ob.data)

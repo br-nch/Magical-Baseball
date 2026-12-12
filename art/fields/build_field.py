@@ -36,10 +36,10 @@ MOUND = 13.5
 M = sandlot.materials()
 
 # ground, mown in uneven stripes
-flat("ground", [(-110, -50), (110, -50), (110, 120), (-110, 120)], -0.02, M["rough"])
+flat("ground", [(-170, -170), (170, -170), (170, 130), (-170, 130)], -0.02, M["rough"])
 for i in range(-9, 9):
     x0, x1 = i * 4.5, (i + 1) * 4.5
-    flat("grass", [(x0, -9), (x1, -9), (x1, 68), (x0, 68)], -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
+    flat("grass", [(x0, -18), (x1, -18), (x1, 68), (x0, 68)], -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
 
 arc = sorted({i / 30 * 2 - 1 for i in range(31)} | {deg / 45 for deg, _ in sandlot.CORNERS})
 flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) for t in reversed(arc)], 0.03, M["track"])
@@ -50,6 +50,12 @@ skin = [(0, -2.3), (15.6, 13.2), (14.6, 21.5), (9.5, 28.6), (3.5, 32.8), (-4.0, 
 flat("infield_dirt", skin, 0.005, M["dirt"])
 flat("infield_grass", [(0, 2.9), (D - 1.8, D), (0, 2 * D - 1.8), (-D + 1.8, D)], 0.01, M["grass"])
 flat("home_circle", ngon(0, 0, 3.8, 10), 0.015, M["dirt"])
+for sx in (-1, 1):
+    flat("on_deck", ngon(sx * 7.5, -3.0, 1.1, 8), 0.016, M["dirt"])
+    u, v = 19.0, 3.2  # coach's box beside first and third
+    for du, dv, lu, lv in ((0, -0.8, 3.0, 0.08), (0, 0.8, 3.0, 0.08), (-1.5, 0, 0.08, 1.6), (1.5, 0, 0.08, 1.6)):
+        box("coach_box", (sx * (u + du + v + dv) * S, (u + du - v - dv) * S, 0.026), (lu, lv, 0.01), M["chalk"],
+            math.atan2(1, sx))
 
 # mound: two faceted tiers
 rings = [(2.8, 0.02), (1.8, 0.19), (0.8, 0.26)]
@@ -80,7 +86,8 @@ for ob in scene.collection.objects:  # painted contact shadow where the track me
         kit.shade(ob, lambda co: 0.68 if math.hypot(co.x, co.y) > 46 and any(
             (Vector((*sandlot.fence(t), 0)) - Vector((co.x, co.y, 0))).length < 0.5 for t in arc) else 1.0)
 hx, hy = sandlot.polar(sandlot.HILL["deg"], sandlot.HILL["r"]).to_2d()
-kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22))
+dx, dy = sandlot.fence(27 / 45)
+kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22), rigid={"donut": (dx, dy)})
 kit.merge_by_material(keep=("base_", "home_plate", "flagpole", "left_wall", "rubber"))
 
 os.makedirs(PREVIEWS, exist_ok=True)
@@ -129,16 +136,15 @@ scene.render.filter_size = 1.0
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 scene.camera = cam
-for name, pos, look, lens in (("overview", (0, -52, 44), (0, 24, 0), 32),
+# game_* match BroadcastCamera in the gameplay branch (vertical fov 58)
+for name, pos, look, lens in (("game_pitch", (0, -5.4, 3.0), (0, 12, 0.8), None),
+                              ("game_fielding", (0, -12, 9.5), (0, 3, 0.5), None),
+                              ("game_overview", (0, -22, 22), (0, 25, 0), None),
+                              ("facing_backstop", (0, 19, 4.6), (0, -6, 1.6), 30),
+                              ("foul_third", (6, 2, 5.5), (-24, 8, 0.5), 24),
+                              ("hill", (0, 14, 4.0), (18, 48, 1.5), 28),
                               ("batter_view", (0, -7, 3.4), (0, 16, 2.0), 26),
-                              ("left_field", (-6, 17, 4.5), (-27, 46, 2.5), 24),
-                              ("center_field", (4, 27, 5.0), (0, 60, 4.0), 24),
-                              ("donut", (7, 24, 3.2), (27, 52, 6.0), 24),
-                              ("behind_plate", (0, 15, 4.5), (0, -10, 1.0), 24),
-                              ("foul_first", (3, 3, 5.0), (25, 8, 0.5), 22),
-                              ("foul_third", (-3, 3, 5.0), (-25, 8, 0.5), 22),
-                              ("from_above_behind", (0, -42, 24), (0, 4, 0), 30),
-                              ("hill", (0, 14, 4.0), (-20, 48, 1.5), 28),
+                              ("overview", (0, -52, 44), (0, 24, 0), 32),
                               ("shape", (0, 31, 205), (0, 31.01, 0), 50)):
     if name == "shape":  # plan view, with the old round fence drawn in white for comparison
         old = []
@@ -151,7 +157,10 @@ for name, pos, look, lens in (("overview", (0, -52, 44), (0, 24, 0), 32),
                 kit.beam("old_fence", p0, p1, 0.25, 0.25, M["chalk"])
     cam.location = pos
     cam.rotation_euler = (Vector(look) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = lens
+    if lens:
+        cam.data.sensor_fit, cam.data.lens = "AUTO", lens
+    else:
+        cam.data.sensor_fit, cam.data.angle = "VERTICAL", math.radians(58)
     scene.render.filepath = os.path.join(PREVIEWS, name + ".png")
     bpy.ops.render.render(write_still=True)
     img = bpy.data.images.load(scene.render.filepath)

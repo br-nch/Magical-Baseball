@@ -52,13 +52,18 @@
  "hill": {
   "height": 1.3,
   "center_xz": [
-   -18.73,
-   -46.36
+   14.62,
+   -47.82
   ],
-  "deg_from_center": -22,
+  "deg_from_center": 17,
   "half_width": 11,
   "toward_home": 13,
   "away": 18,
   "formula": "h=height*(1-d*d)^2 for d<1; d=hypot(across/half_width, out/(away if out>0 else toward_home))"
+ },
+ "foul_walls": {
+  "offset_outside_foul_lines": 9.5,
+  "behind_home": 8.0,
+  "height": 1.1
  }
 }
