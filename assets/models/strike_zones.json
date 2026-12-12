@@ -17,6 +17,10 @@
     "gremlin": {
       "bottom": 0.13,
       "top": 0.45
+    },
+    "timber": {
+      "bottom": 0.28,
+      "top": 0.78
     }
   }
 }

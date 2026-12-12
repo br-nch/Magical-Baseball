@@ -1,6 +1,6 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds hedgehog, stilts and gremlin
+blender -b -P characters.py            builds hedgehog, stilts, gremlin and timber
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -13,6 +13,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+import log_guy
 import player as P
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
@@ -364,7 +365,7 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 
 
 def table_for(kind):
-    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS}.get(kind, {})
+    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "timber": log_guy.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -394,6 +395,13 @@ def retarget(kind, p):
             h.x *= 1.15
             h.z -= 0.36
             f.x *= 1.3
+    if kind == "timber":  # keep the hands outside the trunk
+        for side in ("L", "R"):
+            h = p[f"hand{side}"]
+            if h.y < 0.1:
+                h.y -= 0.17 * max(1 - (h.x / 0.45) ** 2, 0)
+                h.z -= 0.08 * max(1 - (h.x / 0.45) ** 2, 0)  # below the eyes
+            h.x *= 1.15
     if kind == "stilts":
         for side in ("L", "R"):
             p[f"hand{side}"].z += STILT
@@ -496,7 +504,8 @@ def animate(arm, kind, table):
 def build(kind):
     """Returns (armature, mesh, animations) in the current scene."""
     table, saved = table_for(kind)  # the mesh is built around the same joints
-    mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh}[kind]()
+    mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh,
+            "timber": log_guy.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -510,7 +519,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin"):
+    for kind in ("hedgehog", "stilts", "gremlin", "timber"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -520,6 +529,8 @@ def main():
             pb.matrix_basis.identity()
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
+    reset()
+    export_glb(os.path.join(OUT, "knot_bat.glb"), [log_guy.club()])
 
 
 if __name__ == "__main__":
