@@ -21,8 +21,9 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | X | | | | all runners go one base |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | | |
 | RB | power (hook only for now) | power | power | |
+| LB | | hold + stick left/right before the pitch: move along the rubber (changes the release point) | | |
 
-Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.
+Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter, Q (LB). P2 = arrows + numpad 1/2/4/5/6, numpad Enter, numpad 3 (LB).
 
 How pitching works: aim with the stick (up/down as well as left/right, unlike Mario Baseball), then bend the pitch with the stick in flight. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Aiming slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 

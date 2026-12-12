@@ -46,6 +46,7 @@ func poll(_match) -> InputFrame:
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_Y): held |= InputFrame.Y
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER): held |= InputFrame.RB
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_START): held |= InputFrame.START
+		if Input.is_joy_button_pressed(dev, JOY_BUTTON_LEFT_SHOULDER): held |= InputFrame.LB
 	var kb := _keyboard(held)
 	held = kb[0]
 	if kb[1] != Vector2.ZERO:
@@ -58,14 +59,14 @@ func _keyboard(held: int) -> Array:
 	var s := Vector2.ZERO
 	var keys: Array
 	if player_index == 0:
-		keys = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_J, KEY_K, KEY_U, KEY_I, KEY_O, KEY_ENTER]
+		keys = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_J, KEY_K, KEY_U, KEY_I, KEY_O, KEY_ENTER, KEY_Q]
 	else:
-		keys = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_KP_1, KEY_KP_2, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_ENTER]
+		keys = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_KP_1, KEY_KP_2, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_ENTER, KEY_KP_3]
 	if Input.is_physical_key_pressed(keys[0]): s.x -= 1.0
 	if Input.is_physical_key_pressed(keys[1]): s.x += 1.0
 	if Input.is_physical_key_pressed(keys[2]): s.y += 1.0
 	if Input.is_physical_key_pressed(keys[3]): s.y -= 1.0
-	var bits := [InputFrame.A, InputFrame.B, InputFrame.X, InputFrame.Y, InputFrame.RB, InputFrame.START]
+	var bits := [InputFrame.A, InputFrame.B, InputFrame.X, InputFrame.Y, InputFrame.RB, InputFrame.START, InputFrame.LB]
 	for i in bits.size():
 		if Input.is_physical_key_pressed(keys[4 + i]):
 			held |= bits[i]

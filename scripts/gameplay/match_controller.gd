@@ -20,6 +20,10 @@ const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
 const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
+## Before the pitch, hold LB and push the stick left/right to slide along the
+## rubber, which moves the release point (and so the angle into the plate).
+const RUBBER_HALF := 0.6
+const RUBBER_SPEED := 1.4
 const WINDUP_TIME := 0.6
 const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
 const SWING_CONTACT_AT := 0.30   # in the "swing" animation
@@ -59,6 +63,7 @@ var _flip_aim := false
 ## Per-player pitch cameras are shelved until online play: off = one shared TV camera.
 var pitch_cams_enabled := false
 var pitch_charging := false
+var rubber_x := [0.0, 0.0]   # each fielding team's spot on the rubber (kept between pitches)
 var pitch_hold := 0.0
 var charge_ring: MeshInstance3D
 var swing_charge_ring: MeshInstance3D
@@ -414,6 +419,7 @@ func _begin_pitch() -> void:
 	c.position.z = 1.6
 	c.position.z = 1.8
 	c.figure.scale = Vector3(1.15, 0.5, 1.15)  # crouch so the zone stays visible
+	pitcher().position.x = stage.mound_position().x + rubber_x[fld_team()]
 	pitcher().face_point(Vector3.ZERO)
 	_clear_runners()
 	for b in 3:
@@ -540,6 +546,13 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
+	if fld_in.is_held(InputFrame.LB) and not pitch_charging:
+		var p := pitcher()
+		var rx := clampf(rubber_x[fld_team()] + fld_in.stick.x * RUBBER_SPEED * dt, -RUBBER_HALF, RUBBER_HALF)
+		rubber_x[fld_team()] = rx
+		p.position.x = stage.mound_position().x + rx
+		p.face_point(Vector3.ZERO)
+		return
 	# aiming slows down while you charge
 	aim = (aim + fld_in.stick * AIM_SPEED * (0.5 if pitch_charging else 1.0) * dt).clamp(Vector2(-0.65, zone_min.y - 0.35), Vector2(0.65, zone_max.y + 0.35))
 	if fld_in.just(InputFrame.RB):
@@ -1762,7 +1775,7 @@ func _update_hud() -> void:
 					hint = "Stick: move swing ring   A after the throw: swing   Hold A before the throw, let go: power swing\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
-					hint = "Stick: aim, then curve in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
+					hint = "Stick: aim, then curve in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power   LB + stick: move on the rubber"
 			Phase.IN_PLAY:
 				if batting:
 					role = "RUNNING"
