@@ -142,8 +142,9 @@ func _head_point(fig: PlayerFigure, c: CharacterData) -> Vector3:
 	if sk == null or sk.find_bone("head") < 0:
 		return Vector3(0, 1.0 * c.model_scale, 0)
 	var b := sk.find_bone("head")
-	var p := sk.global_transform * sk.get_bone_global_pose(b).origin
-	return p + Vector3.UP * _head_radius(fig, c) * 0.8
+	var pose := sk.global_transform * sk.get_bone_global_pose(b)
+	# along the bone, so a head craning forward is still centred
+	return pose.origin + pose.basis.y.normalized() * _head_radius(fig, c) * 0.8
 
 
 ## Rough head size from the mesh bounds above the head bone.

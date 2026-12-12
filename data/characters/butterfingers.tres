@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"butterfingers"
+display_name = "Butterfingers"
+number = 13
+slap_power = 3
+charge_power = 4
+contact = 4
+bunting = 6
+velocity = 8
+control = 8
+stamina = 8
+changeup = 9
+speed = 4
+arm = 7
+glove = 5
+reach = 7
+sure_hands = 1
+trajectory = 1
+hit_direction = 2
+spread = 1
+throws_left = true
+model_id = "butterfingers"
