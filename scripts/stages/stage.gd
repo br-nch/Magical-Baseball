@@ -119,6 +119,20 @@ const SCENERY_LAYER := 1 << 9
 var _scenery_query: PhysicsShapeQueryParameters3D
 
 
+## Outfield grass is thick: a rolling ball dies faster out there, so fewer
+## balls skip through the gaps for extra bases.
+const INFIELD_ROLL_FRICTION := 3.4
+var outfield_roll_friction := 5.5
+var outfield_grass_from := 28.0   # metres from home where the grass gets thick
+
+
+## How quickly a rolling ball slows (m/s^2) at (x, z).
+func roll_friction(x: float, z: float) -> float:
+	if Vector2(x, z).length() < outfield_grass_from:
+		return INFIELD_ROLL_FRICTION
+	return outfield_roll_friction
+
+
 ## Terrain height at (x, z). Flat unless a park overrides it.
 func ground_height(_x: float, _z: float) -> float:
 	return 0.0
