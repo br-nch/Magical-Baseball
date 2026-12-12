@@ -1739,10 +1739,8 @@ func _update_hud() -> void:
 	hud.diamond.set_bases(occ)
 	if fielders.size() > 0:
 		var bc := batter_char()
-		hud.matchup_label.text = "AB: %s #%d  (%s)     P: %s #%d\nStars: %s %d  /  %s %d" % [
-			bc.display_name, bc.number, teams[bat_team()].short_name,
-			pitcher().character.display_name, pitcher().character.number,
-			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]]
+		hud.set_matchup(bc, teams[bat_team()].short_name, pitcher().character, "Stars: %s %d  /  %s %d" % [
+			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]])
 	var show_cards := phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT] and fielders.size() > 0
 	hud.batter_card.visible = show_cards
 	hud.pitcher_card.visible = show_cards

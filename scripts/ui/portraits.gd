@@ -11,6 +11,7 @@ extends Node
 
 const SIZE := 256
 const ICON_DIR := "res://assets/icons"
+const ICON_SCALE := 4
 
 static var _shots := {}      # id -> Texture2D
 static var _icons := {}      # id -> Texture2D or null (no file)
@@ -36,11 +37,29 @@ static func icon(c: CharacterData) -> Texture2D:
 	if c == null:
 		return null
 	if not _icons.has(c.id):
-		var path := "%s/%s.png" % [ICON_DIR, c.id]
-		_icons[c.id] = load(path) if ResourceLoader.exists(path) else null
+		_icons[c.id] = _load_icon("%s/%s.png" % [ICON_DIR, c.id])
 	if _icons[c.id]:
 		return _icons[c.id]
 	return headshot(c)
+
+
+## The icons are 24x24 pixel art. They're blown up 4x here with nearest
+## neighbour, so they stay crisp anywhere they're drawn without each canvas
+## item having to switch its texture filter.
+static func _load_icon(path: String) -> Texture2D:
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex:
+			img = tex.get_image()
+	elif FileAccess.file_exists(path):   # not imported yet
+		img = Image.load_from_file(path)
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		img.decompress()
+	img.resize(img.get_width() * ICON_SCALE, img.get_height() * ICON_SCALE, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 
 
 ## Start rendering every character now so the select screen fills in fast.

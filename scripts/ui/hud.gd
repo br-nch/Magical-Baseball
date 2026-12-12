@@ -4,7 +4,8 @@ extends CanvasLayer
 
 var score_label: Label
 var count_label: Label
-var matchup_label: Label
+var matchup_label: RichTextLabel
+var _matchup_key := ""
 var center_label: Label
 var sub_label: Label
 var hint_labels: Array[Label] = []
@@ -22,7 +23,17 @@ func _ready() -> void:
 	add_child(root)
 
 	score_label = _label(root, 26, Vector2(20, 14))
-	matchup_label = _label(root, 18, Vector2(20, 84))
+	matchup_label = RichTextLabel.new()
+	matchup_label.fit_content = true
+	matchup_label.scroll_active = false
+	matchup_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	matchup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	matchup_label.add_theme_font_size_override("normal_font_size", 18)
+	matchup_label.add_theme_constant_override("outline_size", 4)
+	matchup_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	matchup_label.position = Vector2(20, 80)
+	matchup_label.size = Vector2(700, 60)
+	root.add_child(matchup_label)
 
 	count_label = _label(root, 22, Vector2.ZERO)
 	_place(count_label, 1, 0, 1, 0, -330, 118, -20, 150)
@@ -85,6 +96,27 @@ func _label(parent: Control, size: int, pos: Vector2) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
+
+
+## "AB: <icon> name #n (team)     P: <icon> name #n" plus a second line.
+func set_matchup(batter: CharacterData, team: String, pitcher: CharacterData, line2: String) -> void:
+	var key := "%s|%s|%s|%s" % [batter.id, team, pitcher.id, line2]
+	if key == _matchup_key:
+		return
+	var bi := Portraits.icon(batter)
+	var pi := Portraits.icon(pitcher)
+	if bi and pi:
+		_matchup_key = key   # rebuild until both pictures are ready
+	matchup_label.clear()
+	matchup_label.add_text("AB: ")
+	if bi:
+		matchup_label.add_image(bi, 24, 24, Color.WHITE, INLINE_ALIGNMENT_CENTER)
+		matchup_label.add_text(" ")
+	matchup_label.add_text("%s #%d  (%s)     P: " % [batter.display_name, batter.number, team])
+	if pi:
+		matchup_label.add_image(pi, 24, 24, Color.WHITE, INLINE_ALIGNMENT_CENTER)
+		matchup_label.add_text(" ")
+	matchup_label.add_text("%s #%d\n%s" % [pitcher.display_name, pitcher.number, line2])
 
 
 func flash(text: String, color := Color.WHITE, duration := 1.4) -> void:

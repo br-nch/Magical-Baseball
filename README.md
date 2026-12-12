@@ -74,6 +74,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
 - `scripts/ui/character_select.gd` - the character select screen.
 - `tests/character_test.gd` - checks the character files and team building: `godot --headless -s tests/character_test.gd`.
+- `tools/icons/export.py` - redraws the 24x24 pixel icons in `assets/icons/` (one per character id; stand-ins get a grey icon with their number). Edit the pixel art in `tools/icons/draw.py`, then run `python tools/icons/export.py`.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
 - `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
