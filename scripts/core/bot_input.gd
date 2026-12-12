@@ -15,6 +15,14 @@ var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold c
 var _aim_goal := Vector2.ZERO
 var _curve := 0.0
 var _rubber_goal := 0.0
+
+## CPU tuning (aimed at roughly MLB-like K% and BB%)
+const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutral count
+const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
+const SWING_OUT_ZONE := 0.22    # chase rate
+const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
+const BAT_CURSOR_ERR := 0.13    # metres of swing-reticle placement error
+const BAT_TIMING_ERR := 0.075   # seconds of swing timing error
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
@@ -115,8 +123,8 @@ func _on_phase(m) -> void:
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.A, InputFrame.B][rng.randi_range(0, 3)]
 			# two in three A pitches are charged, released near the sweet spot
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
-			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
-			_curve = rng.randf_range(-0.6, 0.6)
+			_aim_goal = _pick_location(m)
+			_curve = rng.randf_range(-0.3, 0.3)
 			# now and then, move to another spot on the rubber
 			if rng.randf() < 0.25:
 				_rubber_goal = rng.randf_range(-MatchController.RUBBER_HALF, MatchController.RUBBER_HALF)
@@ -128,10 +136,69 @@ func _on_phase(m) -> void:
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 		MatchController.Phase.PITCH_FLIGHT:
 			var dur: float = m.pitch.duration
-			_swing_at = dur - MatchController.SWING_LAG + rng.randf_range(-0.09, 0.09)
-			var in_zone: bool = m.in_zone(m.aim)
-			_take = rng.randf() > (0.8 if in_zone else 0.3)
-			_cursor_err = Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.12))
+			# the batter reads the pitch imperfectly
+			var seen: Vector2 = m.aim + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
+			var looks_strike: bool = m.in_zone(seen)
+			var strikes: int = m.state.strikes
+			var balls: int = m.state.balls
+			var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE
+			if strikes == 2:
+				p_swing = minf(1.0, p_swing + 0.15)   # protect the plate
+			elif balls == 3 and strikes < 2:
+				p_swing *= 0.6                         # make him throw a strike
+			_take = rng.randf() > p_swing
+			# chasing a pitch off the plate is harder to square up
+			var off := _distance_off_zone(m, m.aim)
+			var miss := BAT_CURSOR_ERR + off * 0.6
+			_cursor_err = Vector2(rng.randfn(0.0, miss), rng.randfn(0.0, miss))
+			_swing_at = dur - MatchController.SWING_LAG + rng.randfn(0.0, BAT_TIMING_ERR)
+
+
+## Count-aware target: mostly the edges and just off the zone, rarely the middle.
+func _pick_location(m) -> Vector2:
+	var r := Ball.RADIUS
+	var lo := Vector2(m.zone_min.x - r, m.zone_min.y - r)
+	var hi := Vector2(m.zone_max.x + r, m.zone_max.y + r)
+	var strikes: int = m.state.strikes
+	var balls: int = m.state.balls
+	var p_zone := PITCH_IN_ZONE
+	if balls == 3:
+		p_zone = 0.65
+	elif strikes == 2 and balls < 2:
+		p_zone = 0.25
+	elif balls > strikes:
+		p_zone += 0.12
+	var pt := Vector2.ZERO
+	if rng.randf() < p_zone:
+		if rng.randf() < 0.3:
+			# over the plate
+			pt = (lo + hi) * 0.5 + Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.15))
+		else:
+			# on an edge: pick a side, stay just inside it
+			pt = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+			var inset := rng.randf_range(0.02, 0.12)
+			match rng.randi_range(0, 3):
+				0: pt.x = lo.x + inset
+				1: pt.x = hi.x - inset
+				2: pt.y = lo.y + inset
+				3: pt.y = hi.y - inset
+	else:
+		# just off the zone, the kind of pitch a batter chases
+		pt = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+		var out := rng.randf_range(0.05, 0.3)
+		match rng.randi_range(0, 3):
+			0: pt.x = lo.x - out
+			1: pt.x = hi.x + out
+			2: pt.y = lo.y - out
+			3: pt.y = hi.y + out
+	return pt
+
+
+func _distance_off_zone(m, p: Vector2) -> float:
+	var r := Ball.RADIUS
+	var dx := maxf(0.0, maxf((m.zone_min.x - r) - p.x, p.x - (m.zone_max.x + r)))
+	var dy := maxf(0.0, maxf((m.zone_min.y - r) - p.y, p.y - (m.zone_max.y + r)))
+	return Vector2(dx, dy).length()
 
 
 func _all_settled(m) -> bool:
