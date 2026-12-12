@@ -49,6 +49,16 @@ func _load_data() -> void:
 	var fp: Dictionary = d.get("flagpole", {})
 	if not fp.is_empty():
 		poles.append({"xz": Vector2(fp.xz[0], fp.xz[1]), "radius": float(fp.radius), "height": float(fp.height)})
+	var fb: Dictionary = d.get("foul_boundary", {})
+	if not fb.is_empty():
+		# fence (left pole to right pole), down the right side, back up the left
+		play_area = fence_poly.duplicate()
+		for q in fb.right_xz:
+			play_area.append(Vector2(q[0], q[1]))
+		var left: Array = fb.left_xz.duplicate()
+		left.reverse()
+		for q in left:
+			play_area.append(Vector2(q[0], q[1]))
 	var sp: Dictionary = d.get("fielder_spots_xz", {})
 	for k in sp.keys():
 		_spots[k] = Vector3(sp[k][0], 0, sp[k][1])
