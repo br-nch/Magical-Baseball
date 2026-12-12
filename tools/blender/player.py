@@ -119,7 +119,7 @@ def build_mesh():
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
-            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.92  # a big, readable face
+            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.82
     return b.make("Player")
 
 
@@ -127,21 +127,21 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     w = {"head": 1}
     # A broad head whose whole front is the face: two flat planes meeting at a
     # slight angle, like an N64 character. Rings are (height, half width, front, back).
-    rings = ((1.070, 0.120, -0.205, 0.070), (1.120, 0.235, -0.236, 0.170),
-             (1.400, 0.262, -0.236, 0.235), (1.440, 0.170, -0.160, 0.170),
-             (1.475, 0.090, -0.080, 0.100))
+    rings = ((1.070, 0.095, -0.190, 0.070), (1.125, 0.200, -0.232, 0.175),
+             (1.250, 0.248, -0.236, 0.225), (1.400, 0.238, -0.236, 0.230),
+             (1.450, 0.165, -0.165, 0.170), (1.480, 0.085, -0.080, 0.100))
     loops = []
     for z, half, front, back in rings:
         ridge = 0.026 * min(half / 0.235, 1)
         loops.append([b.vert(p, w) for p in (
-            (0, front - ridge, z), (half * 0.95, front, z), (half, front * 0.3, z),
+            (0, front - ridge, z), (half * 0.86, front, z), (half, front * 0.3, z),
             (half * 0.68, back * 0.92, z), (-half * 0.68, back * 0.92, z),
-            (-half, front * 0.3, z), (-half * 0.95, front, z))])
+            (-half, front * 0.3, z), (-half * 0.86, front, z))])
     face_polys = []
     for i, (low, high) in enumerate(zip(loops, loops[1:])):
         for k in range(7):
             j = (k + 1) % 7
-            if i < 2 and k in (0, 6):
+            if i < 3 and k in (0, 6):
                 face_polys.append(len(b.faces))
             b.face((low[k], low[j], high[j], high[k]), skin)
     b.face(list(reversed(loops[0])), skin)
@@ -152,7 +152,7 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
         b.ball((s * 0.262, 0.012, 1.245), (0.035, 0.055, 0.072), skin, 12, 8, w)
         b.ball((s * 0.290, 0.004, 1.245), (0.012, 0.028, 0.040), skin_dark, 10, 6, w)
         # Sideburns.
-        b.ball((s * 0.250, -0.030, 1.300), (0.030, 0.050, 0.085), hair, 10, 7, w)
+        b.ball((s * 0.232, -0.040, 1.300), (0.030, 0.050, 0.085), hair, 10, 7, w)
     # Wedge nose: four flat triangles, the classic low-poly profile.
     top, tip = (0, -0.258, 1.268), (0, -0.325, 1.212)
     left, right, under = (0.045, -0.254, 1.204), (-0.045, -0.254, 1.204), (0, -0.258, 1.192)
@@ -162,8 +162,8 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     b.ball((0, 0.075, 1.290), (0.245, 0.185, 0.175), hair, 20, 12, w)
     # Cap: crown, brim, button.
     crown = [
-        {"c": (0, -0.004, 1.388), "r": (0.292, 0.298), "w": w},
-        {"c": (0, 0.000, 1.495), "r": (0.268, 0.274), "w": w},
+        {"c": (0, -0.004, 1.388), "r": (0.274, 0.296), "w": w},
+        {"c": (0, 0.000, 1.495), "r": (0.252, 0.270), "w": w},
         {"c": (0, 0.012, 1.580), "r": (0.155, 0.158), "w": w},
     ]
     b.loft(crown, jersey, segments=18, power=1.25)
@@ -187,7 +187,7 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
 
 
 # ---------------------------------------------------------------- face texture
-FACE_X, FACE_Z = (-0.25, 0.25), (1.07, 1.415)
+FACE_X, FACE_Z = (-0.225, 0.225), (1.07, 1.415)
 
 
 def face_image():
