@@ -51,6 +51,15 @@ var _split_on := false
 var _flip_aim := false
 ## Per-player pitch cameras are shelved until online play: off = one shared TV camera.
 var pitch_cams_enabled := false
+var pitch_charging := false
+var pitch_hold := 0.0
+var charge_ring: MeshInstance3D
+## Pitch charge: hold A and let go when the shrinking ring is smallest.
+const PITCH_TAP_MAX := 0.15        # shorter than this = a control pitch (tap)
+const PITCH_PERFECT_AT := 0.6      # seconds of holding for the tightest ring
+const PITCH_PERFECT_WINDOW := 0.05
+const PITCH_FALLOFF := 0.4         # seconds off the sweet spot until it's no faster than a control pitch
+const PITCH_AUTO_RELEASE := 1.3
 const LAYER_SWING_RING := 2
 const LAYER_AIM := 4
 const ALL_LAYERS := 0xFFFFF
@@ -174,6 +183,9 @@ func _build_markers() -> void:
 	# render layers so each player can see only their own marker
 	cursor_ring.layers = LAYER_SWING_RING
 	aim_ring.layers = LAYER_AIM
+	charge_ring = _ring(1.0, 0.03, Color(1, 1, 1, 0.9))
+	charge_ring.layers = LAYER_AIM
+	charge_ring.visible = false
 	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
 	control_ring.rotation = Vector3.ZERO
 	control_ring.top_level = true
@@ -319,6 +331,8 @@ func _begin_pitch() -> void:
 	ball.hold()
 	ball.visible = true
 	_apply_pitch_views()
+	pitch_charging = false
+	charge_ring.visible = false
 	_show_markers(true)
 	control_ring.visible = false
 	hud.sub_label.text = ""
@@ -419,18 +433,30 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
-	aim = (aim + fld_in.stick * AIM_SPEED * dt).clamp(Vector2(-0.65, zone_min.y - 0.35), Vector2(0.65, zone_max.y + 0.35))
+	# aiming slows down while you charge
+	aim = (aim + fld_in.stick * AIM_SPEED * (0.5 if pitch_charging else 1.0) * dt).clamp(Vector2(-0.65, zone_min.y - 0.35), Vector2(0.65, zone_max.y + 0.35))
 	if fld_in.just(InputFrame.RB):
 		_use_power(pitcher().character)
 	if phase_time < 0.4:
 		return
+	if pitch_charging:
+		pitch_hold += dt
+		_update_charge_ring()
+		if fld_in.let_go(InputFrame.A) or not fld_in.is_held(InputFrame.A) or pitch_hold >= PITCH_AUTO_RELEASE:
+			pitch_charging = false
+			charge_ring.visible = false
+			if pitch_hold < PITCH_TAP_MAX:
+				_start_windup("control")
+			else:
+				_start_windup("fastball", pitch_quality(pitch_hold))
+		return
 	var kind := ""
 	if fld_in.just(InputFrame.A):
-		kind = "fastball"
+		pitch_charging = true
+		pitch_hold = 0.0
+		return
 	elif fld_in.just(InputFrame.B):
 		kind = "changeup"
-	elif fld_in.just(InputFrame.X):
-		kind = "control"
 	elif fld_in.just(InputFrame.Y):
 		if state.stars[fld_team()] > 0:
 			kind = "special"
@@ -480,12 +506,38 @@ func _swing(charged: bool) -> void:
 	batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
 
 
-func _start_windup(kind: String) -> void:
+## 0..1 speed from how close the release was to the sweet spot.
+static func pitch_quality(hold: float) -> float:
+	var off := absf(hold - PITCH_PERFECT_AT)
+	if off <= PITCH_PERFECT_WINDOW:
+		return 1.0
+	return clampf(1.0 - (off - PITCH_PERFECT_WINDOW) / PITCH_FALLOFF, 0.0, 0.95)
+
+
+func _update_charge_ring() -> void:
+	# shrinks onto the aim point, then opens up again if you hold too long
+	var off := absf(pitch_hold - PITCH_PERFECT_AT)
+	var r := 0.11 + off * 1.1
+	charge_ring.visible = true
+	charge_ring.position = Vector3(aim.x, aim.y, 0.0)
+	var tm := charge_ring.mesh as TorusMesh
+	tm.outer_radius = r
+	tm.inner_radius = r - 0.03
+	var hot := off <= PITCH_PERFECT_WINDOW
+	(charge_ring.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.2, 1.0) if hot else Color(1, 1, 1, 0.85)
+
+
+func _start_windup(kind: String, quality := 0.0) -> void:
 	var p := pitcher()
-	state.pitch_count[fld_team()] += 1
+	# a charged fastball tires the arm faster
+	var cost := 2 if kind == "fastball" and quality > 0.7 else 1
+	state.pitch_count[fld_team()] += cost
 	var over: int = state.pitch_count[fld_team()] - p.character.stamina_pitches()
-	pitch = PitchTypes.make(kind, p.character, maxi(0, over))
-	if over == 1:
+	pitch = PitchTypes.make(kind, p.character, maxi(0, over), quality)
+	if kind == "fastball" and quality >= 1.0:
+		hud.flash("PERFECT PITCH!", Color(1.0, 0.85, 0.2), 0.7)
+	_log("PITCH %s q=%.2f dur=%.2f" % [kind, quality, pitch.duration])
+	if over > 0 and over <= cost:
 		hud.flash("%s IS GETTING TIRED" % p.character.display_name.to_upper(), Color(1, 0.7, 0.4), 1.2)
 	if kind == "special":
 		state.stars[fld_team()] -= 1
@@ -1289,7 +1341,7 @@ func _update_hud() -> void:
 					hint = "Stick: move swing ring   A: swing (hold before pitch = charge)\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
-					hint = "Stick: aim, then curve in flight\nA: Fastball   B: Changeup   X: Control   Y: Special   RB: power"
+					hint = "Stick: aim, then curve in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
 			Phase.IN_PLAY:
 				if batting:
 					role = "RUNNING"

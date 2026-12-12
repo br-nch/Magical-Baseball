@@ -9,6 +9,7 @@ var _swing_at := -1.0
 var _take := false
 var _pitch_delay := 1.0
 var _pitch_button := InputFrame.A
+var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
 var _aim_goal := Vector2.ZERO
 var _curve := 0.0
 var _cursor_err := Vector2.ZERO
@@ -30,6 +31,7 @@ func describe() -> String:
 func poll(m) -> InputFrame:
 	var f := InputFrame.new()
 	var held := 0
+	var sustained := 0   # held across frames (not pulsed)
 	var batting: bool = m.state.batting_team() == team
 	if m.phase != _last_phase:
 		_last_phase = m.phase
@@ -41,7 +43,11 @@ func poll(m) -> InputFrame:
 			else:
 				f.stick = _steer(m.aim, _aim_goal)
 				if m.phase_time > _pitch_delay:
-					held |= _pitch_button
+					if _pitch_button == InputFrame.A:
+						if m.phase_time < _pitch_delay + _pitch_hold:
+							sustained |= InputFrame.A
+					else:
+						held |= _pitch_button
 		MatchController.Phase.PITCH_FLIGHT:
 			if batting:
 				var goal := Vector2(m.aim.x + m.break_off.x, m.aim.y + m.break_off.y) + _cursor_err
@@ -82,7 +88,7 @@ func poll(m) -> InputFrame:
 	# pressed-this-frame only: release on alternate frames so presses register
 	if (held & _prev) != 0:
 		held &= ~_prev
-	return finish(f, held)
+	return finish(f, held | sustained)
 
 
 func _on_phase(m) -> void:
@@ -90,7 +96,9 @@ func _on_phase(m) -> void:
 	match m.phase:
 		MatchController.Phase.PRE_PITCH:
 			_pitch_delay = rng.randf_range(0.8, 1.6)
-			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.B, InputFrame.X][rng.randi_range(0, 3)]
+			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.A, InputFrame.B][rng.randi_range(0, 3)]
+			# two in three A pitches are charged, released near the sweet spot
+			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
 			_curve = rng.randf_range(-0.6, 0.6)
 		MatchController.Phase.IN_PLAY:

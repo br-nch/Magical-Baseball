@@ -124,15 +124,15 @@ func fielder_spots() -> Dictionary:
 		"2B": (b1 + b2) * 0.5 + Vector3(-1.5, 0, -3.5),
 		"SS": (b3 + b2) * 0.5 + Vector3(1.5, 0, -3.5),
 		"3B": b3 + Vector3(1.0, 0, -3.0),
-		"LF": _outfield_spot(-27.0),
+		"LF": _outfield_spot(-26.0),
 		"CF": _outfield_spot(0.0),
-		"RF": _outfield_spot(27.0),
+		"RF": _outfield_spot(26.0),
 	}
 
 
 func _outfield_spot(angle_deg: float) -> Vector3:
 	var a := deg_to_rad(angle_deg)
-	var r := fence_distance(a) * 0.8
+	var r := fence_distance(a) * 0.86
 	return Vector3(sin(a) * r, 0, -cos(a) * r)
 
 
