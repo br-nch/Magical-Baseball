@@ -17,6 +17,10 @@
     "gremlin": {
       "bottom": 0.13,
       "top": 0.45
+    },
+    "triple_t": {
+      "bottom": 0.23,
+      "top": 0.76
     }
   }
 }
