@@ -17,7 +17,7 @@ from common import MODELS, reset
 
 PLATE = 0.432  # 17 inches
 # (shoulder thickness above the joint, waist height above the hip joint)
-BODY = {"player": (0.07, 0.08), "stilts": (0.07, 0.08), "hedgehog": (0.05, 0.08), "gremlin": (0.07, 0.08), "timber": (0.07, 0.08)}
+BODY = {"player": (0.07, 0.08), "stilts": (0.07, 0.08), "hedgehog": (0.05, 0.08), "gremlin": (0.07, 0.08), "triple_t": (0.07, 0.08)}
 
 zones = {}
 for kind, (shoulder, waist) in BODY.items():

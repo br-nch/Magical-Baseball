@@ -40,6 +40,6 @@ Rebuild with `blender -b -P tools/blender/characters.py`.
 
 Each batter's rulebook strike zone, measured from the batting stance by `tools/blender/strike_zones.py`. Heights are metres above the batter's feet. The batting camera needs to move to frame the zone, since `stilts` is far off the ground.
 
-## characters/timber.glb and characters/knot_bat.glb
+## characters/triple_t.glb and characters/triple_t_bat.glb
 
-Timber, an original log batter, about 1.66 m to the tip of his sprig. Same bones, sockets and animation names as the player; no team colour slots. `knot_bat.glb` is his own club, with the same origin and axis as `bat.glb`, so it goes on `bat_socket` in its place. Textures are painted by `tools/blender/log_guy.py`.
+Triple T, a parody log batter with his own face, about 1.5 m. Same bones, sockets and animation names as the player; no team colour slots. `triple_t_bat.glb` is his own bat, with the same origin and axis as `bat.glb`, so it goes on `bat_socket` in its place. Textures are painted by `tools/blender/log_guy.py`.

@@ -1,6 +1,6 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds hedgehog, stilts, gremlin and timber
+blender -b -P characters.py            builds hedgehog, stilts, gremlin and triple_t
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -365,7 +365,7 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 
 
 def table_for(kind):
-    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "timber": log_guy.JOINTS}.get(kind, {})
+    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -395,7 +395,7 @@ def retarget(kind, p):
             h.x *= 1.15
             h.z -= 0.36
             f.x *= 1.3
-    if kind == "timber":  # keep the hands outside the trunk
+    if kind == "triple_t":  # keep the hands outside the trunk
         for side in ("L", "R"):
             h = p[f"hand{side}"]
             if h.y < 0.1:
@@ -505,7 +505,7 @@ def build(kind):
     """Returns (armature, mesh, animations) in the current scene."""
     table, saved = table_for(kind)  # the mesh is built around the same joints
     mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh,
-            "timber": log_guy.mesh}[kind]()
+            "triple_t": log_guy.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -519,7 +519,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "timber"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -530,7 +530,7 @@ def main():
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
     reset()
-    export_glb(os.path.join(OUT, "knot_bat.glb"), [log_guy.club()])
+    export_glb(os.path.join(OUT, "triple_t_bat.glb"), [log_guy.club()])
 
 
 if __name__ == "__main__":
