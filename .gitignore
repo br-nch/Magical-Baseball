@@ -2,3 +2,5 @@
 *.tmp
 /build/
 /shots/
+art/fields/previews/
+__pycache__/
