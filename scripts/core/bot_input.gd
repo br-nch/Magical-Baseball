@@ -17,9 +17,6 @@ var _throw_delay := 0.0
 var _sent := false
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
-## Tutorial behaviour: "" = normal. Any value pitches soft strikes down the middle;
-## "take" never swings, "hit" swings at every strike.
-var tutor := ""
 
 
 func _init(team_index: int, seed_value := 0) -> void:
@@ -104,12 +101,6 @@ func _on_phase(m) -> void:
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
 			_curve = rng.randf_range(-0.6, 0.6)
-			if tutor != "":
-				_pitch_delay = rng.randf_range(1.4, 2.0)
-				_pitch_button = InputFrame.A
-				_pitch_hold = 0.03
-				_aim_goal = m.zone_center() + Vector2(rng.randf_range(-0.1, 0.1), rng.randf_range(-0.06, 0.06))
-				_curve = 0.0
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
@@ -119,12 +110,6 @@ func _on_phase(m) -> void:
 			var in_zone: bool = m.in_zone(m.aim)
 			_take = rng.randf() > (0.8 if in_zone else 0.3)
 			_cursor_err = Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.12))
-			if tutor == "take":
-				_take = true
-			elif tutor == "hit":
-				_take = not in_zone
-				_swing_at = dur - MatchController.SWING_LAG + rng.randf_range(-0.04, 0.04)
-				_cursor_err *= 0.4
 
 
 func _all_settled(m) -> bool:

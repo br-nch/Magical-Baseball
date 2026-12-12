@@ -7,7 +7,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
 - Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU, Two Players, Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
-- Tutorial: seven short lessons (aiming, the fastball, bending pitches, swing timing, bunting, star swings, fielding). Each lesson waits until you pass it; **Start / Enter** skips a lesson.
+- Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
 
@@ -48,7 +48,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 
 - `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode (the draft) is an entry there plus a case in `Main._launch()`.
 - `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
-- `scripts/modes/tutorial.gd` - the tutorial: lessons, goals and cards. It drives a normal match through `MatchController.scripted` and its signals. `--tutorial --autoplay` lets the CPU play through it as a soak test.
+- `scripts/modes/tutorial.gd` - the tutorial's controls card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats + ability ids), `TeamData`, placeholder rosters.

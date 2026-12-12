@@ -5,8 +5,7 @@
 ##   --bots           CPU vs CPU, skip the menu
 ##   --p2cpu          you vs CPU, skip the menu
 ##   --2p             two players, skip the menu
-##   --tutorial       straight into the tutorial (--lesson=N starts at lesson N, from 1)
-##   --autoplay[=S]   tutorial soak test: the CPU plays P1, cards close after S seconds
+##   --tutorial       straight to the tutorial (the controls card)
 ##   --menu=options   open the menu on the options page
 ##   --log            print play-by-play to stdout
 ##   --innings=N      game length (default: the menu setting, 3)
@@ -78,10 +77,8 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 	match mode:
 		"bots", "attract":
 			sources = [BotInput.new(0), BotInput.new(1)]
-		"cpu", "tutorial":
+		"cpu":
 			sources = [p_inputs[0], BotInput.new(1)]
-			if opts.has("autoplay"):
-				sources[0] = BotInput.new(0)
 		_:
 			sources = [p_inputs[0], p_inputs[1]]
 	match_node = MatchController.new()
@@ -104,14 +101,11 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 
 
 func _start_tutorial() -> void:
-	_start_game("tutorial")
+	_start_game("attract")
 	tutorial = Tutorial.new()
 	add_child(tutorial)
-	tutorial.begin(match_node, match_node.inputs[1] as BotInput, int(opts.get("lesson", "1")) - 1)
-	opts.erase("lesson")
-	if opts.has("autoplay"):
-		tutorial.auto_begin = float(opts["autoplay"]) if opts["autoplay"] != "1" else 2.0
-	tutorial.finished.connect(_show_menu)
+	tutorial.play.connect(_launch.bind("cpu"))
+	tutorial.back.connect(_show_menu)
 
 
 func _end_tutorial() -> void:
@@ -128,6 +122,7 @@ func _on_restart(mode: String) -> void:
 
 
 func _show_menu() -> void:
+	_close_menu()
 	_start_game("attract")
 	if menu:
 		menu.queue_free()

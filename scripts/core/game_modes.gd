@@ -12,7 +12,7 @@ const MENU := [
 	{"id": "2p", "title": "TWO PLAYERS", "enabled": true,
 		"blurb": "Two controllers, one screen. Player 1 is the away side."},
 	{"id": "tutorial", "title": "TUTORIAL", "enabled": true,
-		"blurb": "Pitching, hitting and fielding, one lesson at a time. About five minutes."},
+		"blurb": "Every control on one card, then a practice game."},
 	{"id": "draft", "title": "DRAFT", "enabled": false,
 		"blurb": "Both managers pick their teams from the full player pool before the first pitch. Not open yet."},
 	{"id": "options", "title": "OPTIONS", "enabled": true,
