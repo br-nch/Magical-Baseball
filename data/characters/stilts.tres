@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"stilts"
+display_name = "Stilts"
+number = 44
+slap_power = 5
+charge_power = 8
+contact = 4
+bunting = 1
+speed = 4
+arm = 6
+glove = 5
+reach = 10
+sure_hands = 4
+velocity = 7
+control = 4
+changeup = 4
+stamina = 5
+trajectory = 2
+hit_direction = 0
+spread = 0
+best_friend = &"gremlin"
+model_id = "stilts"

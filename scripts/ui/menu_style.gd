@@ -90,3 +90,29 @@ static func pip(ci: CanvasItem, c: Vector2, r: float, on: bool, color := GOLD) -
 static func arrow(ci: CanvasItem, c: Vector2, dir: float, color: Color) -> void:
 	var s := 6.0
 	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(dir * s, 0), c + Vector2(-dir * s, -s), c + Vector2(-dir * s, s)]), color)
+
+
+## A five-point star; fill is 0 (outline), 0.5 (left half) or 1.
+static func star(ci: CanvasItem, c: Vector2, r: float, fill: float, color := GOLD) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := -PI / 2.0 + TAU * i / 10.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(pts, Color(1, 1, 1, 0.1))
+	if fill >= 1.0:
+		ci.draw_colored_polygon(pts, color)
+	elif fill > 0.0:
+		var half := PackedVector2Array([c + Vector2(-r - 1, -r - 1), c + Vector2(0, -r - 1), c + Vector2(0, r + 1), c + Vector2(-r - 1, r + 1)])
+		for poly in Geometry2D.intersect_polygons(pts, half):
+			ci.draw_colored_polygon(poly, color)
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	ci.draw_polyline(outline, Color(color, 0.55), 1.2)
+
+
+## Five stars for a 0.5-5.0 rating. Returns the width drawn.
+static func star_row(ci: CanvasItem, left_center: Vector2, value: float, r := 8.0, color := GOLD) -> float:
+	var step := r * 2.3
+	for i in 5:
+		star(ci, left_center + Vector2(i * step, 0), r, clampf(value - i, 0.0, 1.0), color)
+	return step * 5.0

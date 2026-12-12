@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"pam"
+display_name = "Pam"
+number = 88
+placeholder = true
+slap_power = 5
+charge_power = 8
+contact = 3
+bunting = 1
+velocity = 3
+control = 2
+changeup = 3
+stamina = 5
+speed = 2
+arm = 5
+glove = 4
+reach = 7
+sure_hands = 4
+bats = 2
+throws_left = true
+trajectory = 2
+hit_direction = 0
+spread = 1
+skin_color = Color(0.4, 0.27, 0.18, 1)
+model_scale = 0.98

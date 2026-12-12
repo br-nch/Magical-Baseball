@@ -8,9 +8,9 @@ extends RefCounted
 
 const MENU := [
 	{"id": "cpu", "title": "VERSUS CPU", "enabled": true,
-		"blurb": "One player against the computer."},
+		"blurb": "Pick your nine, then play the computer."},
 	{"id": "2p", "title": "TWO PLAYERS", "enabled": true,
-		"blurb": "Two controllers, one screen. Player 1 is the away side."},
+		"blurb": "Two controllers, one screen. Both pick a lineup of nine; player 1 is the away side."},
 	{"id": "tutorial", "title": "TUTORIAL", "enabled": true,
 		"blurb": "Every control on one card, then a practice game."},
 	{"id": "draft", "title": "DRAFT", "enabled": false,
@@ -19,6 +19,12 @@ const MENU := [
 		"blurb": "Game length, park and roster."},
 	{"id": "quit", "title": "QUIT", "enabled": true,
 		"blurb": ""},
+]
+
+## The two sides until teams can be named: away (player 1), home.
+const TEAMS := [
+	{"name": "Thunder Socks", "short": "SOX", "primary": Color(0.86, 0.22, 0.2), "secondary": Color(0.98, 0.95, 0.88)},
+	{"name": "Moon Pickles", "short": "PKL", "primary": Color(0.22, 0.5, 0.28), "secondary": Color(0.95, 0.9, 0.4)},
 ]
 
 const PARKS := ["sandlot", "classic"]

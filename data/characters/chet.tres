@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"chet"
+display_name = "Chet"
+number = 58
+placeholder = true
+slap_power = 4
+charge_power = 3
+contact = 5
+bunting = 4
+velocity = 3
+control = 8
+changeup = 7
+stamina = 7
+speed = 3
+arm = 5
+glove = 4
+reach = 4
+sure_hands = 3
+bats = 0
+throws_left = false
+trajectory = 2
+hit_direction = 0
+spread = 2
+skin_color = Color(0.98, 0.84, 0.7, 1)
+model_scale = 1.06
