@@ -28,6 +28,9 @@ const BASE_TOUCH := 1.1
 const ON_BASE := 0.35
 const THROW_SPEED := 22.0
 const INFIELD_DEPTH := 21.0
+const INFIELD_FLY_MAX_DIST := 30.0   # lands no deeper than the infielders can drift
+const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
+const RUNNER_HIT_RADIUS := 0.45
 const BATTER_X := 1.0
 const LEAD_OFF := 1.5
 
@@ -118,6 +121,9 @@ var holder: Fielder
 var throw_target := -1
 var throw_receiver: Fielder
 var fly_out := false
+var infield_fly := false     # declared on this play: batter is out, runners aren't forced
+var play_was_bunt := false
+var last_play_hr := false
 var fair_locked := false
 var ball_touched := false
 var runs_this_play := 0
@@ -786,6 +792,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	if pw:
 		pw.modify_hit(hit)
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
+	play_was_bunt = false
 	_launch_hit(hit)
 
 
@@ -798,6 +805,7 @@ func _contact_bunt(b2: Vector2) -> void:
 		"quality": 0.3,
 	}
 	_log("bunt")
+	play_was_bunt = true
 	_launch_hit(hit)
 
 
@@ -808,7 +816,7 @@ func _launch_hit(hit: Dictionary) -> void:
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
 	ball.launch(plate_pos + Vector3(0, 0, -0.2), v)
 	var land := ball.predict_landing()
-	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing()])
+	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f ang=%.0f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing(), rad_to_deg(atan2(land.x, -land.z))])
 	_begin_play()
 
 
@@ -907,6 +915,28 @@ func _begin_play() -> void:
 	_flip_aim = false
 	camera.set_mode(BroadcastCamera.Mode.FOLLOW)
 	control_ring.visible = true
+	infield_fly = false
+	last_play_hr = false
+	_check_infield_fly(br)
+
+
+## Infield fly rule: fewer than two outs, runners on first and second, and a
+## fair pop-up an infielder can settle under. The batter is out right away so
+## the defence can't drop it on purpose for a double play; runners aren't
+## forced and only have to tag up if it's caught. Foul, it's just a foul.
+func _check_infield_fly(batter_runner: Runner) -> void:
+	if play_was_bunt or state.outs >= 2 or state.bases[0] == -1 or state.bases[1] == -1:
+		return
+	var land := ball.predict_landing()
+	if ball.time_to_landing() < INFIELD_FLY_MIN_HANG or Vector2(land.x, land.z).length() > INFIELD_FLY_MAX_DIST:
+		return
+	if not stage.is_fair(land):
+		return
+	infield_fly = true
+	_make_out(batter_runner, "INFIELD FLY", false)
+	for r in runners:
+		r.forced = false
+	hud.sub_label.text = "Batter's out. Runners advance at their own risk."
 
 
 func _runner_starting_at(b: int) -> Runner:
@@ -941,6 +971,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 					return
 		if throw_receiver and ball.on_ground:
 			throw_receiver = null
+		if _check_runner_hit():
+			return
 		if not ball_touched and ball.has_bounced and not fair_locked:
 			var d := Vector2(ball.position.x, ball.position.z).length()
 			var fair := stage.is_fair(ball.position)
@@ -965,6 +997,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				f.move_dir(mv, dt)
 		else:
 			f.move_to(_ai_target(f), dt)
+		f.position = stage.clamp_in_play(f.position)
 	# 3. catches
 	if holder == null and ball.state == Ball.State.LIVE:
 		for f in fielders:
@@ -1001,6 +1034,9 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			_move_runner(r, dt)
 			if phase != Phase.IN_PLAY:
 				return
+	_check_passing()
+	if phase != Phase.IN_PLAY:
+		return
 	# 6. outs
 	if holder:
 		_check_outs()
@@ -1120,7 +1156,7 @@ func _on_catch(f: Fielder) -> void:
 		fly_out = true
 		_log("fly out caught by " + f.pos_name)
 		for r in runners:
-			if r.is_batter:
+			if r.is_batter and r.live():
 				_make_out(r, "CAUGHT!", false)
 				if phase != Phase.IN_PLAY:
 					return
@@ -1145,6 +1181,83 @@ func _on_catch(f: Fielder) -> void:
 					return
 	else:
 		_log("fielded by " + f.pos_name)
+
+
+## A fair batted ball that hits a runner off base before any fielder touches it:
+## the runner is out, the ball is dead, the batter gets first and only forced
+## runners move up.
+func _check_runner_hit() -> bool:
+	if ball_touched or ball.position.y > 1.9:
+		return false
+	if Vector2(ball.position.x, ball.position.z).length() > INFIELD_DEPTH + 4.0 or not stage.is_fair(ball.position):
+		return false
+	for r in runners:
+		if not r.live() or r.is_batter:
+			continue
+		if _flat_dist(r.position, base_pos(r.base_from)) < ON_BASE:
+			continue
+		if _flat_dist(ball.position, r.position) < RUNNER_HIT_RADIUS:
+			_runner_hit(r)
+			return true
+	return false
+
+
+func _runner_hit(hit_r: Runner) -> void:
+	_score_runs(-runs_this_play)
+	runs_this_play = 0
+	ball.visible = false
+	ball.hold()
+	hit_r.out = true
+	hit_r.visible = false
+	state.outs += 1
+	hud.flash("HIT BY THE BALL - OUT!", Color(1, 0.4, 0.4), 1.4)
+	_log("OUT: runner hit by batted ball")
+	var nb := [-1, -1, -1]
+	if state.outs < 3:
+		for r in runners:
+			if r.live() and not r.is_batter and r.start_base >= 1:
+				nb[r.start_base - 1] = r.lineup_idx
+		var carry: int = state.batter_idx[bat_team()]
+		if infield_fly:
+			carry = -1  # batter already out on the infield fly
+		for b in 3:
+			if carry == -1:
+				break
+			var here: int = nb[b]
+			nb[b] = carry
+			carry = here
+		if carry != -1:
+			_score_runs(1)
+	state.bases = nb
+	for r in runners:
+		if r.is_batter:
+			_log("AB_RESULT %s base=%d" % ["OUT" if not r.live() else "SAFE", 0 if not r.live() else 1])
+	_batter_done()
+	_finish_play(1.6)
+
+
+## A runner who passes the runner ahead of him on the base path is out.
+func _check_passing() -> void:
+	for r in runners:
+		if not r.live():
+			continue
+		for o in runners:
+			if o == r or not o.live() or o.start_base <= r.start_base:
+				continue
+			if _path_progress(r) > _path_progress(o) + 0.02:
+				_make_out(r, "PASSED THE RUNNER!", false)
+				return
+
+
+## How far around the bases a runner is (1.5 = halfway from first to second).
+func _path_progress(r: Runner) -> float:
+	var a := mini(r.base_from, r.heading)
+	var b := maxi(r.base_from, r.heading)
+	if a == b:
+		return float(a)
+	var pa := base_pos(a)
+	var seg := _flat_dist(pa, base_pos(b))
+	return a + clampf(_flat_dist(pa, r.position) / maxf(seg, 0.01), 0.0, 1.0)
 
 
 func _base_from_stick(stick: Vector2) -> int:
@@ -1310,12 +1423,20 @@ func _home_run() -> void:
 			runs += 1
 			r.scored = true
 			r.visible = false
+	last_play_hr = true
+	var bonus := stage.home_run_bonus(ball)
+	runs += bonus
 	_score_runs(runs)
 	state.bases = [-1, -1, -1]
 	_batter_done()
 	ball.visible = false
-	hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
-	hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
+	if bonus > 0:
+		hud.flash("THROUGH THE DONUT", Color(1, 0.85, 0.15), 3.0)
+		hud.sub_label.text = "%d run%s (+%d)" % [runs, "" if runs == 1 else "s", bonus]
+		_log("through the donut, +%d" % bonus)
+	else:
+		hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
+		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
 	_log("HOME RUN, %d runs" % runs)
 	_log("AB_RESULT HR base=4")
 	_finish_play(3.0)
@@ -1346,11 +1467,25 @@ func _ground_rule_double() -> void:
 func _foul_ball() -> void:
 	if runs_this_play != 0:
 		_score_runs(-runs_this_play)
+	if infield_fly:
+		# "infield fly, if fair": a foul takes the out back
+		infield_fly = false
+		state.outs -= 1
+		hud.sub_label.text = ""
+	control_ring.visible = false
+	if play_was_bunt and state.strikes >= 2:
+		# a foul bunt with two strikes is strike three
+		state.strikes = 3
+		state.outs += 1
+		hud.flash("FOUL BUNT - STRIKEOUT!", Color(1, 0.4, 0.4), 1.4)
+		_log("strikeout (foul bunt)")
+		_batter_done()
+		_pause_result(1.4)
+		return
 	if state.strikes < 2:
 		state.strikes += 1
 	hud.flash("FOUL BALL", Color(1, 0.8, 0.5), 1.0)
 	_log("foul")
-	control_ring.visible = false
 	_pause_result(1.3)
 
 
@@ -1361,6 +1496,11 @@ func _after_play() -> void:
 	pitch_mark.visible = false
 	zone_node.visible = false
 	if not state.top and state.inning >= state.innings_total and state.score[1] > state.score[0]:
+		# walk-off: the game ends when the winning run scores, so only a ball
+		# out of the park counts every runner
+		if not last_play_hr and state.score[1] > state.score[0] + 1:
+			state.score[1] = state.score[0] + 1
+			_update_scoreboard()
 		_game_over()
 		return
 	if state.outs >= 3:
