@@ -16,8 +16,8 @@ const SECTIONS := [
 		["STICK", "After the release: bend the pitch"]]],
 	["BATTING", [
 		["STICK", "Move the swing ring onto the ball"],
-		["A", "Swing. Early pulls, late goes the other way"],
-		["A", "Hold before the pitch to charge"],
+		["A", "Tap to swing. Early pulls, late goes the other way"],
+		["A", "Hold, let go when the ring is smallest: charged swing"],
 		["B", "Hold to bunt"],
 		["Y", "Arm a star swing (three a game)"]]],
 	["FIELDING", [

@@ -16,7 +16,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | | Batting | Pitching | Fielding | Running |
 |---|---|---|---|---|
 | Stick | move the swing ring | aim before the pitch, curve it in flight | run | |
-| A | swing (hold before the pitch to charge, release to swing) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | with stick: throw (right 1B, up 2B, left 3B, down home); alone: throw ahead of the lead runner | |
+| A | tap: slap swing. Hold: a ring closes onto your swing ring; let go (that swings) when it is smallest for a charged swing | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | with stick: throw (right 1B, up 2B, left 3B, down home); alone: throw ahead of the lead runner | |
 | B | hold to bunt | changeup | | all runners back |
 | X | | | | all runners go one base |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | | |
