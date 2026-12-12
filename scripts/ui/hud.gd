@@ -13,6 +13,15 @@ var charge_bar: ProgressBar
 var batter_card: StatCard
 var pitcher_card: StatCard
 var _msg_time := 0.0
+## Tutorial: no scoreboard or stat cards, just the count, bases and hints.
+var minimal := false:
+	set(v):
+		minimal = v
+		if score_label:
+			score_label.visible = not v
+			matchup_label.visible = not v
+			batter_card.visible = false
+			pitcher_card.visible = false
 
 
 func _ready() -> void:

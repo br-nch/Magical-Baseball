@@ -6,7 +6,8 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Title screen: **A / Enter** = 2 players on one screen, **X / U** = play the CPU.
+- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU, Two Players, Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
+- Tutorial: seven short lessons (aiming, the fastball, bending pitches, swing timing, bunting, star swings, fielding). Each lesson waits until you pass it; **Start / Enter** skips a lesson.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
 
@@ -39,12 +40,15 @@ Every player has twelve visible 1-10 stats plus a trajectory, loosely inspired b
 Press **F1** (or the controller's Back / View button) in a game to open the Stat Lab and drag the sliders for the current batter, pitcher and fielder live.
 Stats also have sliders in the Godot Inspector on `CharacterData`. How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
-Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Press **Y** on the title screen to swap the test characters (Sonnet, Stilts, Gremlin) into both teams.
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Set **Options > Roster > Test characters** to swap the test characters (Sonnet, Stilts, Gremlin) into both teams.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
 ## Layout
 
+- `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode (the draft) is an entry there plus a case in `Main._launch()`.
+- `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
+- `scripts/modes/tutorial.gd` - the tutorial: lessons, goals and cards. It drives a normal match through `MatchController.scripted` and its signals. `--tutorial --autoplay` lets the CPU play through it as a soak test.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats + ability ids), `TeamData`, placeholder rosters.

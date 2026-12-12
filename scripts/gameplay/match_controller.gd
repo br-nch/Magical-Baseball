@@ -10,6 +10,12 @@ extends Node3D
 
 signal game_finished
 signal restart_requested
+# Events a scripted mode (the tutorial) listens to. A normal game ignores them.
+signal pitch_thrown(kind: String, quality: float)
+signal pitch_arrived(spot: Vector2, strike: bool, bend: float)
+signal ball_in_play(bunt: bool, star: bool)
+signal out_recorded(msg: String)
+signal play_ended
 
 enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
 
@@ -37,6 +43,10 @@ var stage: Stage
 var inputs: Array[InputSource] = []
 var rng := RandomNumberGenerator.new()
 var log_events := false
+## Scripted modes decide what happens between plays (see play_ended / next_pitch)
+## and can freeze the game while a card is up.
+var scripted := false
+var hold := false
 
 var phase: Phase = Phase.INTRO
 var phase_time := 0.0
@@ -406,6 +416,8 @@ func _physics_process(dt: float) -> void:
 	var frames: Array[InputFrame] = [inputs[0].poll(self), inputs[1].poll(self)]
 	var bat_in := frames[bat_team()]
 	var fld_in := frames[fld_team()]
+	if hold:
+		return
 	if _flip_aim and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]:
 		fld_in.stick.x = -fld_in.stick.x
 	phase_time += dt
@@ -536,6 +548,7 @@ func _start_windup(kind: String, quality := 0.0) -> void:
 	state.pitch_count[fld_team()] += cost
 	var over: int = state.pitch_count[fld_team()] - p.character.stamina_pitches()
 	pitch = PitchTypes.make(kind, p.character, maxi(0, over), quality)
+	pitch_thrown.emit(kind, quality)
 	if kind == "fastball" and quality >= 1.0:
 		hud.flash("PERFECT PITCH!", Color(1.0, 0.85, 0.2), 0.7)
 	_log("PITCH %s q=%.2f dur=%.2f" % [kind, quality, pitch.duration])
@@ -602,6 +615,7 @@ func _resolve_pitch() -> void:
 	var strike_zone := in_zone(b2)
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
+	pitch_arrived.emit(b2, strike_zone, break_off.length())
 	if swing_time < 0.0 and bunting:
 		if dist <= 0.45 * c.bunt_mult():
 			_contact_bunt(b2)
@@ -657,6 +671,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	var pw := AbilityDB.create_power(c.power_id)
 	if pw:
 		pw.modify_hit(hit)
+	ball_in_play.emit(false, star)
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	_launch_hit(hit)
 
@@ -670,6 +685,7 @@ func _contact_bunt(b2: Vector2) -> void:
 		"quality": 0.3,
 	}
 	_log("bunt")
+	ball_in_play.emit(true, false)
 	_launch_hit(hit)
 
 
@@ -1133,6 +1149,7 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 			o.forced = false
 	hud.flash(msg, Color(1, 0.4, 0.4), 1.2)
 	_log("OUT: " + msg)
+	out_recorded.emit(msg)
 	if state.outs >= 3:
 		var nullify := by_force or (r.is_batter and r.base_from == 0)
 		_end_play(nullify)
@@ -1230,12 +1247,36 @@ func _foul_ball() -> void:
 
 func _after_play() -> void:
 	hud.sub_label.text = ""
+	if scripted:
+		play_ended.emit()
+		return
 	if not state.top and state.inning >= state.innings_total and state.score[1] > state.score[0]:
 		_game_over()
 		return
 	if state.outs >= 3:
 		_end_half()
 		return
+	_begin_pitch()
+
+
+## Scripted modes: clear the bases and count and go straight to a pitch.
+## `top` true = the away side (team 0) bats. Rebuilds the field if sides change.
+func restage(top: bool) -> void:
+	var swap := top != state.top or fielders.is_empty()
+	state.top = top
+	state.outs = 0
+	state.bases = [-1, -1, -1]
+	state.reset_count()
+	state.stars = [3, 3]
+	control_ring.visible = false
+	if swap:
+		_start_half_inning()
+	hud.center_label.text = ""
+	hud.sub_label.text = ""
+	_begin_pitch()
+
+
+func next_pitch() -> void:
 	_begin_pitch()
 
 
@@ -1320,7 +1361,7 @@ func _update_hud() -> void:
 			bc.display_name, bc.number, teams[bat_team()].short_name,
 			pitcher().character.display_name, pitcher().character.number,
 			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]]
-	var show_cards := phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT] and fielders.size() > 0
+	var show_cards := phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT] and fielders.size() > 0 and not hud.minimal
 	hud.batter_card.visible = show_cards
 	hud.pitcher_card.visible = show_cards
 	if show_cards:
