@@ -87,42 +87,29 @@ def _lumber():
 
 
 def trunk_image(around):
-    """Stained wood all round, with a wide-eyed cheeky face. around: perimeter in metres."""
+    """Stained wood all round, with a plain-eyed smirking face. around: perimeter in metres."""
     wood = _lumber()
-    white, ink, gum = _rgb("fbf4df"), _rgb("170b05"), _rgb("5a1810")
+    white, ink = _rgb("f3ead2"), _rgb("170b05")
     z0, z1 = RINGS[0][0], RINGS[-1][0]
 
     def pixel(x, y):
         u, v = x / TW, y / TH
         c = wood(u, v)
         fx, z = (u - 0.5) * around, z0 + v * (z1 - z0)  # metres on the front
-        for cx, r in ((-0.062, 0.056), (0.062, 0.056)):
+        # Plain eyeballs: white, one pupil each, no lids or brows.
+        for cx in (-0.058, 0.058):
             d = math.hypot(fx - cx, z - 1.515)
-            if d < r:
-                c = white if d < r - 0.008 else ink
-                if math.hypot(fx - cx * 0.82, z - 1.512) < 0.023:
+            if d < 0.046:
+                c = white if d < 0.040 else ink
+                if math.hypot(fx - cx, z - 1.515) < 0.015:
                     c = ink
-                if math.hypot(fx - cx * 0.82 + 0.008, z - 1.522) < 0.007:
-                    c = white
-        # One brow cocked higher than the other.
-        for cx, h, tilt in ((-0.064, 1.592, 0.10), (0.064, 1.618, 0.22)):
-            t = (fx - cx) / 0.048
-            if abs(t) < 1 and abs(z - (h - 0.014 * t * t + tilt * (fx - cx))) < 0.008:
+        # A closed-mouth smirk that hitches up on one side.
+        if -0.062 < fx < 0.078:
+            line = 1.378 + 0.10 * fx + 5.5 * max(fx, 0) ** 2
+            if abs(z - line) < 0.0065:
                 c = ink
-        # A lopsided toothy grin.
-        lean = 0.17 * fx
-        top = 1.375 + 1.6 * fx * fx + lean
-        bottom = 1.308 + 9.5 * fx * fx + lean
-        if abs(fx) < 0.098:
-            if bottom < z < top:
-                c = white
-                if abs(((fx + 0.015) % 0.036) - 0.018) < 0.0025 or abs(z - (top + bottom) / 2) < 0.0025:
-                    c = gum
-            if abs(z - top) < 0.007 and bottom - 0.007 < top or abs(z - bottom) < 0.007 and bottom < top + 0.007:
-                c = ink
-        for side in (-1, 1):  # creases at the corners
-            if math.hypot(fx - side * 0.094, (z - (1.390 + 0.17 * side * 0.094)) * 0.45) < 0.007:
-                c = ink
+        if math.hypot((fx - 0.084) * 1.6, z - 1.420 - (fx - 0.084) * 0.9) < 0.008:
+            c = ink
         return c
 
     return _image("triple_t_trunk", TW, TH, pixel)
