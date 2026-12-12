@@ -98,45 +98,6 @@ def fuse(source, voxel, ratio):
     return ob
 
 
-def add_fur(ob, material, count, length):
-    """Thousands of small tufts swept back and down, for a soft broken outline."""
-    me = ob.data
-    rnd = random.Random(7)
-    me.calc_loop_triangles()
-    tris = list(me.loop_triangles)
-    areas = [t.area for t in tris]
-    names = [g.name for g in ob.vertex_groups]
-    b = Builder()
-    tints = []
-    for t in rnd.choices(tris, weights=areas, k=count):
-        u, v = rnd.random(), rnd.random()
-        if u + v > 1:
-            u, v = 1 - u, 1 - v
-        a, c, d = (me.vertices[i].co for i in t.vertices)
-        at = a + (c - a) * u + (d - a) * v
-        n = t.normal
-        if at.z > 1.04 and at.y < -0.12 and abs(at.x) < 0.19:
-            continue  # leave the face clean
-        flow = V((0, 0.8, -0.45))
-        flow = (flow - n * flow.dot(n)).normalized()
-        side = n.cross(flow).normalized() * length * 0.16
-        tip = at + flow * length * rnd.uniform(0.6, 1.3) + n * length * 0.38
-        weights = {names[g.group]: g.weight for g in me.vertices[t.vertices[0]].groups}
-        ids = [b.vert(at + side, weights), b.vert(at - side, weights),
-               b.vert(at + n * length * 0.14, weights), b.vert(tip, weights)]
-        for f in ((0, 2, 3), (2, 1, 3), (1, 0, 3)):
-            b.face([ids[i] for i in f], material)
-        tints.append(rnd.uniform(0.75, 1.0))
-    fur = b.make("Tufts", smooth=True, sharp_angle=180)
-    colours = fur.data.color_attributes["Col"].data
-    for i, poly in enumerate(fur.data.polygons):
-        base = tints[i // 3]
-        for loop, vi in zip(poly.loop_indices, poly.vertices):
-            lit = base * (1.45 if vi % 4 == 3 else 0.85)  # pale tips, dark roots
-            colours[loop].color = (lit, lit, lit, 1)
-    return fur
-
-
 def join(objects, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
@@ -148,8 +109,8 @@ def join(objects, name):
 
 
 def hedgehog_mesh():
-    """A modern AAA-style mascot: dense smooth fur, glossy eyes, clear-coated shoes."""
-    blue = glossy("Fur", "1550d8", 0.55, tinted=True)
+    """A modern mascot: smooth, clean and saturated, lit like everything else."""
+    blue = glossy("Fur", "1760e8", 0.4, tinted=True)
     tan = glossy("Muzzle", "e8ad7e", 0.5)
     white = glossy("Glove", "eeeef2", 0.45)
     sclera = glossy("Sclera", "f6f7fb", 0.12, coat=1.0)
@@ -166,29 +127,26 @@ def hedgehog_mesh():
     ball, furball = ellipsoid_fn(b), ellipsoid_fn(f)
     hw, cw, hd = {"hips": 1}, {"chest": 1}, {"head": 1}
 
-    tube(f, [(0, 0.01, 0.55), (0, 0.01, 0.64), (0, -0.01, 0.76), (0, 0, 0.90), (0, 0, 1.01)],
-         [0.07, 0.125, 0.135, 0.165, 0.07], [hw, hw, {"spine": 1}, cw, cw], blue, 24)
+    tube(f, [(0, 0.01, 0.55), (0, 0.01, 0.64), (0, -0.01, 0.76), (0, 0, 0.89), (0, 0, 0.965), (0, 0, 1.02)],
+         [0.07, 0.125, 0.135, 0.160, 0.125, 0.060], [hw, hw, {"spine": 1}, cw, cw, cw], blue, 24)
     tube(f, [(0, 0, 0.97), (0, 0, 1.10)], [0.065, 0.065], [cw, hd], blue)
     cone(f, (0, 0.10, 0.66), (0, 0.36, 0.76), 0.055, blue, hw, 14, bend=(0, 0, -0.04))
-    furball((0, 0.01, 1.27), (0.245, 0.225, 0.22), blue, hd, 32, 22)
+    furball((0, 0.0, 1.29), (0.275, 0.255, 0.250), blue, hd, 36, 24)
     for s in (1, -1):
-        cone(f, (s * 0.13, -0.02, 1.42), (s * 0.24, -0.02, 1.64), 0.085, blue, hd, 14)
-        cone(b, (s * 0.142, -0.075, 1.445), (s * 0.215, -0.065, 1.585), 0.045, tan, hd, 14)
-        # Heavy brow, part of the fur.
-        furball((s * 0.085, -0.190, 1.385 + 0.008 * s), (0.105, 0.060, 0.036), blue, hd,
-                rot=Matrix.Rotation(math.radians(-17 * s), 3, "Y"))
-    for z, spread, length, count, drop in ((1.45, 0.09, 0.40, 3, 0.02), (1.33, 0.16, 0.48, 4, 0.08),
-                                           (1.19, 0.14, 0.40, 3, 0.11)):
-        for i in range(count):
-            x = -spread + 2 * spread * i / (count - 1)
-            cone(f, (x, 0.11, z), (x * 1.7, 0.11 + length, z - drop), 0.11, blue, hd, 16,
-                 bend=(0, 0, 0.085))
+        cone(f, (s * 0.14, -0.03, 1.47), (s * 0.23, -0.05, 1.67), 0.090, blue, hd, 16)
+        cone(b, (s * 0.150, -0.085, 1.490), (s * 0.212, -0.090, 1.615), 0.047, tan, hd, 16)
+    # Three big quills down the middle and two on each side, curving down at the tips.
+    for base, tip, radius in (((0, 0.06, 1.46), (0, 0.55, 1.42), 0.135), ((0, 0.12, 1.32), (0, 0.62, 1.19), 0.135),
+                              ((0, 0.10, 1.18), (0, 0.45, 0.99), 0.115),
+                              ((0.14, 0.08, 1.38), (0.30, 0.46, 1.27), 0.115), ((-0.14, 0.08, 1.38), (-0.30, 0.46, 1.27), 0.115),
+                              ((0.13, 0.08, 1.21), (0.26, 0.38, 1.05), 0.095), ((-0.13, 0.08, 1.21), (-0.26, 0.38, 1.05), 0.095)):
+        cone(f, base, tip, radius, blue, hd, 20, bend=(0, -0.01, 0.075))
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = P.mirror(P.SHOULDER, s), P.mirror(P.ELBOW, s), P.mirror(P.WRIST, s)
         ua, fa, ha = f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}"
-        tube(f, [V((s * 0.12, 0, 0.93)), sh, sh.lerp(el, 0.5), el, el.lerp(wr, 0.5), wr],
-             [0.065, 0.050, 0.043, 0.038, 0.040, 0.034],
-             [cw, {ua: .8, "chest": .2}, {ua: 1}, {ua: .5, fa: .5}, {fa: 1}, {fa: 1}], blue)
+        tube(b, [V((s * 0.07, 0, 0.895)), sh.lerp(el, 0.12), sh.lerp(el, 0.55), el, el.lerp(wr, 0.5), wr],
+             [0.050, 0.050, 0.043, 0.042, 0.047, 0.040],
+             [cw, {ua: .8, "chest": .2}, {ua: 1}, {ua: .5, fa: .5}, {fa: 1}, {fa: 1}], tan, 20)
         hp, kn, an = P.mirror(P.THIGH, s), P.mirror(P.KNEE, s), P.mirror(P.ANKLE, s)
         th, sn, ft = f"thigh.{side}", f"shin.{side}", f"foot.{side}"
         tube(f, [hp + V((-s * 0.02, 0, 0.04)), hp.lerp(kn, 0.4), kn, kn.lerp(an, 0.5), an],
@@ -196,28 +154,29 @@ def hedgehog_mesh():
              [{"hips": .7, th: .3}, {th: 1}, {th: .5, sn: .5}, {sn: 1}, {sn: 1}], blue)
 
     body = f.make("Hedgehog", smooth=True, sharp_angle=180)
-    body = fuse(body, 0.010, 0.3)
+    body = fuse(body, 0.008, 0.25)
     for poly in body.data.polygons:
         poly.use_smooth = True
     colour = body.data.color_attributes.get("Col") or body.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
     for loop, data in zip(body.data.loops, colour.data):
         co = body.data.vertices[loop.vertex_index].co
-        v = 0.9 + 0.35 * noise.noise(co * 14) - 0.2 * max(min(co.y * 2.5, 1), 0)
+        v = 1.0 - 0.25 * max(min(co.y * 2.5, 1), 0)
         data.color = (v, v, v, 1)
-    fur = add_fur(body, blue, 7000, 0.045)
 
     # Face.
     ball((0, -0.070, 0.80), (0.108, 0.100, 0.150), tan, {"spine": .6, "chest": .4})
-    ball((0, -0.170, 1.170), (0.160, 0.105, 0.090), tan, hd)
-    ball((0, -0.283, 1.212), (0.040, 0.034, 0.029), black, hd)
-    tube(b, [(-0.075, -0.258, 1.148), (-0.010, -0.275, 1.124), (0.062, -0.268, 1.136),
-             (0.115, -0.232, 1.180)], [0.003, 0.009, 0.009, 0.003], [hd] * 4, black, 8)
+    ball((0, -0.180, 1.180), (0.170, 0.110, 0.095), tan, hd)
+    ball((0, -0.305, 1.222), (0.042, 0.036, 0.030), black, hd)
+    tube(b, [(0.000, -0.287, 1.142), (0.045, -0.284, 1.138), (0.092, -0.262, 1.160), (0.112, -0.245, 1.182)],
+         [0.003, 0.007, 0.006, 0.002], [hd] * 4, black, 8)
     for s in (1, -1):
-        ball((s * 0.076, -0.180, 1.298), (0.088, 0.062, 0.100), sclera, hd)
-        ball((s * 0.062, -0.238, 1.292), (0.043, 0.016, 0.056), iris, hd)
-        ball((s * 0.060, -0.249, 1.284), (0.030, 0.008, 0.038), iris_in, hd)
-        ball((s * 0.059, -0.254, 1.290), (0.020, 0.007, 0.030), black, hd)
-        ball((s * 0.046, -0.262, 1.314), (0.010, 0.004, 0.012), sclera, hd, 10, 8)
+        ball((s * 0.074, -0.205, 1.320), (0.100, 0.066, 0.112), sclera, hd, 32, 22)
+        ball((s * 0.062, -0.268, 1.308), (0.047, 0.016, 0.064), iris, hd)
+        ball((s * 0.060, -0.280, 1.302), (0.032, 0.008, 0.045), iris_in, hd)
+        ball((s * 0.059, -0.285, 1.306), (0.022, 0.007, 0.034), black, hd)
+        ball((s * 0.044, -0.293, 1.332), (0.012, 0.005, 0.015), sclera, hd, 10, 8)
+        tube(b, [(s * 0.012, -0.262, 1.428), (s * 0.080, -0.266, 1.450), (s * 0.165, -0.212, 1.440)],
+             [0.014, 0.019, 0.007], [hd] * 3, blue, 12)
 
     for s, side in ((1, "L"), (-1, "R")):
         el, wr = P.mirror(P.ELBOW, s), P.mirror(P.WRIST, s)
@@ -249,7 +208,7 @@ def hedgehog_mesh():
                  (x + 0.055, -0.078, 0.140), (x + 0.088, -0.07, 0.085)], [0.017] * 5, [{ft: 1}] * 5, rubber, 12)
         ball((x + s * 0.095, -0.072, 0.092), (0.016, 0.030, 0.030), gold, {ft: 1})
     rest = b.make("HedgehogParts", smooth=True, sharp_angle=70)
-    return join([body, fur, rest], "Hedgehog")
+    return join([body, rest], "Hedgehog")
 
 
 # ---------------------------------------------------------------- stilts guy
@@ -312,10 +271,10 @@ def stilts_mesh():
 
 # ---------------------------------------------------------------- gremlin
 GREMLIN_JOINTS = dict(
-    HIPS=(0, 0, 0.34), SPINE=(0, 0, 0.42), CHEST=(0, 0, 0.52), NECK=(0, 0, 0.66),
-    SHOULDER=(0.22, 0, 0.60), ELBOW=(0.34, 0.015, 0.44), WRIST=(0.45, 0, 0.28),
-    THIGH=(0.14, 0, 0.32), KNEE=(0.19, -0.012, 0.20), ANKLE=(0.20, 0, 0.08), TOE=(0.21, -0.15, 0.04))
-MOUTH = V((0, -0.19, 0.775))
+    HIPS=(0, 0, 0.32), SPINE=(0, 0, 0.42), CHEST=(0, 0, 0.54), NECK=(0, 0, 0.74),
+    SHOULDER=(0.31, 0, 0.58), ELBOW=(0.48, 0.015, 0.39), WRIST=(0.64, 0, 0.21),
+    THIGH=(0.14, 0, 0.30), KNEE=(0.18, -0.012, 0.20), ANKLE=(0.19, 0, 0.09), TOE=(0.20, -0.15, 0.04))
+MOUTH = V((0, -0.27, 0.47))
 PURPLE = "8a5bb0"
 
 
@@ -377,32 +336,22 @@ def gremlin_mesh():
     cw, hw, hd = {"chest": 1}, {"hips": 1}, {"head": 1}
     low = {"spine": .6, "hips": .4}
 
-    # Round little body.
-    b.loft([{"c": (0, 0.01, 0.22), "r": (0.10, 0.09), "w": hw},
-            {"c": (0, 0.01, 0.30), "r": (0.21, 0.18), "w": hw},
-            {"c": (0, 0.0, 0.44), "r": (0.235, 0.21), "w": low},
-            {"c": (0, 0.0, 0.58), "r": (0.205, 0.175), "w": cw},
-            {"c": (0, 0.0, 0.70), "r": (0.10, 0.09), "w": {"chest": .5, "head": .5}}],
-           skin, segments=18)
-    ball((0, -0.125, 0.42), (0.165, 0.115, 0.165), belly, low)
-    cone(b, (0, 0.17, 0.32), (0, 0.40, 0.47), 0.065, deep, hw, bend=(0, 0.02, -0.06))
-
-    # Oversized head with a painted face.
+    # One big faceted ball: head and body together, with the face painted on the front.
+    b.detail, b.boxy = True, 1.0
     first = len(b.faces)
-    b.loft([{"c": (0, -0.02, 0.690), "r": (0.09, 0.09), "w": hd},
-            {"c": (0, -0.02, 0.750), "r": (0.245, 0.215), "w": hd},
-            {"c": (0, -0.01, 0.860), "r": (0.285, 0.240), "w": hd},
-            {"c": (0, 0.00, 0.990), "r": (0.250, 0.220), "w": hd},
-            {"c": (0, 0.01, 1.075), "r": (0.130, 0.120), "w": hd}], skin, segments=18, power=1.25)
+    b.ball((0, 0.0, 0.57), (0.37, 0.34, 0.35), skin, 16, 11, cw)
     saved = P.FACE_X, P.FACE_Z, P.face_image
-    P.FACE_X, P.FACE_Z, P.face_image = (-0.225, 0.225), (0.700, 1.065), gremlin_face
+    P.FACE_X, P.FACE_Z, P.face_image = (-0.29, 0.29), (0.335, 0.865), gremlin_face
     P.paint_face(b, first)
     P.FACE_X, P.FACE_Z, P.face_image = saved
+    b.ball((0, -0.205, 0.335), (0.19, 0.11, 0.10), belly, 12, 8, low)
+    b.detail, b.boxy = False, 0.55
+    cone(b, (0, 0.28, 0.40), (0, 0.50, 0.54), 0.070, deep, cw, bend=(0, 0.02, -0.06))
     for s in (1, -1):
-        cone(b, (s * 0.12, 0.0, 1.035), (s * 0.20, 0.01, 1.185), 0.055, horn, hd, 6)
+        cone(b, (s * 0.15, 0.0, 0.86), (s * 0.24, 0.01, 1.04), 0.062, horn, cw, 6)
         # Huge floppy ears.
-        cone(b, (s * 0.245, 0.01, 0.935), (s * 0.52, 0.03, 0.985), 0.105, skin, hd, 8, bend=(0, 0, 0.035))
-        cone(b, (s * 0.270, -0.035, 0.935), (s * 0.46, -0.01, 0.970), 0.060, belly, hd, 6, bend=(0, 0, 0.025))
+        cone(b, (s * 0.31, 0.02, 0.74), (s * 0.62, 0.04, 0.83), 0.115, skin, cw, 8, bend=(0, 0, 0.035))
+        cone(b, (s * 0.34, -0.030, 0.74), (s * 0.55, -0.01, 0.81), 0.065, belly, cw, 6, bend=(0, 0, 0.025))
 
     joints = {k: V(v) for k, v in GREMLIN_JOINTS.items()}
     for s, side in ((1, "L"), (-1, "R")):
@@ -425,22 +374,26 @@ def gremlin_mesh():
 
     # The tongue starts inside the mouth; its bone stretches it out.
     tw, tip = {"tongue": 1}, {"tongue_tip": 1}
-    tube(b, [MOUTH, MOUTH + V((0, -0.025, 0)), MOUTH + V((0, -0.05, 0))], [0.040] * 3, [tw] * 3, pink, 12)
-    ball(MOUTH + V((0, 0.035, 0)), (0.050, 0.050, 0.040), pink, tip)
+    tube(b, [MOUTH, MOUTH + V((0, -0.025, 0)), MOUTH + V((0, -0.05, 0))], [0.045] * 3, [tw] * 3, pink, 12)
+    ball(MOUTH, (0.060, 0.055, 0.048), pink, tip)
     return b.make("Gremlin", smooth=False)
 
 
 # ---------------------------------------------------------------- rigs
+# Lower, narrower shoulders than the player's, so the arms leave the body cleanly.
+HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), WRIST=(0.485, 0, 0.560))
+
+
 def table_for(kind):
-    saved = {k: getattr(P, k) for k in GREMLIN_JOINTS}
-    if kind == "gremlin":
-        for k, v in GREMLIN_JOINTS.items():
-            setattr(P, k, V(v))
+    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS}.get(kind, {})
+    saved = {k: getattr(P, k) for k in joints}
+    for k, v in joints.items():
+        setattr(P, k, V(v))
     table = P.bone_table()
     if kind == "gremlin":
-        table["head"] = ("chest", V((0, 0, 0.66)), V((0, 0, 1.0)))
-        table["tongue"] = ("head", MOUTH, MOUTH + V((0, -0.05, 0)))
-        table["tongue_tip"] = ("head", MOUTH, MOUTH + V((0, -0.05, 0)))
+        table["head"] = ("chest", V((0, 0, 0.74)), V((0, 0, 0.92)))
+        table["tongue"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
+        table["tongue_tip"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
     if kind == "stilts":
         up = V((0, 0, STILT))
         table = {n: (p, h + up if n != "root" else h, t + up if n != "root" else t)
@@ -457,9 +410,10 @@ def retarget(kind, p):
     if kind == "gremlin":
         for side in ("L", "R"):
             h, f = p[f"hand{side}"], p[f"foot{side}"]
-            h.x *= 1.05
-            h.y -= 0.14
-            h.z -= 0.34
+            if h.y < 0.1:
+                h.y -= 0.22 * max(1 - (h.x / 0.55) ** 2, 0)
+            h.x *= 1.15
+            h.z -= 0.36
             f.x *= 1.3
     if kind == "stilts":
         for side in ("L", "R"):
@@ -487,9 +441,10 @@ def key(arm, kind, table, p, at, name):
             R[f"stilt.{side}"] = P.rot(yaw)
     if kind == "gremlin":
         for bone in ("tongue", "tongue_tip"):
-            R[bone] = R["head"]
-            H[bone] = H["head"] + R["head"] @ (table[bone][1] - table["head"][1])
-    out = tongue_amount(at) if kind == "gremlin" and name == "catch" else 0
+            R[bone] = R["chest"]
+            H[bone] = H["chest"] + R["chest"] @ (table[bone][1] - table["chest"][1])
+    out = tongue_amount(at) if name == "tongue" else 0
+    shown = 1.0 if out > 0 else 0.02  # tucked away to a speck the rest of the time
     for bone, (parent, head, _) in table.items():
         pb = arm.pose.bones[bone]
         pb.rotation_mode = "QUATERNION"
@@ -506,11 +461,13 @@ def key(arm, kind, table, p, at, name):
             pb.location = rest.inverted() @ (H["hips"] - head)
             pb.keyframe_insert("location", frame=at)
         if bone == "tongue":
-            pb.scale = (1, 1 + 23 * out, 1)  # bone Y runs along the tongue
+            pb.scale = (shown, 1 + 23 * out if out > 0 else shown, shown)  # bone Y runs along the tongue
             pb.keyframe_insert("scale", frame=at)
         if bone == "tongue_tip":
-            pb.location = rest.inverted() @ V((0, -0.05 * 23 * out, 0))
+            pb.location = rest.inverted() @ V((0, -0.05 * (1 + 23 * out), 0))
             pb.keyframe_insert("location", frame=at)
+            pb.scale = (shown, shown, shown)
+            pb.keyframe_insert("scale", frame=at)
 
 
 def hips_fix(kind, table, p):
@@ -520,44 +477,12 @@ def hips_fix(kind, table, p):
     return p
 
 
-def all_fours():
-    """The gremlin's own idle, run and catch: down on his hands like a puppy."""
-    def down(**kw):
-        args = dict(off=(0, 0.16, -0.01), hips=(0, 68, 0), chest=(0, 72, 0), head=(0, -4, 0),
-                    handL=(0.23, -0.27, 0.11), handR=(-0.23, -0.27, 0.11),
-                    fistL=(0.2, -1, -0.2), fistR=(-0.2, -1, -0.2), gripL=(1, 0, 0), gripR=(-1, 0, 0),
-                    elbowL=(1, 0.6, 0), elbowR=(-1, 0.6, 0),
-                    footL=(0.25, 0.22, 0.08), footR=(-0.25, 0.22, 0.08),
-                    kneeL=(0.7, -1, 0), kneeR=(-0.7, -1, 0))
-        args.update(kw)
-        return P.pose(**args)
-
-    rest = down()
-    pant = down(off=(0, 0.16, -0.035), head=(0, 3, 0))
-
-    def trot(s):
-        return down(off=(0, 0.16, 0.02), hips=(-6 * s, 68, 0),
-                    handL=(0.21, -0.27 - 0.13 * s, 0.11), handR=(-0.21, -0.27 + 0.13 * s, 0.11),
-                    footL=(0.23, 0.22 + 0.14 * s, 0.09), footR=(-0.23, 0.22 - 0.14 * s, 0.09))
-
-    def hop(s):
-        return down(off=(0, 0.16, 0.08), head=(0, -10, 0),
-                    handL=(0.21, -0.27, 0.11 if s > 0 else 0.24), handR=(-0.21, -0.27, 0.24 if s > 0 else 0.11),
-                    footL=(0.23, 0.22, 0.20 if s > 0 else 0.09), footR=(-0.23, 0.22, 0.09 if s > 0 else 0.20))
-
-    crouch = down(off=(0, 0.21, -0.05), head=(0, -12, 0))
-    lunge = down(off=(0, 0.08, 0.02), head=(0, -2, 0))
-    return {"idle": [(0, rest), (20, pant), (40, rest)],
-            "run": [(0, trot(1)), (4, hop(1)), (8, trot(-1)), (12, hop(-1)), (16, trot(1))],
-            "catch": [(0, rest), (5, crouch), (8, lunge), (12, lunge), (20, rest), (32, rest)]}
-
-
 def animate(arm, kind, table):
     arm.animation_data_create()
     made = {}
     clips = P.animations()
-    fours = all_fours() if kind == "gremlin" else {}
-    clips.update(fours)
+    if kind == "gremlin":
+        clips["tongue"] = clips["catch"]
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
@@ -575,8 +500,7 @@ def animate(arm, kind, table):
             if name != "run" and (looping or f1 - f0 > 5):
                 t = t * t * (3 - 2 * t)
             p = P.mix(a, c, t)
-            if name not in fours:
-                p = retarget(kind, p)
+            p = retarget(kind, p)
             p = hips_fix(kind, table, p)
             key(arm, kind, table, p, f, name)
         made[name] = (action, end)
@@ -592,8 +516,8 @@ def animate(arm, kind, table):
 
 def build(kind):
     """Returns (armature, mesh, animations) in the current scene."""
+    table, saved = table_for(kind)  # the mesh is built around the same joints
     mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh}[kind]()
-    table, saved = table_for(kind)
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
