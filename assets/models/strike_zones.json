@@ -21,6 +21,14 @@
     "triple_t": {
       "bottom": 0.23,
       "top": 0.76
+    },
+    "entity": {
+      "bottom": 0.57,
+      "top": 1.41
+    },
+    "butterfingers": {
+      "bottom": 0.5,
+      "top": 1.27
     }
   }
 }

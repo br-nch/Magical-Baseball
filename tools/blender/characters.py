@@ -13,6 +13,8 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+import butterfingers
+import entity
 import log_guy
 import player as P
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
@@ -365,7 +367,9 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 
 
 def table_for(kind):
-    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS}.get(kind, {})
+    joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
+              "entity": entity.JOINTS,
+              "butterfingers": butterfingers.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -374,6 +378,10 @@ def table_for(kind):
         table["head"] = ("chest", V((0, 0, 0.74)), V((0, 0, 0.92)))
         table["tongue"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
         table["tongue_tip"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
+    if kind == "entity":
+        table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
+    if kind == "butterfingers":
+        table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
     if kind == "stilts":
         up = V((0, 0, STILT))
         table = {n: (p, h + up if n != "root" else h, t + up if n != "root" else t)
@@ -386,6 +394,10 @@ def table_for(kind):
 
 def retarget(kind, p):
     """Move the player's hand and foot targets to suit a different body."""
+    if kind == "entity":
+        return entity.retarget(p)
+    if kind == "butterfingers":
+        return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
     p = {k: v.copy() for k, v in p.items()}
     if kind == "gremlin":
         for side in ("L", "R"):
@@ -458,7 +470,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -504,7 +516,9 @@ def build(kind):
     """Returns (armature, mesh, animations) in the current scene."""
     table, saved = table_for(kind)  # the mesh is built around the same joints
     mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh,
-            "triple_t": log_guy.mesh}[kind]()
+            "triple_t": log_guy.mesh,
+            "entity": entity.mesh,
+            "butterfingers": butterfingers.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -518,7 +532,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)

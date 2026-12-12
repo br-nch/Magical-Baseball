@@ -43,3 +43,11 @@ Each batter's rulebook strike zone, measured from the batting stance by `tools/b
 ## characters/triple_t.glb and characters/triple_t_bat.glb
 
 Triple T, a parody log batter with his own face, about 1.8 m, in dark stained wood. Same bones, sockets and animation names as the player; no team colour slots. `triple_t_bat.glb` is his own bat, with the same origin and axis as `bat.glb`, so it goes on `bat_socket` in its place. Textures are painted by `tools/blender/log_guy.py`.
+
+## characters/entity.glb
+
+The Entity, a preview: a pale, hunched figure about 2.25 m tall, in a tattered jersey that is far too big and pants that are too short. Same bones, sockets and animation names as the player; the uniform uses `TeamPrimary` and `TeamSecondary`. Built by `tools/blender/entity.py`.
+
+## characters/butterfingers.glb
+
+Butterfingers, a lanky pitcher about 2.05 m tall in purple overalls with a big droopy mustache and a purple page boy cap. Same bones, sockets and animation names as the player; the uniform under the overalls uses `TeamPrimary` and `TeamSecondary`. Built by `tools/blender/butterfingers.py`.
