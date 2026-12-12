@@ -31,6 +31,7 @@ const INFIELD_DEPTH := 21.0
 const INFIELD_FLY_MAX_DIST := 30.0   # lands no deeper than the infielders can drift
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
+const PLAY_TIME_LIMIT := 30.0
 const BATTER_X := 1.0
 const LEAD_OFF := 1.5
 
@@ -93,6 +94,8 @@ var coverage := {}
 var ball_path := PackedVector3Array()
 var transfer_time := 0.0
 var queued_throw := -1
+var run_to_base := -1   # the ball holder is carrying it to this base himself
+var throw_bases := {}   # Runner -> last base touched when the latest throw left the hand
 
 # at-bat
 var pitch := {}
@@ -512,6 +515,9 @@ func _physics_process(dt: float) -> void:
 		Phase.PITCH_FLIGHT:
 			_tick_flight(dt, bat_in, fld_in)
 		Phase.PITCH_RESULT, Phase.PLAY_OVER:
+			# a dead ball (foul, homer) keeps flying so you can watch it land
+			if ball.visible and ball.state == Ball.State.LIVE:
+				ball.step(dt, stage)
 			if phase_time > result_wait:
 				_after_play()
 		Phase.IN_PLAY:
@@ -858,10 +864,10 @@ func _batter_done() -> void:
 	state.reset_count()
 
 
-func _pause_result(wait: float) -> void:
+func _pause_result(wait: float, keep_ball := false) -> void:
 	result_wait = wait
 	_show_markers(false)
-	ball.visible = false
+	ball.visible = keep_ball
 	_set_phase(Phase.PITCH_RESULT)
 
 
@@ -885,6 +891,8 @@ func _begin_play() -> void:
 	_set_phase(Phase.IN_PLAY)
 	_show_markers(false)
 	fly_out = false
+	throw_bases.clear()
+	run_to_base = -1
 	fair_locked = false
 	ball_touched = false
 	ball.allow_exit = true
@@ -973,6 +981,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			throw_receiver = null
 		if _check_runner_hit():
 			return
+		if _check_out_of_play():
+			return
 		if not ball_touched and ball.has_bounced and not fair_locked:
 			var d := Vector2(ball.position.x, ball.position.z).length()
 			var fair := stage.is_fair(ball.position)
@@ -991,20 +1001,28 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		f.no_catch_time = maxf(0.0, f.no_catch_time - dt)
 		if f == controlled:
 			var mv := Vector3(fld_in.stick.x, 0, -fld_in.stick.y)
-			if mv.length() < 0.1 and f == throw_receiver:
+			if f == holder and run_to_base >= 0:
+				var to_base := base_pos(run_to_base) - f.position
+				if mv.length() < 0.1 or mv.normalized().dot(Vector3(to_base.x, 0, to_base.z).normalized()) > 0.2:
+					f.move_to(base_pos(run_to_base), dt)
+				else:
+					run_to_base = -1   # the player steered away: back to manual
+					f.move_dir(mv, dt)
+			elif mv.length() < 0.1 and f == throw_receiver:
 				f.move_to(base_pos(throw_target), dt)
 			else:
 				f.move_dir(mv, dt)
 		else:
 			f.move_to(_ai_target(f), dt)
 		f.position = stage.clamp_in_play(f.position)
+		f.position.y = stage.ground_height(f.position.x, f.position.z)
 	# 3. catches
 	if holder == null and ball.state == Ball.State.LIVE:
 		for f in fielders:
 			if f.no_catch_time > 0.0:
 				continue
 			var reach := CATCH_RADIUS * f.character.glove_mult() * clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
-			if _flat_dist(ball.position, f.position) < reach and ball.position.y < f.character.catch_height(CATCH_HEIGHT):
+			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
 					return
@@ -1018,7 +1036,12 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		queued_throw = b
 	if holder and queued_throw >= 0 and transfer_time <= 0.0:
 		if _flat_dist(holder.position, base_pos(queued_throw)) > 2.5:
-			_throw_to(queued_throw)
+			if _should_run_it(queued_throw):
+				if run_to_base != queued_throw:
+					_log("%s runs it to %d" % [holder.pos_name, queued_throw])
+				run_to_base = queued_throw
+			else:
+				_throw_to(queued_throw)
 		queued_throw = -1
 	if fld_in.just(InputFrame.RB) and controlled:
 		_use_power(controlled.character)
@@ -1051,8 +1074,15 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		idle_time += dt
 	else:
 		idle_time = 0.0
-	if idle_time > 0.5 or play_time > 45.0:
+	if idle_time > 0.5:
 		_end_play(false)
+	elif play_time > PLAY_TIME_LIMIT:
+		# failsafe: never let a play hang, whatever happened to the ball
+		_log("play timed out")
+		if holder == null and ball_touched:
+			_ball_out_of_play()
+		else:
+			_end_play(false)
 
 
 func _settled(r: Runner) -> bool:
@@ -1150,6 +1180,7 @@ func _on_catch(f: Fielder) -> void:
 	ball.hold()
 	controlled = f
 	queued_throw = -1
+	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
 	f.figure.play("catch", 0.15)
 	if batted_in_air:
@@ -1236,6 +1267,60 @@ func _runner_hit(hit_r: Runner) -> void:
 	_finish_play(1.6)
 
 
+## The ball has left the field of play, or ended up where no fielder may go.
+## Thrown: every runner gets two bases from where they were at the throw.
+## Batted and fair: ground rule double. Batted and foul: foul ball.
+func _check_out_of_play() -> bool:
+	if stage.play_area.size() < 3:
+		return false
+	var q := Vector2(ball.position.x, ball.position.z)
+	if Geometry2D.is_point_in_polygon(q, stage.play_area):
+		return false
+	if not ball_touched:
+		if not ball.has_bounced:
+			return false   # still in the air: may yet be a homer or a catch at the wall
+		if fair_locked or stage.is_fair(ball.position):
+			_ground_rule_double()
+		else:
+			_foul_ball()
+		return true
+	_ball_out_of_play()
+	return true
+
+
+func _ball_out_of_play() -> void:
+	_score_runs(-runs_this_play)
+	runs_this_play = 0
+	var nb := [-1, -1, -1]
+	var runs := 0
+	var order := runners.duplicate()
+	order.sort_custom(func(a: Runner, b: Runner) -> bool: return a.start_base > b.start_base)
+	for r: Runner in order:
+		if not r.live() and not r.scored:
+			continue
+		var from: int = throw_bases.get(r, r.base_from)
+		var dest := mini(from + 2, 4)
+		if r.scored:
+			dest = 4
+		while dest < 4 and nb[dest - 1] != -1:
+			dest += 1
+		if dest >= 4:
+			runs += 1
+		else:
+			nb[dest - 1] = r.lineup_idx
+	_score_runs(runs)
+	runs_this_play = runs
+	state.bases = nb
+	for r in runners:
+		if r.is_batter:
+			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", mini(throw_bases.get(r, r.base_from) + 2, 4)])
+	_batter_done()
+	hud.flash("BALL OUT OF PLAY", Color(1, 0.9, 0.5), 1.6)
+	hud.sub_label.text = "Two bases for every runner"
+	_log("thrown ball out of play")
+	_finish_play(2.2)
+
+
 ## A runner who passes the runner ahead of him on the base path is out.
 func _check_passing() -> void:
 	for r in runners:
@@ -1279,7 +1364,30 @@ func default_throw_base() -> int:
 	return best
 
 
+## True when nobody can be at base b in time to take a throw, but the fielder
+## holding the ball can get there first: then he runs it over instead of
+## throwing to an empty bag.
+func _should_run_it(b: int) -> bool:
+	var bp := base_pos(b)
+	var hd := _flat_dist(holder.position, bp)
+	var receiver: Fielder = coverage.get(b)
+	if receiver == null or receiver == holder:
+		receiver = null
+		var best := INF
+		for f in fielders:
+			if f != holder and _flat_dist(f.position, bp) < best:
+				best = _flat_dist(f.position, bp)
+				receiver = f
+	if receiver == null:
+		return true
+	var recv_t := maxf(0.0, _flat_dist(receiver.position, bp) - BASE_TOUCH) / receiver.speed
+	var throw_t := hd / (THROW_SPEED * holder.character.arm_mult())
+	var run_t := maxf(0.0, hd - BASE_TOUCH) / holder.speed
+	return recv_t > throw_t + 0.35 and run_t < recv_t
+
+
 func _throw_to(b: int) -> void:
+	run_to_base = -1
 	var from := holder.hand_pos()
 	var to := base_pos(b) + Vector3(0, 1.2, 0)
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
@@ -1304,6 +1412,10 @@ func _throw_to(b: int) -> void:
 				best_d = d
 				throw_receiver = f
 	holder = null
+	throw_bases.clear()
+	for r in runners:
+		if r.live():
+			throw_bases[r] = r.base_from
 	ball.launch(from, v)
 	_log("throw to %d" % b)
 
@@ -1429,7 +1541,6 @@ func _home_run() -> void:
 	_score_runs(runs)
 	state.bases = [-1, -1, -1]
 	_batter_done()
-	ball.visible = false
 	if bonus > 0:
 		hud.flash("THROUGH THE DONUT", Color(1, 0.85, 0.15), 3.0)
 		hud.sub_label.text = "%d run%s (+%d)" % [runs, "" if runs == 1 else "s", bonus]
@@ -1457,7 +1568,6 @@ func _ground_rule_double() -> void:
 	_score_runs(runs)
 	state.bases = nb
 	_batter_done()
-	ball.visible = false
 	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
 	_log("ground rule double")
 	_log("AB_RESULT SAFE base=2")
@@ -1486,7 +1596,7 @@ func _foul_ball() -> void:
 		state.strikes += 1
 	hud.flash("FOUL BALL", Color(1, 0.8, 0.5), 1.0)
 	_log("foul")
-	_pause_result(1.3)
+	_pause_result(1.6, true)
 
 
 # ---------------------------------------------------------------- innings / game
