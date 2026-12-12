@@ -35,3 +35,7 @@ Three test characters with the same animation names and sockets as `player.glb`.
 - `hedgehog.glb` is the deliberately modern one: smooth and clean, under the game's normal lighting.
 
 Rebuild with `blender -b -P tools/blender/characters.py`.
+
+## strike_zones.json
+
+Each batter's rulebook strike zone, measured from the batting stance by `tools/blender/strike_zones.py`. Heights are metres above the batter's feet. The batting camera needs to move to frame the zone, since `stilts` is far off the ground.

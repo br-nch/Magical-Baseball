@@ -219,30 +219,9 @@ def stilts_mesh():
     mat("TeamPrimary", "55657d", grain="cloth")
     mat("TeamSecondary", "c9c2a8", grain="cloth")
     mat("Pants", "9b978a", grain="cloth")
-    original = P.face_image
-
-    def mustached():
-        img = original()
-        w, h = img.size
-        px = list(img.pixels)
-        for row, x0, x1 in ((28, 17, 30), (29, 15, 32), (30, 15, 18), (30, 29, 32)):
-            for x in range(x0, x1 + 1):
-                i = ((h - 1 - row) * w + x) * 4
-                px[i:i + 3] = [0.24, 0.15, 0.10]
-        img.pixels = px
-        img.pack()
-        return img
-
-    P.face_image = mustached
-    ob = P.build_mesh()
-    P.face_image = original
+    ob = P.build_mesh()  # the house-style regular guy
     bpy.data.materials["Face"].name = "StiltsFace"  # the gremlin paints its own
-    # Grown-up proportions, then lifted onto the stilts.
-    head = ob.vertex_groups["head"].index
-    pivot = V((0, 0, 1.06))
     for v in ob.data.vertices:
-        if len(v.groups) == 1 and v.groups[0].group == head:
-            v.co = pivot + (v.co - pivot) * 0.86
         v.co.z += STILT
 
     wood = mat("StiltWood", "9a7146", grain="wood")

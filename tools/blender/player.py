@@ -119,7 +119,7 @@ def build_mesh():
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
-            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.86
+            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.74  # grown-up proportions
     return b.make("Player")
 
 
@@ -217,7 +217,11 @@ def face_image():
     rect(16, 16, 16, 16, (250, 250, 240))
     rect(31, 16, 31, 16, (250, 250, 240))
     rect(13, 21, 19, 21, (150, 90, 70), 0.6, True)
-    # Flat, unbothered mouth.
+    # Mustache over a flat, unbothered mouth.
+    rect(17, 28, 30, 28, (61, 38, 26))
+    rect(15, 29, 32, 29, (61, 38, 26))
+    rect(15, 30, 18, 30, (61, 38, 26))
+    rect(29, 30, 32, 30, (61, 38, 26))
     rect(17, 31, 30, 31, (96, 36, 34))
     rect(16, 30, 16, 30, (96, 36, 34), 0.7)
     rect(19, 32, 28, 32, (176, 96, 80))
