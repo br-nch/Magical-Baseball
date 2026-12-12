@@ -96,6 +96,8 @@ def fielder_spots():
 
 # letters as brush strokes on a 2 x 4 grid
 STROKES = {
+    "+": [((0, 2), (2, 2)), ((1, 1), (1, 3))],
+    "1": [((.3, 3), (1.2, 4)), ((1.2, 4), (1.2, 0)), ((.4, 0), (1.9, 0))],
     "H": [((0, 0), (0, 4)), ((2, 0), (2, 4)), ((0, 2), (2, 2.2))],
     "O": [((0, .5), (0, 3.5)), ((0, 3.5), (.6, 4)), ((.6, 4), (1.6, 4)), ((1.6, 4), (2, 3.3)),
           ((2, 3.3), (2, .6)), ((2, .6), (1.4, 0)), ((1.4, 0), (.5, 0)), ((.5, 0), (0, .5))],
@@ -131,7 +133,7 @@ def home_run_sign():
         ob = box("hr_sign_board", at(rng.uniform(-0.12, 0.12), z, 0.16), (4.5 + rng.uniform(-0.2, 0.25), 0.1, 0.6),
                  M["planks_grey" if i % 2 else "white"], yaw)
         ob.rotation_euler.y = -lean
-    for word, base, colour in (("HOME", 1.82, "tire"), ("RUN", 0.62, "car")):
+    for word, base, colour in (("+1", 1.82, "tire"), ("RUN", 0.62, "car")):
         w, gap, h = 0.66, 0.26, 0.98
         x = -(len(word) * w + (len(word) - 1) * gap) / 2
         for letter in word:

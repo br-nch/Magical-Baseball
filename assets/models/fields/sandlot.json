@@ -61,7 +61,8 @@
    -49.52
   ],
   "hole_radius": 1.85,
-  "tube_radius": 1.15
+  "tube_radius": 1.15,
+  "bonus_runs_through_hole": 1
  },
  "hill": {
   "height": 1.3,
