@@ -4,7 +4,7 @@ import random
 
 from mathutils import Vector
 
-from kit import beam, box, flat, mesh, ngon, rock, texture
+from kit import beam, box, flat, mesh, ngon, rock, shade, texture
 
 M = {}
 WALL_HEIGHT = 3.0     # matches the gameplay collision
@@ -67,7 +67,7 @@ def build():
     rng = random.Random(11)
     walls(rng)
     backstop()
-    gimmicks(rng)
+    flag()
     scoreboard()
     donut()
     seating()
@@ -140,13 +140,35 @@ def backstop():
         beam("backstop_rail", (-near, -back, z), (near, -back, z), 0.05, 0.05, M["steel"], 5)
 
 
-def gimmicks(rng):
-    # a flagpole standing in fair territory in dead centre
-    x, y = fence(0, 3.5)
-    beam("flagpole", (x, y, 0), (x, y, 12), 0.2, 0.09, M["trim"], 6)
-    beam("flagpole_base", (x, y, 0), (x, y, 0.35), 0.6, 0.45, M["brick"], 6)
-    mesh("flag", [(x, y, 11.9), (x + 1.3, y + 0.15, 11.7), (x + 2.6, y - 0.1, 11.2), (x + 2.5, y, 10.2),
-                  (x + 1.3, y + 0.2, 10.5), (x, y, 10.4)], [(0, 1, 4, 5), (1, 2, 3, 4)], M["flag"])
+# a gentle rise in left-center that carries on under the fence; 0 turns it off
+HILL = {"height": 1.3, "deg": -22, "r": 50.0, "half_width": 11.0, "toward_home": 13.0, "away": 18.0}
+
+
+def ground_height(x, y):
+    a = math.radians(HILL["deg"])
+    out = x * math.sin(a) + y * math.cos(a) - HILL["r"]
+    across = x * math.cos(a) - y * math.sin(a)
+    d = math.hypot(across / HILL["half_width"], out / HILL["away" if out > 0 else "toward_home"])
+    return 0.0 if d >= 1 else HILL["height"] * (1 - d * d) ** 2
+
+
+def flag():
+    """A Canadian flag flying just behind the center-field fence."""
+    x, y, top, h = -3.5, 63.0, 13.0, 2.4
+    beam("flagpole", (x, y, 0), (x, y, top + 0.2), 0.2, 0.1, M["trim"], 6)
+    x0, zc = x + 0.15, top - h / 2
+
+    def panel(name, pts, m, lift=0.0):
+        ob = mesh(name, [(x0 + u * h, y - lift, zc + v * h) for u, v in pts], [list(range(len(pts)))], M[m])
+        shade(ob, lambda co: 1.0)
+
+    for u0, u1, m in ((0, 0.5, "flag"), (0.5, 1.5, "chalk"), (1.5, 2.0, "flag")):
+        panel("flag_bar", [(u0, -0.5), (u1, -0.5), (u1, 0.5), (u0, 0.5)], m)
+    half = [(0.08, 0.28), (0.17, 0.32), (0.13, 0.07), (0.25, 0.18), (0.29, 0.10), (0.40, 0.12), (0.35, -0.03),
+            (0.41, -0.07), (0.18, -0.22), (0.21, -0.30), (0.025, -0.26), (0.025, -0.43)]
+    leaf = [(0, 0.44)] + half + [(-u, v) for u, v in reversed(half)]
+    for lift in (0.03, -0.03):
+        panel("flag_leaf", [(1.0 + u, v) for u, v in leaf], "flag", lift)
 
 
 def scoreboard():

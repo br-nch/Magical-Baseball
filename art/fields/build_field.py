@@ -42,7 +42,7 @@ for i in range(-9, 9):
     flat("grass", [(x0, -9), (x1, -9), (x1, 68), (x0, 68)], -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
 
 arc = sorted({i / 30 * 2 - 1 for i in range(31)} | {deg / 45 for deg, _ in sandlot.CORNERS})
-flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) for t in reversed(arc)], 0.0, M["track"])
+flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) for t in reversed(arc)], 0.03, M["track"])
 
 # infield skin, hand-raked and a bit lopsided
 skin = [(0, -2.3), (15.6, 13.2), (14.6, 21.5), (9.5, 28.6), (3.5, 32.8), (-4.0, 33.4), (-10.5, 29.0),
@@ -79,6 +79,8 @@ for ob in scene.collection.objects:  # painted contact shadow where the track me
     if ob.name.startswith("warning_track"):
         kit.shade(ob, lambda co: 0.68 if math.hypot(co.x, co.y) > 46 and any(
             (Vector((*sandlot.fence(t), 0)) - Vector((co.x, co.y, 0))).length < 0.5 for t in arc) else 1.0)
+hx, hy = sandlot.polar(sandlot.HILL["deg"], sandlot.HILL["r"]).to_2d()
+kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22))
 kit.merge_by_material(keep=("base_", "home_plate", "flagpole", "left_wall", "rubber"))
 
 os.makedirs(PREVIEWS, exist_ok=True)
@@ -88,6 +90,7 @@ bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", export_apply=True)
 # ---- preview only (not exported): 1.8 m stand-ins for scale, sun, cameras ----
 for x, y, z in ((0, MOUND, 0.3), (0.9, 0, 0), (0, -1.3, 0), (13, 16.5, 0), (6, 27, 0), (-6, 27, 0),
                 (-13, 16.5, 0), (-22, 38, 0), (0, 46, 0), (22, 38, 0)):
+    z += sandlot.ground_height(x, y)
     box("figure", (x, y, z + 0.65), (0.55, 0.35, 1.3), M["figure"])
     box("figure_head", (x, y, z + 1.55), (0.42, 0.42, 0.45), M["figure_head"])
 
@@ -131,6 +134,11 @@ for name, pos, look, lens in (("overview", (0, -52, 44), (0, 24, 0), 32),
                               ("left_field", (-6, 17, 4.5), (-27, 46, 2.5), 24),
                               ("center_field", (4, 27, 5.0), (0, 60, 4.0), 24),
                               ("donut", (7, 24, 3.2), (27, 52, 6.0), 24),
+                              ("behind_plate", (0, 15, 4.5), (0, -10, 1.0), 24),
+                              ("foul_first", (3, 3, 5.0), (25, 8, 0.5), 22),
+                              ("foul_third", (-3, 3, 5.0), (-25, 8, 0.5), 22),
+                              ("from_above_behind", (0, -42, 24), (0, 4, 0), 30),
+                              ("hill", (0, 14, 4.0), (-20, 48, 1.5), 28),
                               ("shape", (0, 31, 205), (0, 31.01, 0), 50)):
     if name == "shape":  # plan view, with the old round fence drawn in white for comparison
         old = []

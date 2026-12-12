@@ -2,6 +2,7 @@
 import math
 import random
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -63,7 +64,7 @@ def texture(name, hexcol, pattern="noise", tile=2.0, amount=0.08):
         shade *= 0.78 + 0.34 * ((y % 8) / 7)
         shade[(x + off) % 8 == 0] *= 0.8
     elif pattern == "chain":
-        alpha = (((x + y) % 8 == 0) | ((x - y) % 8 == 0)).astype(float)
+        alpha = (((x + y) % 8 < 2) | ((x - y) % 8 < 2)).astype(float)
     rgb = base * shade[..., None]
     rgb[..., 0] *= 1 + 0.05 * broad  # warm and cool patches, as a painter would
     rgb[..., 2] *= 1 - 0.07 * broad
@@ -80,7 +81,7 @@ def texture(name, hexcol, pattern="noise", tile=2.0, amount=0.08):
     bsdf.inputs["Roughness"].default_value = 1.0
     bsdf.inputs["Specular IOR Level"].default_value = 0.0
     node = nt.nodes.new("ShaderNodeTexImage")
-    node.image, node.interpolation = img, "Linear"  # soft, like N64 filtering
+    node.image, node.interpolation = img, "Closest" if pattern == "chain" else "Linear"
     paint = nt.nodes.new("ShaderNodeVertexColor")
     paint.layer_name = "Color"
     mix = nt.nodes.new("ShaderNodeMix")
@@ -183,6 +184,34 @@ def rock(name, center, size, m, seed=0):
         q = Vector(p).normalized() * rng.uniform(0.8, 1.2)
         v.append(Vector((q.x * size[0], q.y * size[1], q.z * size[2])) + Vector(center))
     return mesh(name, v, faces, m)
+
+
+def drape(height, x_range, y_range, cell=2.0):
+    """Lay everything over the terrain: cut big ground faces into a grid, then lift each vertex."""
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    for ob in [o for o in scene.collection.objects if o.type == "MESH"]:
+        to_world = ob.matrix_world.copy()
+        world = [to_world @ v.co for v in ob.data.vertices]
+        if (max(v.x for v in world) < x_range[0] or min(v.x for v in world) > x_range[1]
+                or max(v.y for v in world) < y_range[0] or min(v.y for v in world) > y_range[1]):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.transform(to_world)
+        for axis, (lo, hi) in enumerate((x_range, y_range)):
+            normal = Vector((1, 0, 0) if axis == 0 else (0, 1, 0))
+            at = lo
+            while at <= hi:
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                       plane_co=normal * at, plane_no=normal)
+                at += cell
+        for v in bm.verts:
+            v.co.z += height(v.co.x, v.co.y)
+        bm.normal_update()
+        bm.transform(to_world.inverted())
+        bm.to_mesh(ob.data)
+        bm.free()
 
 
 def merge_by_material(keep):
