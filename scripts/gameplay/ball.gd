@@ -18,6 +18,7 @@ var allow_exit := true   # false once fielded: thrown balls bounce off the wall
 var shadow: MeshInstance3D
 var marker: MeshInstance3D
 var trail_time := 0.0
+var stage: Stage   # set on the first step; used for terrain in predictions
 
 
 func _ready() -> void:
@@ -72,29 +73,38 @@ func hold() -> void:
 
 ## Advances a live ball. Returns events: "landed" (first touch of ground),
 ## "wall", "over_fence".
-func step(dt: float, stage: Stage) -> Array[String]:
+func step(dt: float, stage_: Stage) -> Array[String]:
 	var ev: Array[String] = []
+	stage = stage_
 	var prev := position
 	if on_ground:
+		# rolling: the slope pulls the ball downhill (5/7 g for a rolling ball)
+		var grad := stage.ground_gradient(position.x, position.z)
+		vel.x -= GRAVITY * grad.x * 0.71 * dt
+		vel.z -= GRAVITY * grad.y * 0.71 * dt
 		var h := Vector3(vel.x, 0, vel.z)
 		var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
 		vel = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 		position += vel * dt
+		position.y = stage.ground_height(position.x, position.z) + RADIUS
 	else:
 		vel.y -= GRAVITY * dt
 		position += vel * dt
-		if position.y <= RADIUS:
-			position.y = RADIUS
+		var gh := stage.ground_height(position.x, position.z)
+		if position.y <= gh + RADIUS:
+			position.y = gh + RADIUS
 			if not has_bounced:
 				ev.append("landed")
 			has_bounced = true
-			if absf(vel.y) < 2.2:
-				on_ground = true
-				vel.y = 0.0
-			else:
-				vel.y = -vel.y * 0.38
-				vel.x *= 0.7
-				vel.z *= 0.7
+			var n := stage.ground_normal(position.x, position.z)
+			var vn := vel.dot(n)
+			if vn < 0.0:
+				if -vn < 2.2:
+					on_ground = true
+					vel -= n * vn
+					vel.y = 0.0
+				else:
+					vel = (vel - n * vn) * 0.7 - n * vn * 0.38
 	# outfield fence
 	var flat := Vector2(position.x, position.z)
 	var fence := stage.fence_distance_at(position)
@@ -118,12 +128,28 @@ func step(dt: float, stage: Stage) -> Array[String]:
 	if stage.collide_obstacles(self):
 		has_bounced = true
 		ev.append("wall")
-	# backstop and far foul ground: just stop it
-	if position.z > stage.backstop_z or flat.length() > stage.fence_center + 15.0:
+	# everything else in the park: stands, hedges, cars, houses, trees ...
+	if stage.collide_scenery(self, prev):
+		has_bounced = true
+		ev.append("wall")
+	# parks without real scenery stop the ball at the backstop and far foul ground
+	var far := 200.0 if stage.has_scenery else stage.fence_center + 15.0
+	if (not stage.has_scenery and position.z > stage.backstop_z) or flat.length() > far:
 		vel = Vector3.ZERO
 		position.y = maxf(position.y, RADIUS)
 		on_ground = position.y <= RADIUS + 0.01
 	return ev
+
+
+## Bounces the ball off a surface with normal n (restitution and friction).
+func bounce(n: Vector3, restitution := 0.45, friction := 0.75) -> void:
+	var vn := vel.dot(n)
+	if vn < 0.0:
+		vel = (vel - n * vn) * friction - n * vn * restitution
+	if on_ground and vel.y > 0.6:
+		on_ground = false
+	elif on_ground:
+		vel.y = 0.0
 
 
 ## Where a ball in flight will next touch the ground.
@@ -147,11 +173,14 @@ func predict_path(dt := 0.05, steps := 80) -> PackedVector3Array:
 			var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
 			v = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 			p += v * dt
+			if stage:
+				p.y = stage.ground_height(p.x, p.z) + RADIUS
 		else:
 			v.y -= GRAVITY * dt
 			p += v * dt
-			if p.y <= RADIUS:
-				p.y = RADIUS
+			var gh := stage.ground_height(p.x, p.z) if stage else 0.0
+			if p.y <= gh + RADIUS:
+				p.y = gh + RADIUS
 				if absf(v.y) < 2.2:
 					grounded = true
 					v.y = 0.0
@@ -172,7 +201,8 @@ func time_to_landing() -> float:
 
 func _process(_dt: float) -> void:
 	shadow.visible = visible
-	shadow.global_position = Vector3(global_position.x, 0.02, global_position.z)
+	var gy := stage.ground_height(global_position.x, global_position.z) if stage else 0.0
+	shadow.global_position = Vector3(global_position.x, gy + 0.02, global_position.z)
 	marker.visible = visible and state == State.LIVE and not on_ground and position.y > 1.0 and vel.y > -40.0
 	if marker.visible:
 		var p := predict_landing()

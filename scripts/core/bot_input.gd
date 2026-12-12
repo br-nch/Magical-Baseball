@@ -7,7 +7,8 @@ var rng := RandomNumberGenerator.new()
 var _last_phase := -1
 var _swing_at := -1.0
 var _take := false
-var _swing_hold := 0.0   # 0 = slap (a tap), else seconds to hold A before letting go
+var _power := false       # power swing: hold A from the windup, let go at the swing moment
+var _charge_start := 0.0  # seconds into the windup to start holding
 var _pitch_delay := 1.0
 var _pitch_button := InputFrame.A
 var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
@@ -49,17 +50,19 @@ func poll(m) -> InputFrame:
 							sustained |= InputFrame.A
 					else:
 						held |= _pitch_button
+		MatchController.Phase.WINDUP:
+			if batting and _power and m.phase_time >= _charge_start:
+				sustained |= InputFrame.A
 		MatchController.Phase.PITCH_FLIGHT:
 			if batting:
 				var goal := Vector2(m.aim.x + m.break_off.x, m.aim.y + m.break_off.y) + _cursor_err
 				f.stick = _steer(m.cursor, goal)
-				if not _take and m.swing_time < 0.0:
-					if _swing_hold > 0.0:
-						# charged: hold A, let go at the swing moment
-						if m.pitch_t >= _swing_at - _swing_hold and m.pitch_t < _swing_at:
-							sustained |= InputFrame.A
-					elif m.pitch_t >= _swing_at:
-						held |= InputFrame.A
+				if _power:
+					# keep holding through a take; let go at the swing moment
+					if m.swing_time < 0.0 and (_take or m.pitch_t < _swing_at):
+						sustained |= InputFrame.A
+				elif not _take and m.swing_time < 0.0 and m.pitch_t >= _swing_at:
+					held |= InputFrame.A
 			else:
 				f.stick = Vector2(_curve, 0)
 		MatchController.Phase.IN_PLAY:
@@ -107,6 +110,9 @@ func _on_phase(m) -> void:
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
 			_curve = rng.randf_range(-0.6, 0.6)
+			# one in three swings is a power swing, started during the windup
+			_power = rng.randf() < 0.33
+			_charge_start = rng.randf_range(0.0, 0.5)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
@@ -115,8 +121,6 @@ func _on_phase(m) -> void:
 			_swing_at = dur - MatchController.SWING_LAG + rng.randf_range(-0.09, 0.09)
 			var in_zone: bool = m.in_zone(m.aim)
 			_take = rng.randf() > (0.8 if in_zone else 0.3)
-			# one in three swings is charged, let go near the sweet spot
-			_swing_hold = 0.0 if rng.randf() < 0.67 else MatchController.SWING_PERFECT_AT + rng.randf_range(-0.2, 0.2)
 			_cursor_err = Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.12))
 
 

@@ -113,6 +113,76 @@ func collide_obstacles(ball: Ball) -> bool:
 	return hit
 
 
+## True when the park's scenery has real collision (see collide_scenery).
+var has_scenery := false
+const SCENERY_LAYER := 1 << 9
+var _scenery_query: PhysicsShapeQueryParameters3D
+
+
+## Terrain height at (x, z). Flat unless a park overrides it.
+func ground_height(_x: float, _z: float) -> float:
+	return 0.0
+
+
+## Slope of the terrain: (dh/dx, dh/dz).
+func ground_gradient(x: float, z: float) -> Vector2:
+	var e := 0.05
+	return Vector2(ground_height(x + e, z) - ground_height(x - e, z),
+		ground_height(x, z + e) - ground_height(x, z - e)) / (2.0 * e)
+
+
+func ground_normal(x: float, z: float) -> Vector3:
+	var g := ground_gradient(x, z)
+	return Vector3(-g.x, 1.0, -g.y).normalized()
+
+
+## Turns the given triangles (world space, 3 vertices each) into one static
+## collision body that collide_scenery() sweeps the ball against.
+func add_scenery_collision(faces: PackedVector3Array) -> void:
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var body := StaticBody3D.new()
+	body.name = "SceneryCollision"
+	body.collision_layer = SCENERY_LAYER
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	has_scenery = true
+	var sphere := SphereShape3D.new()
+	sphere.radius = Ball.RADIUS
+	_scenery_query = PhysicsShapeQueryParameters3D.new()
+	_scenery_query.shape = sphere
+	_scenery_query.collision_mask = SCENERY_LAYER
+
+
+## Sweeps the ball from `from` to where it is now against the scenery and
+## bounces it off the first thing it hits. True on a hit.
+func collide_scenery(ball: Ball, from: Vector3) -> bool:
+	if not has_scenery or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	var motion := ball.position - from
+	_scenery_query.transform = Transform3D(Basis(), from)
+	_scenery_query.motion = motion
+	var r := space.cast_motion(_scenery_query)
+	if r.is_empty() or r[1] >= 1.0:
+		return false
+	_scenery_query.motion = Vector3.ZERO
+	_scenery_query.transform = Transform3D(Basis(), from + motion * r[1])
+	var info := space.get_rest_info(_scenery_query)
+	if info.is_empty():
+		return false
+	var n: Vector3 = info.normal
+	ball.position = from + motion * r[0] + n * 0.01
+	ball.bounce(n)
+	return true
+
+
 ## Where players are allowed to stand (x, z), or empty for anywhere.
 var play_area := PackedVector2Array()
 
