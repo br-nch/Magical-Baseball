@@ -56,21 +56,19 @@ def build_mesh():
     sw = {"spine": 1}
     cw = {"chest": 1}
     b.loft([
-        {"c": (0, 0, 0.50), "r": (0.13, 0.10), "w": hw},
-        {"c": (0, 0, 0.56), "r": (0.19, 0.15), "w": hw},
-        {"c": (0, 0, 0.64), "r": (0.195, 0.160), "w": hw},
-        {"c": (0, 0, 0.665), "r": (0.200, 0.166), "w": hw, "m": belt},
-        {"c": (0, -0.008, 0.69), "r": (0.205, 0.176), "w": {"hips": .5, "spine": .5}, "m": belt},
-        {"c": (0, -0.018, 0.77), "r": (0.222, 0.196), "w": sw, "m": jersey},
-        {"c": (0, -0.006, 0.87), "r": (0.230, 0.172), "w": {"spine": .4, "chest": .6}, "m": jersey},
-        {"c": (0, 0, 0.955), "r": (0.232, 0.148), "w": cw, "m": jersey},
-        {"c": (0, 0, 1.015), "r": (0.165, 0.118), "w": cw, "m": jersey},
-        {"c": (0, 0, 1.040), "r": (0.090, 0.082), "w": cw, "m": trim},
+        {"c": (0, 0, 0.50), "r": (0.13, 0.095), "w": hw},
+        {"c": (0, 0, 0.56), "r": (0.185, 0.135), "w": hw},
+        {"c": (0, 0, 0.665), "r": (0.180, 0.135), "w": hw},
+        {"c": (0, -0.004, 0.71), "r": (0.182, 0.140), "w": {"hips": .5, "spine": .5}, "m": belt},
+        {"c": (0, -0.008, 0.79), "r": (0.192, 0.150), "w": sw, "m": jersey},
+        {"c": (0, -0.004, 0.945), "r": (0.245, 0.145), "w": cw, "m": jersey},
+        {"c": (0, 0, 1.020), "r": (0.200, 0.115), "w": cw, "m": jersey},
+        {"c": (0, 0, 1.045), "r": (0.092, 0.082), "w": cw, "m": trim},
         {"c": (0, 0, 1.085), "r": (0.082, 0.076), "w": {"head": .7, "chest": .3}, "m": skin},
     ], pants, segments=18, power=0.9)
     # Button placket down the jersey.
-    for z, y in ((0.74, -0.206), (0.81, -0.200), (0.88, -0.179), (0.95, -0.150)):
-        b.ball((0, y, z), (0.014, 0.01, 0.014), trim, 8, 6, sw if z < 0.85 else cw)
+    for z, y in ((0.74, -0.138), (0.81, -0.147), (0.88, -0.145), (0.95, -0.138)):
+        b.box((0, y, z), (0.022, 0.012, 0.022), trim, sw if z < 0.85 else cw)
 
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = mirror(SHOULDER, s), mirror(ELBOW, s), mirror(WRIST, s)
@@ -124,6 +122,7 @@ def build_mesh():
 def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     w = {"head": 1}
     # Pear-shaped head: wide jaw, rounder crown.
+    first_head_face = len(b.faces)
     b.loft([
         {"c": (0, -0.015, 1.070), "r": (0.085, 0.080), "w": w},
         {"c": (0, -0.022, 1.095), "r": (0.185, 0.165), "w": w},
@@ -133,28 +132,19 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
         {"c": (0, 0.004, 1.400), "r": (0.232, 0.228), "w": w},
         {"c": (0, 0.008, 1.470), "r": (0.185, 0.185), "w": w},
         {"c": (0, 0.010, 1.515), "r": (0.095, 0.095), "w": w},
-    ], skin, segments=22)
+    ], skin, segments=18, power=0.9)
+    paint_face(b, first_head_face)
     for s in (1, -1):
         # Ears.
         b.ball((s * 0.262, 0.012, 1.245), (0.035, 0.055, 0.072), skin, 12, 8, w)
         b.ball((s * 0.290, 0.004, 1.245), (0.012, 0.028, 0.040), skin_dark, 10, 6, w)
-        # Eyes: tall whites, big pupils, glint.
-        b.ball((s * 0.080, -0.226, 1.295), (0.056, 0.030, 0.074), white, 16, 10, w)
-        b.ball((s * 0.070, -0.252, 1.288), (0.029, 0.014, 0.042), dark, 12, 8, w)
-        b.ball((s * 0.062, -0.265, 1.306), (0.009, 0.005, 0.012), white, 8, 6, w)
-        # Thick determined brows, angled down toward the nose.
-        tilt = Matrix.Rotation(math.radians(-13 * s), 3, "Y")
-        b.ball((s * 0.090, -0.238, 1.385), (0.068, 0.022, 0.022), hair, 12, 7, w, tilt, power=0.8)
         # Sideburns.
         b.ball((s * 0.232, -0.045, 1.300), (0.030, 0.050, 0.085), hair, 10, 7, w)
-    # Potato nose.
-    b.ball((0, -0.268, 1.222), (0.062, 0.068, 0.052), skin_dark, 16, 10, w)
-    # Lopsided grin with one tooth.
-    pts = [(-0.085, -0.228, 1.155), (-0.045, -0.246, 1.138), (0.0, -0.252, 1.134),
-           (0.050, -0.244, 1.144), (0.095, -0.222, 1.172)]
-    b.loft([{"c": p, "r": r, "w": w} for p, r in zip(pts, (0.006, 0.015, 0.020, 0.016, 0.006))],
-           mouth, segments=8)
-    b.box((0.022, -0.268, 1.143), (0.030, 0.012, 0.022), white, w)
+    # Wedge nose: four flat triangles, the classic low-poly profile.
+    top, tip = (0, -0.222, 1.232), (0, -0.292, 1.180)
+    left, right, under = (0.045, -0.222, 1.172), (-0.045, -0.222, 1.172), (0, -0.222, 1.158)
+    for tri in ((top, tip, left), (top, right, tip), (left, tip, under), (tip, right, under)):
+        b.poly(tri, skin_dark, w)
     # Hair around the back.
     b.ball((0, 0.075, 1.290), (0.245, 0.185, 0.175), hair, 20, 12, w)
     # Cap: crown, brim, button.
@@ -165,9 +155,9 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
         {"c": (0, 0.018, 1.555), "r": (0.160, 0.162), "w": w},
         {"c": (0, 0.022, 1.585), "r": (0.060, 0.060), "w": w},
     ]
-    b.loft(crown, jersey, segments=22)
+    b.loft(crown, jersey, segments=18, power=0.9)
     b.ball((0, 0.022, 1.590), (0.030, 0.030, 0.018), trim, 10, 6, w)
-    n = 14
+    n = 6
     top, bot = [], []
     for ring, z in ((top, 1.418), (bot, 1.398)):
         outer, inner = [], []
@@ -191,8 +181,73 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
         a = math.pi / 2 + i * math.pi / 4
         r = 0.055 if i % 2 == 0 else 0.018
         x, z = r * math.cos(a), 1.492 + r * math.sin(a)
-        star.append((x, -0.232 - (1.52 - z) * 0.14, z))
+        star.append((x, -0.214 - (1.50 - z) * 0.47, z))
     b.poly(star, trim, w)
+
+
+# ---------------------------------------------------------------- face texture
+FACE_X, FACE_Z = (-0.20, 0.20), (1.07, 1.41)
+
+
+def face_image():
+    """A 48 x 40 pixel face, shown with no filtering."""
+    w, h = 48, 40
+    colours = {".": "e8a57a", "s": "c97d5c", "k": "22181a", "w": "fbfbf5", "h": "4a2a18",
+               "m": "7a2430", "b": "d98a6c"}
+    px = [["."] * w for _ in range(h)]  # row 0 is the top
+
+    def rect(x0, y0, x1, y1, c, mirrored=False):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                px[y][x] = c
+                if mirrored:
+                    px[y][w - 1 - x] = c
+
+    # Brows, slanting down toward the nose.
+    rect(10, 9, 13, 10, "h", True)
+    rect(13, 10, 18, 11, "h", True)
+    rect(18, 11, 21, 12, "h", True)
+    # Eyes.
+    rect(13, 14, 19, 22, "w", True)
+    rect(12, 15, 20, 21, "w", True)
+    rect(16, 16, 19, 21, "k", True)
+    for x in (16, w - 1 - 19):
+        rect(x, 16, x + 1, 17, "w")
+    rect(13, 23, 19, 23, "s", True)
+    # Cheeks.
+    rect(9, 26, 12, 27, "b", True)
+    # Lopsided grin with one tooth.
+    rect(16, 31, 17, 31, "m")
+    rect(17, 32, 31, 32, "m")
+    rect(31, 30, 32, 31, "m")
+    rect(19, 33, 29, 33, "m")
+    rect(21, 34, 27, 34, "m")
+    rect(25, 32, 27, 33, "w")
+    img = bpy.data.images.new("face", w, h, alpha=True)
+    flat = []
+    for row in reversed(px):
+        for c in row:
+            flat.extend([int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0])
+    img.pixels = flat
+    img.pack()
+    return img
+
+
+def paint_face(b, first):
+    """Give the front-facing head polygons a planar-mapped face texture."""
+    m = mat("Face", "ffffff")
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = face_image()
+    tex.interpolation = "Closest"
+    tex.extension = "EXTEND"
+    m.node_tree.links.new(tex.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    for i in range(first, len(b.faces)):
+        pts = [b.verts[v] for v in b.faces[i]]
+        normal = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+        if normal.y < -0.35:
+            b.face_mats[i] = b._mi(m)
+            b.uvs[i] = [((p.x - FACE_X[0]) / (FACE_X[1] - FACE_X[0]),
+                         (p.z - FACE_Z[0]) / (FACE_Z[1] - FACE_Z[0])) for p in pts]
 
 
 # ---------------------------------------------------------------- skeleton
@@ -565,7 +620,7 @@ def build_ball():
     r = 0.075
     b.ball((0, 0, 0), (r, r, r), hide, 20, 14)
     # The classic tennis-ball curve, raised slightly above the hide.
-    n = 64
+    n = 24
     pts = []
     for i in range(n + 3):
         t = 2 * math.pi * i / n

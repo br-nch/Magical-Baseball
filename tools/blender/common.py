@@ -33,8 +33,15 @@ def mat(name, hex_color, rough=0.75, metal=0.0):
     bsdf.inputs["Base Color"].default_value = (*rgb, 1)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
     m.diffuse_color = (*rgb, 1)
     return m
+
+
+def low(segments):
+    """PS1-style polygon budget: an even, small number of sides."""
+    return max(6, 2 * round(segments * 0.22))
 
 
 class Builder:
@@ -42,6 +49,7 @@ class Builder:
 
     def __init__(self):
         self.verts, self.faces, self.face_mats, self.weights, self.mats = [], [], [], [], []
+        self.uvs = {}
 
     def _mi(self, m):
         if m not in self.mats:
@@ -61,6 +69,7 @@ class Builder:
         """rings: dicts with c (centre), r (radius or (side, front)), optional w
         (bone weights) and m (material for the band ending at this ring).
         power < 1 makes the cross-section boxier."""
+        segments = low(segments)
         centres = [Vector(r["c"]) for r in rings]
         loops = []
         side_prev = None
@@ -79,7 +88,7 @@ class Builder:
             rx, ry = rad if isinstance(rad, (tuple, list)) else (rad, rad)
             loop = []
             for s in range(segments):
-                ang = 2 * math.pi * s / segments
+                ang = 2 * math.pi * (s + 0.5) / segments  # flat front and back
                 cs, sn = math.cos(ang), math.sin(ang)
                 px = math.copysign(abs(cs) ** power, cs) * rx
                 py = math.copysign(abs(sn) ** power, sn) * ry
@@ -96,6 +105,7 @@ class Builder:
             self.face(loops[-1], rings[-1].get("m", m))
 
     def ball(self, centre, radii, m, segments=14, stacks=9, w=None, rot=None, power=1.0):
+        segments, stacks = low(segments), max(4, round(stacks * 0.5))
         c = Vector(centre)
         rot = rot or Matrix.Identity(3)
         loops = []
@@ -107,7 +117,7 @@ class Builder:
             phi = math.pi * j / stacks - math.pi / 2
             loop = []
             for s in range(segments):
-                th = 2 * math.pi * s / segments
+                th = 2 * math.pi * (s + 0.5) / segments
                 p = Vector((shaped(math.cos(phi) * math.cos(th)) * radii[0],
                             shaped(math.cos(phi) * math.sin(th)) * radii[1],
                             shaped(math.sin(phi)) * radii[2]))
@@ -134,7 +144,7 @@ class Builder:
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
             self.face([ids[i] for i in f], m)
 
-    def make(self, name, smooth=True, sharp_angle=68):
+    def make(self, name, smooth=False, sharp_angle=68):
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.verts, [], self.faces)
         for m in self.mats:
@@ -143,6 +153,11 @@ class Builder:
             poly.material_index = mi
             poly.use_smooth = smooth
         me.update()
+        if self.uvs:
+            layer = me.uv_layers.new(name="UVMap")
+            for i, poly in enumerate(me.polygons):
+                for loop, uv in zip(poly.loop_indices, self.uvs.get(i, [])):
+                    layer.data[loop].uv = uv
         if smooth:
             me.set_sharp_from_angle(angle=math.radians(sharp_angle))
         ob = bpy.data.objects.new(name, me)
