@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"gremlin"
+display_name = "Gremlin"
+number = 3
+slap_power = 4
+charge_power = 2
+contact = 8
+bunting = 9
+speed = 6
+arm = 4
+glove = 9
+reach = 2
+sure_hands = 8
+velocity = 3
+control = 8
+changeup = 7
+stamina = 6
+trajectory = 1
+hit_direction = 1
+spread = 2
+bats = 2
+throws_left = true
+best_friend = &"stilts"
+rival = &"triple_t"
+powers = Array[StringName]([&"tongue_grab"])
+model_id = "gremlin"
+headshot_frame = Vector2(0.55, 0.42)

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"sonnet"
+display_name = "Sonnet"
+number = 7
+slap_power = 6
+charge_power = 3
+contact = 7
+bunting = 8
+speed = 10
+arm = 5
+glove = 6
+reach = 4
+sure_hands = 6
+velocity = 6
+control = 3
+changeup = 3
+stamina = 3
+trajectory = 0
+hit_direction = 2
+spread = 1
+bats = 1
+model_id = "hedgehog"

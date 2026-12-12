@@ -1,4 +1,4 @@
-﻿class_name PlayerFigure
+class_name PlayerFigure
 extends Node3D
 ## The visual body of one player: the shared player.glb with team colours,
 ## skin tone, an optional bat or glove, and simple animation helpers.
@@ -16,7 +16,7 @@ var bat_node: Node3D
 var glove_node: Node3D
 
 
-func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "") -> void:
+func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
 	var scene: PackedScene = load(ModelDB.scene_path(model_id))
 	model = scene.instantiate()
 	model.scale = Vector3.ONE * scale_factor
@@ -28,7 +28,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat:
-		bat_node = _attach(ModelDB.bat_scene_path(model_id), "bat_socket")
+		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
 	play("idle")
