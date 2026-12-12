@@ -97,6 +97,10 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export var bat_id := ""                      # "" = <model_id>_bat.glb if it exists, else the standard bat
 @export var skin_color := Color(0.93, 0.76, 0.6)
 @export var model_scale := 1.0
+## Headshot framing for the select screen, in metres at model scale 1:
+## x = height of the face's centre, y = half the height to show. (0, 0) = auto
+## (from the head bone up), which suits most bodies.
+@export var headshot_frame := Vector2.ZERO
 ## Leave at (0, 0) to use the art pipeline's measured zone (strike_zones.json).
 @export var strike_zone_override := Vector2.ZERO
 

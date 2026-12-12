@@ -29,3 +29,4 @@ best_friend = &"stilts"
 rival = &"triple_t"
 powers = Array[StringName]([&"tongue_grab"])
 model_id = "gremlin"
+headshot_frame = Vector2(0.55, 0.42)

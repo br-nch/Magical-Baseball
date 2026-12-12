@@ -13,9 +13,11 @@ extends CanvasLayer
 signal done(away: TeamData, home: TeamData)
 signal back
 
-const COLS := 6
-const TILE := Vector2(150, 50)
-const GAP := Vector2(10, 10)
+const COLS := 9
+const TILE := Vector2(118, 118)
+const GAP := Vector2(8, 8)
+const GRID_TOP := 74.0
+const PANEL_TOP := 334.0
 const REPEAT_DELAY := 0.34
 const REPEAT_RATE := 0.1
 const VIEWS := ["stars", "pitching", "info"]
@@ -171,106 +173,131 @@ class View extends Control:
 		var S := size
 		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.45))
 		var x0 := 48.0
-		MenuStyle.text(self, Vector2(x0, 50), "CHARACTER SELECT", 30, MenuStyle.CHALK, MenuStyle.font(0.6, 3))
-		MenuStyle.slab(self, Vector2(x0, 62), Vector2(230, 5), MenuStyle.GOLD, 5)
+		MenuStyle.text(self, Vector2(x0, 46), "CHARACTER SELECT", 28, MenuStyle.CHALK, MenuStyle.font(0.6, 3))
+		MenuStyle.slab(self, Vector2(x0, 56), Vector2(220, 5), MenuStyle.GOLD, 5)
 		var mode := "VERSUS CPU" if sel.vs_cpu else "TWO PLAYERS"
 		var mf := MenuStyle.font(0.3, 4)
-		MenuStyle.text(self, Vector2(S.x - 48 - MenuStyle.text_width(mode, 14, mf), 48), mode, 14, MenuStyle.DIM, mf)
+		MenuStyle.text(self, Vector2(S.x - 48 - MenuStyle.text_width(mode, 14, mf), 44), mode, 14, MenuStyle.DIM, mf)
 		_draw_grid(S)
 		var pw := (S.x - 48 * 2 - 24) / 2.0
 		for s in sel.sides:
-			_draw_side(s, Vector2(48 + s.index * (pw + 24), 300), Vector2(pw, S.y - 300 - 24))
+			_draw_side(s, Vector2(48 + s.index * (pw + 24), CharacterSelect.PANEL_TOP), Vector2(pw, S.y - CharacterSelect.PANEL_TOP - 16))
 
 	func _draw_grid(S: Vector2) -> void:
 		var n := sel.roster.size()
-		var w := CharacterSelect.COLS * (CharacterSelect.TILE.x + CharacterSelect.GAP.x) - CharacterSelect.GAP.x
-		var origin := Vector2((S.x - w) / 2.0, 92)
+		var tile := CharacterSelect.TILE
+		var w := CharacterSelect.COLS * (tile.x + CharacterSelect.GAP.x) - CharacterSelect.GAP.x
+		var origin := Vector2((S.x - w) / 2.0, CharacterSelect.GRID_TOP)
 		var nf := MenuStyle.font(0.5, 1)
 		for i in n:
 			var c := sel.roster[i]
-			var p := origin + Vector2(i % CharacterSelect.COLS, i / CharacterSelect.COLS) * (CharacterSelect.TILE + CharacterSelect.GAP)
-			MenuStyle.slab(self, p, CharacterSelect.TILE, MenuStyle.PANEL, 8)
+			var p := origin + Vector2(i % CharacterSelect.COLS, i / CharacterSelect.COLS) * (tile + CharacterSelect.GAP)
+			draw_rect(Rect2(p, tile), MenuStyle.PANEL)
+			var shot := Portraits.headshot(c)
+			if shot:
+				draw_texture_rect(shot, Rect2(p + Vector2(2, 0), Vector2(tile.x - 4, tile.x - 4)), false)
+			# name band along the bottom
+			draw_rect(Rect2(p + Vector2(0, tile.y - 22), Vector2(tile.x, 22)), Color(MenuStyle.INK, 0.85))
 			var name_col := MenuStyle.DIM if c.placeholder else MenuStyle.CHALK
-			MenuStyle.text(self, p + Vector2(16, 30), c.display_name.to_upper(), 16, name_col, nf)
-			MenuStyle.text(self, p + Vector2(16, 44), "#%d" % c.number, 11, MenuStyle.MUTED)
+			MenuStyle.text(self, p + Vector2(0, tile.y - 6), c.display_name.to_upper(), 13, name_col, nf, HORIZONTAL_ALIGNMENT_CENTER, tile.x)
+			MenuStyle.text(self, p + Vector2(6, 15), "#%d" % c.number, 11, MenuStyle.DIM)
 			# picked markers: a team-coloured pip per side that has them
 			for s in sel.sides:
 				if c.id in s.picks:
-					var at := p + Vector2(CharacterSelect.TILE.x - 14 - s.index * 14, 12)
-					MenuStyle.pip(self, at, 5, true, s.team.primary.lightened(0.25))
+					MenuStyle.pip(self, p + Vector2(tile.x - 10 - s.index * 14, 10), 5, true, s.team.primary.lightened(0.25))
 			for s in sel.sides:
 				if s.cursor == i and not s.ready():
-					var inset := 2.0 + s.index * 4.0
+					var inset := 1.5 + s.index * 4.0
 					var col: Color = s.team.primary.lightened(0.35)
 					if s.deny_t > 0.0:
 						col = MenuStyle.CHALK
-					var a := p + Vector2(inset, inset)
-					var b := p + CharacterSelect.TILE - Vector2(inset, inset)
-					draw_polyline(PackedVector2Array([a + Vector2(8, 0), Vector2(b.x + 8, a.y), b, Vector2(a.x, b.y), a + Vector2(8, 0)]), col, 3.0)
+					draw_rect(Rect2(p + Vector2(inset, inset), tile - Vector2(inset, inset) * 2.0), col, false, 3.0)
 					var tag := "CPU" if s.cpu else "P%d" % (s.index + 1)
-					MenuStyle.text(self, Vector2(a.x + 8 + (TILE_TAG_X if s.index == 1 else 0.0), a.y - 4), tag, 11, col, MenuStyle.font(0.5))
-
-	const TILE_TAG_X := 26.0
+					var tw := MenuStyle.text_width(tag, 12, MenuStyle.font(0.6))
+					var tx := p.x + (4.0 if s.index == 0 else tile.x - tw - 4.0)
+					MenuStyle.text(self, Vector2(tx, p.y - 4), tag, 12, col, MenuStyle.font(0.6))
 
 	func _draw_side(s: CharacterSelect.Picker, pos: Vector2, sz: Vector2) -> void:
 		var accent: Color = s.team.primary.lightened(0.35)
-		MenuStyle.slab(self, pos, sz, MenuStyle.PANEL, 0)
-		draw_rect(Rect2(pos, Vector2(sz.x, 5)), accent)
+		draw_rect(Rect2(pos, sz), MenuStyle.PANEL)
+		draw_rect(Rect2(pos, Vector2(sz.x, 4)), accent)
 		var who := "CPU" if s.cpu else "PLAYER %d" % (s.index + 1)
-		var hf := MenuStyle.font(0.55, 2)
-		MenuStyle.text(self, pos + Vector2(18, 34), "%s  -  %s" % [who, s.team.name.to_upper()], 18, accent, hf)
+		MenuStyle.text(self, pos + Vector2(14, 28), "%s  -  %s" % [who, s.team.name.to_upper()], 16, accent, MenuStyle.font(0.55, 2))
 		# the lineup, right column
-		var lx := pos.x + sz.x - 200
-		var ly := pos.y + 34
-		MenuStyle.text(self, Vector2(lx, ly), "LINEUP  %d / 9" % s.picks.size(), 13, MenuStyle.DIM, MenuStyle.font(0.3, 2))
+		var lx := pos.x + sz.x - 168
+		var ly := pos.y + 28
+		MenuStyle.text(self, Vector2(lx, ly), "LINEUP  %d / 9" % s.picks.size(), 12, MenuStyle.DIM, MenuStyle.font(0.3, 2))
 		for i in 9:
-			var y := ly + 22 + i * 21
-			var label := "-"
-			var col := MenuStyle.MUTED
+			var y := ly + 20 + i * 23
+			MenuStyle.text(self, Vector2(lx, y), "%d" % (i + 1), 13, MenuStyle.DIM)
 			if i < s.picks.size():
-				var c := CharacterDB.get_character(s.picks[i])
-				label = c.display_name if c else str(s.picks[i])
-				col = MenuStyle.CHALK
-			MenuStyle.text(self, Vector2(lx, y), "%d" % (i + 1), 14, MenuStyle.DIM)
-			MenuStyle.text(self, Vector2(lx + 22, y), label, 15, col, MenuStyle.font(0.3))
+				var pc := CharacterDB.get_character(s.picks[i])
+				var ic := Portraits.icon(pc)
+				if ic:
+					draw_texture_rect(ic, Rect2(Vector2(lx + 16, y - 16), Vector2(21, 21)), false)
+				MenuStyle.text(self, Vector2(lx + 42, y), pc.display_name if pc else str(s.picks[i]), 14, MenuStyle.CHALK, MenuStyle.font(0.3))
+			else:
+				MenuStyle.text(self, Vector2(lx + 42, y), "-", 14, MenuStyle.MUTED)
 		if s.ready():
-			MenuStyle.slab(self, Vector2(lx, ly + 22 + 9 * 21 - 6), Vector2(150, 28), MenuStyle.GOLD, 8)
-			MenuStyle.text(self, Vector2(lx + 22, ly + 22 + 9 * 21 + 14), "READY", 17, MenuStyle.INK, MenuStyle.font(0.6, 3))
-		# the hovered character, left column
+			MenuStyle.slab(self, Vector2(lx, ly + 20 + 9 * 23 - 10), Vector2(140, 26), MenuStyle.GOLD, 8)
+			MenuStyle.text(self, Vector2(lx + 20, ly + 20 + 9 * 23 + 9), "READY", 16, MenuStyle.INK, MenuStyle.font(0.6, 3))
+		# the hovered character: big headshot and name, left column
 		var c := sel.hovered(s)
-		if s.cpu:
-			c = CharacterDB.get_character(s.picks[0]) if s.picks.size() > 0 else c
-		var cx := pos.x + 18
-		var cy := pos.y + 74
-		MenuStyle.text(self, Vector2(cx, cy), c.display_name.to_upper(), 26, MenuStyle.CHALK, MenuStyle.font(0.6, 2))
-		MenuStyle.text(self, Vector2(cx, cy + 22), "#%d   BATS %s   THROWS %s" % [c.number, c.bats_text().to_upper(), "LEFT" if c.throws_left else "RIGHT"], 12, MenuStyle.DIM, MenuStyle.font(0.3, 1))
-		cy += 52
+		if s.cpu and s.picks.size() > 0:
+			c = CharacterDB.get_character(s.picks[0])
+		var hx := pos.x + 14
+		var hy := pos.y + 40
+		var hs := 150.0
+		draw_rect(Rect2(Vector2(hx, hy), Vector2(hs, hs)), Color(accent, 0.18))
+		var shot := Portraits.headshot(c)
+		if shot:
+			draw_texture_rect(shot, Rect2(Vector2(hx, hy), Vector2(hs, hs)), false)
+		MenuStyle.text(self, Vector2(hx, hy + hs + 26), c.display_name.to_upper(), 22, MenuStyle.CHALK, MenuStyle.font(0.6, 2))
+		var sub := MenuStyle.font(0.3, 1)
+		MenuStyle.text(self, Vector2(hx, hy + hs + 46), "#%d   BATS %s" % [c.number, c.bats_text().to_upper()], 12, MenuStyle.DIM, sub)
+		MenuStyle.text(self, Vector2(hx, hy + hs + 62), "THROWS %s" % ("LEFT" if c.throws_left else "RIGHT"), 12, MenuStyle.DIM, sub)
+		# the page, middle column
+		var cx := hx + hs + 18
+		var cy := pos.y + 54
 		match s.view:
 			"stars":
 				for k in CharacterData.MAIN_RATINGS:
 					_star_line(Vector2(cx, cy), CharacterData.RATING_NAMES[k], c.stars(k), accent)
-					cy += 26
+					cy += 27
 			"pitching":
-				MenuStyle.text(self, Vector2(cx, cy), "PITCHING", 13, MenuStyle.GOLD, MenuStyle.font(0.4, 3))
+				_heading(Vector2(cx, cy), "PITCHING")
 				cy += 22
 				for k in CharacterData.PITCHING_DETAIL:
 					_star_line(Vector2(cx, cy), CharacterData.STAT_NAMES[k], c.stars(k), accent)
-					cy += 26
+					cy += 27
 			"info":
 				var lines := [
 					["Hit height", CharacterData.TRAJECTORY_NAMES[c.trajectory]],
-					["Hit direction", CharacterData.DIRECTION_NAMES[c.hit_direction]],
+					["Direction", CharacterData.DIRECTION_NAMES[c.hit_direction]],
 					["Spread", CharacterData.SPREAD_NAMES[c.spread]],
 					["Best friend", _name_of(c.best_friend)],
 					["Rival", _name_of(c.rival)],
 				]
-				for l in lines:
-					MenuStyle.text(self, Vector2(cx, cy + 6), l[0], 14, MenuStyle.DIM, MenuStyle.font(0.2))
-					MenuStyle.text(self, Vector2(cx + 120, cy + 6), l[1], 15, MenuStyle.CHALK, MenuStyle.font(0.4))
-					cy += 26
+				cy = _info_lines(Vector2(cx, cy - 6), lines)
+				cy += 30
+				_heading(Vector2(cx, cy), "ABILITIES")
+				cy -= 4
+				var abil := [
+					["Star swing", AbilityDB.star_swing_name(c.star_swing_id)],
+					["Special pitch", AbilityDB.special_pitch_name(c.special_pitch_id)],
+				]
+				if c.powers.is_empty():
+					abil.append(["Power", "-"])
+				for pid in c.powers:
+					abil.append(["Power", AbilityDB.power_name(pid)])
+				cy = _info_lines(Vector2(cx, cy), abil)
+				for pid in c.powers:
+					var blurb := AbilityDB.power_blurb(pid)
+					if blurb != "":
+						MenuStyle.para(self, Vector2(cx, cy + 8), blurb, 12, MenuStyle.DIM, lx - cx - 12, 2.0)
 		# controls
-		var bx := pos.x + 28
-		var by := pos.y + sz.y - 22
+		var bx := pos.x + 26
+		var by := pos.y + sz.y - 20
 		if s.cpu:
 			MenuStyle.text(self, Vector2(bx - 10, by + 6), "Picked at random", 14, MenuStyle.DIM)
 			return
@@ -280,9 +307,20 @@ class View extends Control:
 		bx = MenuStyle.button(self, Vector2(bx, by), "X", "INFO")
 		MenuStyle.button(self, Vector2(bx, by), "START", "FILL")
 
+	func _heading(p: Vector2, t: String) -> void:
+		MenuStyle.text(self, p, t, 12, MenuStyle.GOLD, MenuStyle.font(0.4, 3))
+
+	func _info_lines(p: Vector2, lines: Array) -> float:
+		var y := p.y
+		for l in lines:
+			y += 22
+			MenuStyle.text(self, Vector2(p.x, y), l[0], 13, MenuStyle.DIM, MenuStyle.font(0.2))
+			MenuStyle.text(self, Vector2(p.x + 104, y), l[1], 14, MenuStyle.CHALK, MenuStyle.font(0.4))
+		return y
+
 	func _star_line(p: Vector2, label: String, value: float, color: Color) -> void:
 		MenuStyle.text(self, p + Vector2(0, 6), label, 15, MenuStyle.CHALK, MenuStyle.font(0.3))
-		MenuStyle.star_row(self, p + Vector2(120, 0), value, 9.0, color)
+		MenuStyle.star_row(self, p + Vector2(104, 0), value, 9.0, color)
 
 	func _name_of(id: StringName) -> String:
 		if id == &"":

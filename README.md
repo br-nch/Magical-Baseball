@@ -48,9 +48,11 @@ Every character is one file in `data/characters/<id>.tres` (open it in the Godot
 - Chemistry: `best_friend` and `rival` (character ids; no effect yet).
 - Abilities: star swing, special pitch and `powers` (a list; see `AbilityDB`).
 
+Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
+
 Fourteen of the eighteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
 
-**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info, START fills the rest at random. Pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Against the CPU the home team is picked at random.
+**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Against the CPU the home team is picked at random.
 
 How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 

@@ -28,6 +28,8 @@ var _elapsed := 0.0
 
 
 func _ready() -> void:
+	add_child(Portraits.new())
+	Portraits.warm_up()
 	stat_lab = StatLab.new()
 	add_child(stat_lab)
 	settings = GameModes.load_settings()

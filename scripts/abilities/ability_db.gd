@@ -31,6 +31,23 @@ static func special_pitch(id: StringName) -> Dictionary:
 ## Powers named in character files but not built yet (no warning for these).
 const PLANNED_POWERS := [&"tongue_grab"]
 
+## Name and one-line description of each power, for the select screen.
+const POWER_INFO := {
+	&"tongue_grab": ["TONGUE GRAB", "Snags a ball just out of reach. Coming soon."],
+}
+
+
+static func power_name(id: StringName) -> String:
+	return POWER_INFO[id][0] if POWER_INFO.has(id) else String(id).to_upper().replace("_", " ")
+
+
+static func power_blurb(id: StringName) -> String:
+	return POWER_INFO[id][1] if POWER_INFO.has(id) else ""
+
+
+static func special_pitch_name(id: StringName) -> String:
+	return special_pitch(id).name
+
 
 static func create_power(id: StringName) -> Power:
 	match id:
