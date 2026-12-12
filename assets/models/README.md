@@ -31,6 +31,7 @@ Add a `BoneAttachment3D` under the player's `Skeleton3D`, set its bone to `bat_s
 Three test characters with the same animation names and sockets as `player.glb`. Each has its own look on purpose, so don't unify their materials.
 
 - `stilts.glb` is about 3 m tall. Its feet (stilt tips) are still at the origin.
-- `gremlin.glb` is about 1.2 m and moves in steps, like stop motion. During `catch` its tongue reaches about 1.2 m forward, fully out from 0.27 to 0.37 s. To stick a ball to it, use a `BoneAttachment3D` on `tongue_tip`. It needs no glove.
+- `gremlin.glb` idles, runs and catches on all fours, and sits up to bat, pitch and throw. During `catch` its tongue reaches about 1.1 m forward, fully out from 0.27 to 0.37 s. To stick a ball to it, use a `BoneAttachment3D` on `tongue_tip`. It needs no glove.
+- `hedgehog.glb` is the deliberately modern one. Its previews use a warm key light and blue and orange rim lights that touch only the hedgehog. glTF does not carry that, so in Godot put the model on its own render layer and add lights whose cull mask is that layer.
 
 Rebuild with `blender -b -P tools/blender/characters.py`.
