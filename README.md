@@ -37,6 +37,8 @@ Every player has twelve visible 1-10 stats plus a trajectory, loosely inspired b
 Press **F1** (or the controller's Back / View button) in a game to open the Stat Lab and drag the sliders for the current batter, pitcher and fielder live.
 Stats also have sliders in the Godot Inspector on `CharacterData`. How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Press **Y** on the title screen to swap the test characters (Sonnet, Stilts, Gremlin) into both teams.
+
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
 ## Layout

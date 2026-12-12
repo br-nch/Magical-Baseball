@@ -7,12 +7,20 @@ enum Mode { PITCH, FOLLOW, OVERVIEW }
 var mode := Mode.OVERVIEW
 var follow_point := Vector3.ZERO
 var _look := Vector3(0, 1, -15)
+var zone_center := 0.53
+var zone_height := 0.5
 
 
 func _ready() -> void:
 	fov = 58.0
 	far = 600.0
 	position = Vector3(0, 25, 20)
+
+
+## Re-aim the batting camera for this batter's strike zone (feet-relative metres).
+func frame_zone(bottom: float, top: float) -> void:
+	zone_center = (bottom + top) * 0.5
+	zone_height = top - bottom
 
 
 func set_mode(m: Mode) -> void:
@@ -25,8 +33,8 @@ func _process(dt: float) -> void:
 	var k := 5.0
 	match mode:
 		Mode.PITCH:
-			want_pos = Vector3(0.0, 2.8, 5.4)
-			want_look = Vector3(0.0, 1.05, -12.0)
+			want_pos = Vector3(0.0, zone_center + 2.3 + maxf(0.0, zone_height - 0.5) * 0.8 + maxf(0.0, 0.5 - zone_center) * 1.5, 5.4 + maxf(0.0, zone_center - 0.55) * 1.1)
+			want_look = Vector3(0.0, zone_center * 0.9 + 0.35, -12.0)
 			k = 8.0
 		Mode.FOLLOW:
 			var t := follow_point

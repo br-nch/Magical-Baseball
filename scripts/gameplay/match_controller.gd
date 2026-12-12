@@ -14,13 +14,8 @@ signal restart_requested
 enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
 
 const SWING_LAG := 0.08          # press -> bat reaches the zone
-const ZONE_MIN := Vector2(-0.28, 0.45)
-const ZONE_MAX := Vector2(0.28, 1.15)
-const CURSOR_MIN := Vector2(-0.75, 0.2)
-const CURSOR_MAX := Vector2(0.75, 1.55)
+const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5 + ModelDB.RULE_BALL_RADIUS
 const CURSOR_SPEED := 1.7
-const AIM_MIN := Vector2(-0.65, 0.25)
-const AIM_MAX := Vector2(0.65, 1.4)
 const AIM_SPEED := 1.3
 const WINDUP_TIME := 0.6
 const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
@@ -67,6 +62,8 @@ var queued_throw := -1
 var pitch := {}
 var pitch_t := 0.0
 var pitch_start := Vector3.ZERO
+var zone_min := Vector2(-ZONE_HALF_W, 0.28)
+var zone_max := Vector2(ZONE_HALF_W, 0.78)
 var aim := Vector2(0, 0.8)
 var break_off := Vector2.ZERO
 var break_vel := Vector2.ZERO
@@ -156,13 +153,24 @@ func _set_phase(p: Phase) -> void:
 func _build_markers() -> void:
 	zone_node = Node3D.new()
 	add_child(zone_node)
+	_rebuild_zone_marker()
+	cursor_ring = _ring(0.2, 0.025, Color(1.0, 0.9, 0.2, 0.9))
+	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
+	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
+	control_ring.rotation = Vector3.ZERO
+	control_ring.top_level = true
+
+
+func _rebuild_zone_marker() -> void:
+	for ch in zone_node.get_children():
+		ch.queue_free()
 	var zc := Color(1, 1, 1, 0.55)
-	var w := ZONE_MAX.x - ZONE_MIN.x
-	var h := ZONE_MAX.y - ZONE_MIN.y
-	var cx := (ZONE_MIN.x + ZONE_MAX.x) * 0.5
-	var cy := (ZONE_MIN.y + ZONE_MAX.y) * 0.5
-	for e in [[Vector3(w, 0.015, 0.015), Vector3(cx, ZONE_MAX.y, 0)], [Vector3(w, 0.015, 0.015), Vector3(cx, ZONE_MIN.y, 0)],
-			[Vector3(0.015, h, 0.015), Vector3(ZONE_MIN.x, cy, 0)], [Vector3(0.015, h, 0.015), Vector3(ZONE_MAX.x, cy, 0)]]:
+	var w := zone_max.x - zone_min.x
+	var h := zone_max.y - zone_min.y
+	var cx := (zone_min.x + zone_max.x) * 0.5
+	var cy := (zone_min.y + zone_max.y) * 0.5
+	for e in [[Vector3(w, 0.015, 0.015), Vector3(cx, zone_max.y, 0)], [Vector3(w, 0.015, 0.015), Vector3(cx, zone_min.y, 0)],
+			[Vector3(0.015, h, 0.015), Vector3(zone_min.x, cy, 0)], [Vector3(0.015, h, 0.015), Vector3(zone_max.x, cy, 0)]]:
 		var bm := BoxMesh.new()
 		bm.size = e[0]
 		var mi := MeshInstance3D.new()
@@ -170,11 +178,14 @@ func _build_markers() -> void:
 		mi.material_override = _unshaded(zc)
 		mi.position = e[1]
 		zone_node.add_child(mi)
-	cursor_ring = _ring(0.2, 0.025, Color(1.0, 0.9, 0.2, 0.9))
-	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
-	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
-	control_ring.rotation = Vector3.ZERO
-	control_ring.top_level = true
+
+
+func zone_center() -> Vector2:
+	return (zone_min + zone_max) * 0.5
+
+
+func in_zone(p: Vector2) -> bool:
+	return p.x >= zone_min.x and p.x <= zone_max.x and p.y >= zone_min.y - ModelDB.RULE_BALL_RADIUS and p.y <= zone_max.y + ModelDB.RULE_BALL_RADIUS
 
 
 func _unshaded(c: Color) -> StandardMaterial3D:
@@ -251,8 +262,9 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 
 func _begin_pitch() -> void:
 	_set_phase(Phase.PRE_PITCH)
-	aim = Vector2(0, 0.8)
-	cursor = Vector2(0, 0.8)
+	_setup_batter()
+	aim = zone_center()
+	cursor = zone_center()
 	charging = false
 	charge = 0.0
 	swing_time = -1.0
@@ -272,7 +284,8 @@ func _begin_pitch() -> void:
 	var c := fielder_by_pos["C"] as Fielder
 	c.face_point(stage.mound_position())
 	c.position.z = 1.6
-	c.figure.scale = Vector3(1.15, 0.6, 1.15)  # crouch so the zone stays visible
+	c.position.z = 1.8
+	c.figure.scale = Vector3(1.15, 0.5, 1.15)  # crouch so the zone stays visible
 	pitcher().face_point(Vector3.ZERO)
 	_clear_runners()
 	for b in 3:
@@ -281,7 +294,6 @@ func _begin_pitch() -> void:
 			var lead_dir := (base_pos(b + 2) - r.position).normalized()
 			r.position += lead_dir * LEAD_OFF
 			r.figure.face(lead_dir)
-	_setup_batter()
 	holder = pitcher()
 	holder.has_ball = true
 	ball.hold()
@@ -299,12 +311,16 @@ func _setup_batter() -> void:
 	var team := teams[bat_team()]
 	batter_fig = PlayerFigure.new()
 	add_child(batter_fig)
-	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale)
+	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale, c.model_id)
+	var z := ModelDB.strike_zone(c.model_id, c.model_scale)
+	zone_min = Vector2(-ZONE_HALF_W, z.x)
+	zone_max = Vector2(ZONE_HALF_W, z.y)
+	_rebuild_zone_marker()
+	camera.frame_zone(z.x, z.y)
 	var side := 1.0 if c.bats_left else -1.0
 	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
 	batter_fig.face(Vector3(-side, 0, 0))
-	if c.bats_left:
-		batter_fig.scale = Vector3(-1, 1, 1)
+	# lefties stand on the other side, facing the plate (no mirroring: it breaks lighting)
 	batter_fig.play("bat_idle")
 
 
@@ -341,7 +357,7 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
-	aim = (aim + fld_in.stick * AIM_SPEED * dt).clamp(AIM_MIN, AIM_MAX)
+	aim = (aim + fld_in.stick * AIM_SPEED * dt).clamp(Vector2(-0.65, zone_min.y - 0.35), Vector2(0.65, zone_max.y + 0.35))
 	if fld_in.just(InputFrame.RB):
 		_use_power(pitcher().character)
 	if phase_time < 0.4:
@@ -365,7 +381,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 	if swing_time >= 0.0:
 		return
-	cursor = (cursor + bat_in.stick * CURSOR_SPEED * dt).clamp(CURSOR_MIN, CURSOR_MAX)
+	cursor = (cursor + bat_in.stick * CURSOR_SPEED * dt).clamp(Vector2(-0.75, zone_min.y - 0.4), Vector2(0.75, zone_max.y + 0.45))
 	bunting = bat_in.is_held(InputFrame.B) and not charging
 	if bat_in.just(InputFrame.RB):
 		_use_power(batter_char())
@@ -467,7 +483,7 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 
 func _resolve_pitch() -> void:
 	var b2 := Vector2(plate_pos.x, plate_pos.y)
-	var in_zone := b2.x >= ZONE_MIN.x and b2.x <= ZONE_MAX.x and b2.y >= ZONE_MIN.y and b2.y <= ZONE_MAX.y
+	var strike_zone := in_zone(b2)
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
 	if swing_time < 0.0 and bunting:
@@ -496,7 +512,7 @@ func _resolve_pitch() -> void:
 		else:
 			_strike("SWING AND A MISS")
 		return
-	if in_zone:
+	if strike_zone:
 		_strike("STRIKE")
 	else:
 		_ball()

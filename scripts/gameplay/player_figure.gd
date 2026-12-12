@@ -1,4 +1,4 @@
-class_name PlayerFigure
+﻿class_name PlayerFigure
 extends Node3D
 ## The visual body of one player: the shared player.glb with team colours,
 ## skin tone, an optional bat or glove, and simple animation helpers.
@@ -17,8 +17,8 @@ var bat_node: Node3D
 var glove_node: Node3D
 
 
-func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0) -> void:
-	var scene: PackedScene = load(PLAYER_SCENE)
+func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "") -> void:
+	var scene: PackedScene = load(ModelDB.scene_path(model_id))
 	model = scene.instantiate()
 	model.scale = Vector3.ONE * scale_factor
 	add_child(model)

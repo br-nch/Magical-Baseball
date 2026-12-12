@@ -25,3 +25,17 @@ The batter is right-handed. The pitch arrives from the character's left, so turn
 ## bat.glb, glove.glb, ball.glb
 
 Add a `BoneAttachment3D` under the player's `Skeleton3D`, set its bone to `bat_socket` or `glove_socket`, and add the model as a child with no offset. The ball's radius is 0.075 m.
+
+## characters/: hedgehog.glb, stilts.glb, gremlin.glb
+
+Three test characters with the same animation names and sockets as `player.glb`. Each has its own look on purpose, so don't unify their materials.
+
+- `stilts.glb` is about 3 m tall. Its feet (stilt tips) are still at the origin.
+- `gremlin.glb` is about 1.05 m and uses the standard animations, bat and glove. It also has a `tongue` animation (1.07 s): the tongue reaches about 1.2 m forward, fully out from 0.27 to 0.37 s, and is hidden in every other animation. To stick a ball to it, use a `BoneAttachment3D` on `tongue_tip`.
+- `hedgehog.glb` is the deliberately modern one: smooth and clean, under the game's normal lighting.
+
+Rebuild with `blender -b -P tools/blender/characters.py`.
+
+## strike_zones.json
+
+Each batter's rulebook strike zone, measured from the batting stance by `tools/blender/strike_zones.py`. Heights are metres above the batter's feet. The batting camera needs to move to frame the zone, since `stilts` is far off the ground.

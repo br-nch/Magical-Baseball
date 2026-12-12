@@ -37,7 +37,7 @@ func poll(m) -> InputFrame:
 	match m.phase:
 		MatchController.Phase.PRE_PITCH:
 			if batting:
-				f.stick = _steer(m.cursor, Vector2(0, 0.8))
+				f.stick = _steer(m.cursor, m.zone_center())
 			else:
 				f.stick = _steer(m.aim, _aim_goal)
 				if m.phase_time > _pitch_delay:
@@ -91,7 +91,7 @@ func _on_phase(m) -> void:
 		MatchController.Phase.PRE_PITCH:
 			_pitch_delay = rng.randf_range(0.8, 1.6)
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.B, InputFrame.X][rng.randi_range(0, 3)]
-			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(0.45, 1.15))
+			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(m.zone_min.y - 0.12, m.zone_max.y + 0.12))
 			_curve = rng.randf_range(-0.6, 0.6)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
@@ -99,7 +99,7 @@ func _on_phase(m) -> void:
 		MatchController.Phase.PITCH_FLIGHT:
 			var dur: float = m.pitch.duration
 			_swing_at = dur - MatchController.SWING_LAG + rng.randf_range(-0.09, 0.09)
-			var in_zone: bool = absf(m.aim.x) < 0.3 and m.aim.y > 0.45 and m.aim.y < 1.15
+			var in_zone: bool = m.in_zone(m.aim)
 			_take = rng.randf() > (0.8 if in_zone else 0.3)
 			_cursor_err = Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.12))
 

@@ -1,4 +1,4 @@
-class_name CharacterData
+﻿class_name CharacterData
 extends Resource
 ## One draftable player. Stats are visible 1-10 sliders (editable in the
 ## Inspector and live in-game with F1). Gameplay never reads the raw numbers:
@@ -45,7 +45,7 @@ const GROUPS := {
 @export_group("Look")
 @export var skin_color := Color(0.93, 0.76, 0.6)
 @export var model_scale := 1.0
-@export var model_path := ""                  # empty = shared player model
+@export var model_id := ""                    # "", "stilts", "hedgehog", "gremlin"... (see ModelDB)
 
 
 static func scale(stat: int, lo: float, hi: float) -> float:

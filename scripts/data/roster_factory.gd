@@ -1,4 +1,4 @@
-class_name RosterFactory
+﻿class_name RosterFactory
 extends RefCounted
 ## Placeholder teams of plain players until the draft exists. Each player gets
 ## an archetype so the stat sliders already make people feel different.
@@ -48,3 +48,20 @@ static func generic_team(team_name: String, short: String, primary: Color, secon
 		t.lineup.append(c)
 		t.positions[order[i]] = i
 	return t
+
+
+## The art pipeline's three test characters, swapped into a team for trying them out.
+static func add_test_characters(t: TeamData) -> void:
+	var specs := [
+		["CF", "Sonnet", "hedgehog", {"slap_power": 6, "charge_power": 3, "contact": 7, "bunting": 8, "speed": 10, "arm": 5, "glove": 6, "reach": 4, "fastball": 6, "curve": 3, "changeup": 3, "stamina": 3}, CharacterData.Trajectory.LOW],
+		["1B", "Stilts", "stilts", {"slap_power": 5, "charge_power": 8, "contact": 4, "bunting": 1, "speed": 4, "arm": 6, "glove": 5, "reach": 10, "fastball": 7, "curve": 4, "changeup": 4, "stamina": 5}, CharacterData.Trajectory.HIGH],
+		["SS", "Gremlin", "gremlin", {"slap_power": 4, "charge_power": 2, "contact": 8, "bunting": 9, "speed": 6, "arm": 4, "glove": 9, "reach": 2, "fastball": 3, "curve": 8, "changeup": 7, "stamina": 6}, CharacterData.Trajectory.MEDIUM],
+	]
+	for s in specs:
+		var c: CharacterData = t.player_at(s[0])
+		c.display_name = s[1]
+		c.model_id = s[2]
+		c.model_scale = 1.0
+		for k in s[3].keys():
+			c.set_stat(k, s[3][k])
+		c.trajectory = s[4]

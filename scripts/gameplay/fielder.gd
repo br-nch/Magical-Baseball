@@ -19,7 +19,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	name = "Fielder_" + pos
 	figure = PlayerFigure.new()
 	add_child(figure)
-	figure.build(team.primary, team.secondary, c.skin_color, false, true, c.model_scale)
+	figure.build(team.primary, team.secondary, c.skin_color, false, true, c.model_scale, c.model_id)
 	reset_position()
 
 

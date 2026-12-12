@@ -16,6 +16,8 @@ var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var opts := {}
 var in_title := true
 var stat_lab: StatLab
+var test_chars := false
+var test_label: Label
 var _shot_timer := 0.0
 var _shot_n := 0
 var _elapsed := 0.0
@@ -43,6 +45,9 @@ func _start_game(mode: String) -> void:
 		match_node.queue_free()
 	var away := RosterFactory.generic_team("Thunder Socks", "SOX", Color(0.86, 0.22, 0.2), Color(0.98, 0.95, 0.88), 11)
 	var home := RosterFactory.generic_team("Moon Pickles", "PKL", Color(0.22, 0.5, 0.28), Color(0.95, 0.9, 0.4), 22)
+	if test_chars or opts.has("testchars"):
+		RosterFactory.add_test_characters(away)
+		RosterFactory.add_test_characters(home)
 	var sources: Array[InputSource] = []
 	match mode:
 		"bots", "attract":
@@ -54,6 +59,8 @@ func _start_game(mode: String) -> void:
 	match_node = MatchController.new()
 	match_node.log_events = opts.has("log")
 	match_node.setup(away, home, ClassicPark.new(), int(opts.get("innings", "3")), sources)
+	if opts.has("leadoff"):
+		match_node.state.batter_idx = [int(opts["leadoff"]), int(opts["leadoff"])]
 	match_node.restart_requested.connect(_on_restart.bind(mode))
 	if mode == "bots" and opts.has("quit-after"):
 		match_node.game_finished.connect(func() -> void: get_tree().quit())
@@ -94,6 +101,7 @@ func _show_title() -> void:
 			["", 20, Color.WHITE],
 			["A  /  Enter:  2 players (same screen)", 30, Color.WHITE],
 			["X  /  U:  play against the CPU", 30, Color.WHITE],
+			["Y  /  I:  test characters (Sonnet, Stilts, Gremlin): OFF", 22, Color(0.75, 0.9, 1.0)],
 			["", 20, Color.WHITE],
 			["Controllers: P1 = first pad (or WASD + J K U I O),  P2 = second pad (or arrows + numpad)", 16, Color(0.8, 0.8, 0.8)]]:
 		var l := Label.new()
@@ -104,6 +112,9 @@ func _show_title() -> void:
 		l.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.15))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
+		if String(line[0]).begins_with("Y  /"):
+			test_label = l
+	_refresh_test_label()
 
 
 func _physics_process(dt: float) -> void:
@@ -121,6 +132,14 @@ func _physics_process(dt: float) -> void:
 			_leave_title("2p")
 		elif (pressed & InputFrame.X) != 0:
 			_leave_title("cpu")
+		elif (pressed & InputFrame.Y) != 0:
+			test_chars = not test_chars
+			_refresh_test_label()
+
+
+func _refresh_test_label() -> void:
+	if test_label:
+		test_label.text = "Y  /  I:  test characters (Sonnet, Stilts, Gremlin): %s" % ("ON" if test_chars else "OFF")
 
 
 func _leave_title(mode: String) -> void:

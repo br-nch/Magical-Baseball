@@ -1,0 +1,30 @@
+class_name ModelDB
+extends RefCounted
+## Where each body model lives and its rulebook strike zone (measured by the
+## art pipeline in the batting stance: midpoint of shoulders and belt down to
+## the hollow under the kneecap). See assets/models/strike_zones.json.
+
+const ZONES_FILE := "res://assets/models/strike_zones.json"
+const PLATE_WIDTH := 0.432   # 17 inches
+const RULE_BALL_RADIUS := 0.037
+
+static var _zones := {}
+
+
+static func scene_path(model_id: String) -> String:
+	if model_id == "" or model_id == "player":
+		return "res://assets/models/player.glb"
+	return "res://assets/models/characters/%s.glb" % model_id
+
+
+## Returns Vector2(bottom, top) in metres above the batter's feet.
+static func strike_zone(model_id: String, model_scale: float) -> Vector2:
+	if _zones.is_empty():
+		var f := FileAccess.open(ZONES_FILE, FileAccess.READ)
+		if f:
+			var data = JSON.parse_string(f.get_as_text())
+			if data is Dictionary:
+				_zones = data.get("batters", {})
+	var key := model_id if model_id != "" else "player"
+	var z: Dictionary = _zones.get(key, _zones.get("player", {"bottom": 0.28, "top": 0.78}))
+	return Vector2(float(z.bottom), float(z.top)) * model_scale

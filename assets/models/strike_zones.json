@@ -1,0 +1,22 @@
+{
+  "units": "metres above the batter's feet",
+  "width": 0.432,
+  "batters": {
+    "player": {
+      "bottom": 0.28,
+      "top": 0.78
+    },
+    "stilts": {
+      "bottom": 1.68,
+      "top": 2.18
+    },
+    "hedgehog": {
+      "bottom": 0.28,
+      "top": 0.74
+    },
+    "gremlin": {
+      "bottom": 0.13,
+      "top": 0.45
+    }
+  }
+}
