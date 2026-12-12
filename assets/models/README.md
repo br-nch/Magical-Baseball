@@ -6,7 +6,7 @@ Built by the scripts in `tools/blender/`. Rebuild with `sh tools/blender/build_p
 
 ## player.glb
 
-About 1.66 m tall. Materials `TeamPrimary` and `TeamSecondary` can be overridden for team colours.
+About 1.66 m tall. For team colours, duplicate the `TeamPrimary` and `TeamSecondary` materials and change only `albedo_color`, which keeps the painted texture and the baked vertex shading. Leave texture filtering on linear for the soft N64 look.
 
 | Animation | Length | Loops | Key moment |
 |---|---|---|---|

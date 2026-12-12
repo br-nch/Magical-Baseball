@@ -37,18 +37,18 @@ def palm(side):
 
 # ---------------------------------------------------------------- mesh
 def build_mesh():
-    skin = mat("Skin", "e8a57a", 0.65)
-    skin_dark = mat("SkinDark", "c97d5c", 0.7)
-    jersey = mat("TeamPrimary", "d8432f")
-    trim = mat("TeamSecondary", "f4d35e")
-    pants = mat("Pants", "efe9da")
-    belt = mat("Belt", "3a2a22")
-    shoe = mat("Shoes", "2b2a33", 0.45)
-    sole = mat("Sole", "d9d4c7")
-    white = mat("EyeWhite", "fbfbf5", 0.3)
-    dark = mat("Pupil", "22181a", 0.2)
-    hair = mat("Hair", "4a2a18")
-    mouth = mat("Mouth", "7a2430", 0.5)
+    skin = mat("Skin", "d6966b", grain="skin")
+    skin_dark = mat("SkinDark", "b87453", grain="skin")
+    jersey = mat("TeamPrimary", "b8452f", grain="cloth")
+    trim = mat("TeamSecondary", "d6ad52", grain="cloth")
+    pants = mat("Pants", "e6dab8", grain="cloth")
+    belt = mat("Belt", "4a3120", grain="leather")
+    shoe = mat("Shoes", "3b2c24", grain="leather")
+    sole = mat("Sole", "a89a7e", grain="leather")
+    white = mat("EyeWhite", "f2ecdc")
+    dark = mat("Pupil", "22181a")
+    hair = mat("Hair", "55321c", grain="wood")
+    mouth = mat("Mouth", "7a2430")
 
     b = Builder()
     # Torso: round belly, broad chest, narrow neck.
@@ -116,6 +116,10 @@ def build_mesh():
         b.ball((fx, -0.065, 0.022), (0.096, 0.170, 0.022), sole, 16, 6, {ft: 1}, power=0.8)
 
     head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim)
+    pivot = V((0, 0, 1.06))
+    for i, w in enumerate(b.weights):
+        if w == {"head": 1}:
+            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.86
     return b.make("Player")
 
 
@@ -176,44 +180,52 @@ FACE_X, FACE_Z = (-0.20, 0.20), (1.07, 1.41)
 
 
 def face_image():
-    """A 48 x 40 pixel face, shown with no filtering."""
+    """A 48 x 40 painted face with soft shading, blurred by filtering like N64 art."""
     w, h = 48, 40
-    colours = {".": "e8a57a", "s": "c97d5c", "k": "22181a", "w": "fbfbf5", "h": "4a2a18",
-               "m": "7a2430", "b": "d98a6c"}
-    px = [["."] * w for _ in range(h)]  # row 0 is the top
+    skin, ink = (214, 150, 107), (42, 24, 20)
+    px = [[skin] * w for _ in range(h)]  # row 0 is the top
 
-    def rect(x0, y0, x1, y1, c, mirrored=False):
+    def mix(a, b, t):
+        return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+    def rect(x0, y0, x1, y1, c, t=1.0, mirrored=False):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
-                px[y][x] = c
-                if mirrored:
-                    px[y][w - 1 - x] = c
+                for xx in ((x, w - 1 - x) if mirrored else (x,)):
+                    px[y][xx] = mix(px[y][xx], c, t)
 
-    # Brows, slanting down toward the nose.
-    rect(10, 9, 13, 10, "h", True)
-    rect(13, 10, 18, 11, "h", True)
-    rect(18, 11, 21, 12, "h", True)
-    # Eyes.
-    rect(13, 14, 19, 22, "w", True)
-    rect(12, 15, 20, 21, "w", True)
-    rect(16, 16, 19, 21, "k", True)
-    for x in (16, w - 1 - 19):
-        rect(x, 16, x + 1, 17, "w")
-    rect(13, 23, 19, 23, "s", True)
-    # Cheeks.
-    rect(9, 26, 12, 27, "b", True)
-    # Lopsided grin with one tooth.
-    rect(16, 31, 17, 31, "m")
-    rect(17, 32, 31, 32, "m")
-    rect(31, 30, 32, 31, "m")
-    rect(19, 33, 29, 33, "m")
-    rect(21, 34, 27, 34, "m")
-    rect(25, 32, 27, 33, "w")
+    # Modelling: shaded brow, sides and jaw; a lit nose bridge and cheeks.
+    for y in range(h):
+        for x in range(w):
+            side = (abs(x - 23.5) / 23.5) ** 3
+            top = max(0, (12 - y) / 12)
+            px[y][x] = mix(px[y][x], (120, 68, 52), min(0.55 * side + 0.45 * top, 0.7))
+    rect(22, 13, 25, 24, (236, 178, 130), 0.6)
+    rect(9, 24, 15, 28, (190, 100, 76), 0.35, True)
+    rect(11, 12, 20, 16, (130, 72, 54), 0.45, True)  # eye sockets
+    rect(12, 36, 35, 39, (110, 78, 66), 0.30)  # stubble
+    rect(15, 33, 32, 37, (110, 78, 66), 0.20)
+    # Brows.
+    rect(10, 10, 14, 11, ink, 0.9, True)
+    rect(14, 11, 19, 12, ink, 1.0, True)
+    rect(18, 12, 21, 13, ink, 0.8, True)
+    # Eyes: heavy upper lid, off-white, slate-blue iris.
+    rect(13, 16, 20, 20, (236, 228, 208), 1.0, True)
+    rect(12, 15, 20, 15, ink, 1.0, True)
+    rect(16, 16, 19, 20, (60, 92, 128), 1.0, True)
+    rect(17, 17, 18, 19, ink, 1.0, True)
+    rect(16, 16, 16, 16, (250, 250, 240))
+    rect(31, 16, 31, 16, (250, 250, 240))
+    rect(13, 21, 19, 21, (150, 90, 70), 0.6, True)
+    # Flat, unbothered mouth.
+    rect(17, 31, 30, 31, (96, 36, 34))
+    rect(16, 30, 16, 30, (96, 36, 34), 0.7)
+    rect(19, 32, 28, 32, (176, 96, 80))
     img = bpy.data.images.new("face", w, h, alpha=True)
     flat = []
     for row in reversed(px):
         for c in row:
-            flat.extend([int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0])
+            flat.extend([c[0] / 255, c[1] / 255, c[2] / 255, 1.0])
     img.pixels = flat
     img.pack()
     return img
@@ -221,12 +233,7 @@ def face_image():
 
 def paint_face(b, first):
     """Give the front-facing head polygons a planar-mapped face texture."""
-    m = mat("Face", "ffffff")
-    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
-    tex.image = face_image()
-    tex.interpolation = "Closest"
-    tex.extension = "EXTEND"
-    m.node_tree.links.new(tex.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    m = mat("Face", "ffffff", image=face_image())
     for i in range(first, len(b.faces)):
         pts = [b.verts[v] for v in b.faces[i]]
         normal = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
@@ -558,8 +565,8 @@ def play(arm_ob, made, name, at):
 
 # ---------------------------------------------------------------- props
 def build_bat():
-    wood = mat("BatWood", "c8904f", 0.45)
-    wrap = mat("BatWrap", "31405c", 0.7)
+    wood = mat("BatWood", "b98248", grain="wood")
+    wrap = mat("BatWrap", "2f3a52", grain="cloth")
     b = Builder()
     b.boxy = 1.0
     # Origin is between the hands; length runs along +Z.
@@ -578,8 +585,8 @@ def build_bat():
 
 
 def build_glove():
-    leather = mat("GloveLeather", "a4582a", 0.6)
-    lace = mat("GloveLace", "e3b778", 0.6)
+    leather = mat("GloveLeather", "9c5c30", grain="leather")
+    lace = mat("GloveLace", "cfa468", grain="leather")
     b = Builder()
     # Worn on the left fist: fingers point along +Z, the pocket faces -Y.
     b.ball((0, -0.062, 0.035), (0.135, 0.052, 0.120), leather, 18, 10, power=0.8)
@@ -596,13 +603,13 @@ def build_glove():
     for z0, z1 in ((0.075, 0.105), (0.115, 0.160)):
         b.loft([{"c": (-0.170, -0.088, z0), "r": 0.011}, {"c": (-0.080, -0.075, z1), "r": 0.011}],
                lace, segments=6)
-    b.ball((0, -0.112, 0.045), (0.070, 0.008, 0.065), mat("GlovePocket", "7d3f1e", 0.7), 14, 6)
+    b.ball((0, -0.112, 0.045), (0.070, 0.008, 0.065), mat("GlovePocket", "63331a", grain="leather"), 14, 6)
     return b.make("Glove")
 
 
 def build_ball():
-    hide = mat("BallHide", "f7f3e8", 0.5)
-    seam = mat("BallSeam", "c4302b", 0.6)
+    hide = mat("BallHide", "ece4cf", grain="skin")
+    seam = mat("BallSeam", "a82e27")
     b = Builder()
     b.boxy = 1.0
     r = 0.075
@@ -653,7 +660,7 @@ def main():
         return
     cam = studio((700, 800))
     floor = Builder()
-    floor.loft([{"c": (0, 0, -0.06), "r": 1.3}, {"c": (0, 0, 0), "r": 1.3}], mat("floor", "6fae4c"), 48)
+    floor.loft([{"c": (0, 0, -0.06), "r": 1.3}, {"c": (0, 0, 0), "r": 1.3}], mat("floor", "6f9440", grain="leather"), 48)
     floor.make("Floor", smooth=False)
 
     shots = [("idle", 0, "glove"), ("run", 0, "glove"), ("bat_idle", 0, "bat"), ("swing", 5, "bat"),
