@@ -127,17 +127,17 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     w = {"head": 1}
     # A broad head whose whole front is the face: two flat planes meeting at a
     # slight angle, like an N64 character. Rings are (height, half width, front, back).
-    rings = ((1.070, 0.095, -0.190, 0.070), (1.125, 0.200, -0.232, 0.175),
-             (1.250, 0.248, -0.236, 0.225), (1.400, 0.238, -0.236, 0.230),
-             (1.450, 0.165, -0.165, 0.170), (1.480, 0.085, -0.080, 0.100))
+    rings = ((1.070, 0.082, -0.190, 0.070), (1.125, 0.176, -0.224, 0.175),
+             (1.250, 0.248, -0.236, 0.225), (1.400, 0.220, -0.225, 0.225),
+             (1.450, 0.155, -0.160, 0.170), (1.480, 0.085, -0.080, 0.100))
     loops = []
     for z, half, front, back in rings:
         ridge = 0.026 * min(half / 0.235, 1)
         sweep = 0.056 * min(half / 0.235, 1)  # outer edges fall back, so the two halves angle apart
         loops.append([b.vert(p, w) for p in (
-            (0, front - ridge, z), (half * 0.86, front + sweep, z), (half, front * 0.3, z),
+            (0, front - ridge, z), (half * 0.76, front + sweep, z), (half, front * 0.45, z),
             (half * 0.68, back * 0.92, z), (-half * 0.68, back * 0.92, z),
-            (-half, front * 0.3, z), (-half * 0.86, front + sweep, z))])
+            (-half, front * 0.45, z), (-half * 0.76, front + sweep, z))])
     face_polys = []
     for i, (low, high) in enumerate(zip(loops, loops[1:])):
         for k in range(7):
