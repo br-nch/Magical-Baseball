@@ -44,6 +44,16 @@ var result_wait := 1.0
 
 var ball: Ball
 var camera: BroadcastCamera
+var split: SplitView
+## Which camera each player sees during the pitch: 0 = none (shared TV view).
+var pitch_view := [BroadcastCamera.Mode.PITCH, BroadcastCamera.Mode.PITCH]
+var _split_on := false
+var _flip_aim := false
+## Per-player pitch cameras are shelved until online play: off = one shared TV camera.
+var pitch_cams_enabled := false
+const LAYER_SWING_RING := 2
+const LAYER_AIM := 4
+const ALL_LAYERS := 0xFFFFF
 var hud: Hud
 var fielders: Array[Fielder] = []
 var fielder_by_pos := {}
@@ -106,6 +116,11 @@ func _ready() -> void:
 	camera = BroadcastCamera.new()
 	add_child(camera)
 	camera.make_current()
+	var split_layer := CanvasLayer.new()
+	split_layer.layer = 0
+	add_child(split_layer)
+	split = SplitView.new()
+	split_layer.add_child(split)
 	hud = Hud.new()
 	add_child(hud)
 	_build_markers()
@@ -156,6 +171,9 @@ func _build_markers() -> void:
 	_rebuild_zone_marker()
 	cursor_ring = _ring(0.2, 0.025, Color(1.0, 0.9, 0.2, 0.9))
 	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
+	# render layers so each player can see only their own marker
+	cursor_ring.layers = LAYER_SWING_RING
+	aim_ring.layers = LAYER_AIM
 	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
 	control_ring.rotation = Vector3.ZERO
 	control_ring.top_level = true
@@ -231,6 +249,8 @@ func _start_half_inning() -> void:
 	var half := "TOP" if state.top else "BOTTOM"
 	hud.flash("%s %d" % [half, state.inning], Color.WHITE, 2.0)
 	hud.sub_label.text = "%s batting" % teams[bat_team()].team_name
+	_set_split(false)
+	_flip_aim = false
 	camera.set_mode(BroadcastCamera.Mode.OVERVIEW)
 	_show_markers(false)
 	ball.visible = false
@@ -298,10 +318,50 @@ func _begin_pitch() -> void:
 	holder.has_ball = true
 	ball.hold()
 	ball.visible = true
-	camera.set_mode(BroadcastCamera.Mode.PITCH)
+	_apply_pitch_views()
 	_show_markers(true)
 	control_ring.visible = false
 	hud.sub_label.text = ""
+
+
+## Each human gets their own view of the pitch: the batter from behind the
+## plate, the pitcher from behind the mound. Two humans on one screen get a
+## split screen (P1 left); against the CPU the human's view fills the screen.
+func _apply_pitch_views() -> void:
+	if not pitch_cams_enabled:
+		_set_split(false)
+		_flip_aim = false
+		camera.cull_mask = ALL_LAYERS
+		camera.set_mode(BroadcastCamera.Mode.PITCH)
+		return
+	var human := [inputs[0] is PlayerInput, inputs[1] is PlayerInput]
+	var z := Vector2(zone_min.y, zone_max.y)
+	var b := bat_team()
+	var f := fld_team()
+	if human[0] and human[1]:
+		split.set_view(b, BroadcastCamera.Mode.PITCH, z.x, z.y)
+		split.set_view(f, BroadcastCamera.Mode.PITCHER, z.x, z.y)
+		split.cams[b].cull_mask = ALL_LAYERS & ~LAYER_AIM
+		split.cams[f].cull_mask = ALL_LAYERS & ~LAYER_SWING_RING
+		_set_split(true)
+		camera.set_mode(BroadcastCamera.Mode.PITCH)
+	else:
+		_set_split(false)
+		camera.set_mode(BroadcastCamera.Mode.PITCHER if human[f] and not human[b] else BroadcastCamera.Mode.PITCH)
+		var mask := ALL_LAYERS
+		if human[b] and not human[f]:
+			mask &= ~LAYER_AIM
+		elif human[f] and not human[b]:
+			mask &= ~LAYER_SWING_RING
+		camera.cull_mask = mask
+	# from behind the mound, screen-right is the batter's left: flip the pitcher's stick
+	_flip_aim = human[f] and (_split_on or camera.mode == BroadcastCamera.Mode.PITCHER)
+
+
+func _set_split(on: bool) -> void:
+	_split_on = on
+	split.set_active(on)
+	camera.cull_mask = 0 if on else ALL_LAYERS  # main view hidden behind the halves
 
 
 func _setup_batter() -> void:
@@ -330,6 +390,8 @@ func _physics_process(dt: float) -> void:
 	var frames: Array[InputFrame] = [inputs[0].poll(self), inputs[1].poll(self)]
 	var bat_in := frames[bat_team()]
 	var fld_in := frames[fld_team()]
+	if _flip_aim and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]:
+		fld_in.stick.x = -fld_in.stick.x
 	phase_time += dt
 	match phase:
 		Phase.INTRO:
@@ -659,6 +721,8 @@ func _begin_play() -> void:
 	controlled = null
 	_refresh_path()
 	_update_controlled()
+	_set_split(false)
+	_flip_aim = false
 	camera.set_mode(BroadcastCamera.Mode.FOLLOW)
 	control_ring.visible = true
 
@@ -1144,6 +1208,8 @@ func _game_over() -> void:
 	var w := 0 if state.score[0] > state.score[1] else 1
 	hud.flash("%s WIN!" % teams[w].team_name.to_upper(), teams[w].primary.lightened(0.3), 999.0)
 	hud.sub_label.text = "Final: %d - %d    Press A / Start for a new game" % [state.score[0], state.score[1]]
+	_set_split(false)
+	_flip_aim = false
 	camera.set_mode(BroadcastCamera.Mode.OVERVIEW)
 	_show_markers(false)
 	control_ring.visible = false

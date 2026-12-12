@@ -58,6 +58,7 @@ func _start_game(mode: String) -> void:
 			sources = [p_inputs[0], p_inputs[1]]
 	match_node = MatchController.new()
 	match_node.log_events = opts.has("log")
+	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
 	var stage: Stage = SandlotPark.new() if opts.get("stage", "") == "sandlot" else ClassicPark.new()  # sandlot is a draft until Isaac signs off
 	match_node.setup(away, home, stage, int(opts.get("innings", "3")), sources)
 	if opts.has("leadoff"):

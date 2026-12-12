@@ -2,7 +2,7 @@
 extends Camera3D
 ## Behind-the-plate view for pitching, a high follow view once the ball is in play.
 
-enum Mode { PITCH, FOLLOW, OVERVIEW }
+enum Mode { PITCH, FOLLOW, OVERVIEW, PITCHER }
 
 var mode := Mode.OVERVIEW
 var follow_point := Vector3.ZERO
@@ -31,10 +31,17 @@ func _process(dt: float) -> void:
 	var want_pos: Vector3
 	var want_look: Vector3
 	var k := 5.0
+	var want_fov := 58.0
 	match mode:
 		Mode.PITCH:
 			want_pos = Vector3(0.0, zone_center + 2.3 + maxf(0.0, zone_height - 0.5) * 0.8 + maxf(0.0, 0.5 - zone_center) * 1.5, 5.4 + maxf(0.0, zone_center - 0.55) * 1.1)
 			want_look = Vector3(0.0, zone_center * 0.9 + 0.35, -12.0)
+			k = 8.0
+		Mode.PITCHER:
+			# behind and above the mound, looking in at the batter and backstop
+			want_pos = Vector3(1.1, 3.1 + maxf(0.0, zone_center - 0.55) * 0.5, -23.0)
+			want_look = Vector3(0.0, zone_center - 0.1, 0.5)
+			want_fov = 19.0
 			k = 8.0
 		Mode.FOLLOW:
 			var t := follow_point
@@ -48,5 +55,6 @@ func _process(dt: float) -> void:
 			k = 1.5
 	var a := 1.0 - exp(-k * dt)
 	position = position.lerp(want_pos, a)
+	fov = lerpf(fov, want_fov, a)
 	_look = _look.lerp(want_look, a)
 	look_at(_look, Vector3.UP)
