@@ -100,20 +100,24 @@ func step(dt: float, stage: Stage) -> Array[String]:
 	var fence := stage.fence_distance_at(position)
 	var prev_flat := Vector2(prev.x, prev.z)
 	if flat.length() > fence and prev_flat.length() <= stage.fence_distance_at(prev) + 0.01 and -position.z > 0:
-		if allow_exit and position.y > stage.fence_height:
+		if allow_exit and position.y > stage.fence_height_at(position):
 			ev.append("over_fence")
 		else:
-			var n := flat.normalized()
+			var n := stage.fence_normal_at(position)
 			var vh := Vector2(vel.x, vel.z)
 			vh = vh - 2.0 * vh.dot(n) * n
 			vh *= 0.35
 			vel.x = vh.x
 			vel.z = vh.y
-			var back := n * (fence - 0.2)
+			var back := flat.normalized() * (fence - 0.25)
 			position.x = back.x
 			position.z = back.y
 			has_bounced = true  # off the wall is a live ball, never a fly out
 			ev.append("wall")
+	# in-play obstacles (flagpole, donut, ...)
+	if stage.collide_obstacles(self):
+		has_bounced = true
+		ev.append("wall")
 	# backstop and far foul ground: just stop it
 	if position.z > stage.backstop_z or flat.length() > stage.fence_center + 15.0:
 		vel = Vector3.ZERO

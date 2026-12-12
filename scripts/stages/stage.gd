@@ -12,6 +12,12 @@ var fence_center := 58.0
 var fence_height := 3.0
 var backstop_z := 9.0
 var scoreboard: Label3D
+## Outfield fence as a polyline in (x, z), left-field pole to right-field pole.
+## Empty = the smooth default curve from fence_line / fence_center.
+var fence_poly := PackedVector2Array()
+var fence_heights: Array[float] = []   # one per segment; empty = fence_height
+## In-play cylinders: [{"xz": Vector2, "radius": float, "height": float}]
+var poles: Array = []
 
 
 func build() -> void:
@@ -39,11 +45,72 @@ func is_fair(p: Vector3) -> bool:
 ## Fence distance for a horizontal direction (angle 0 = straight to center).
 func fence_distance(angle: float) -> float:
 	var a := clampf(angle, -PI / 4.0, PI / 4.0)
-	return fence_line + (fence_center - fence_line) * cos(2.0 * a)
+	if fence_poly.is_empty():
+		return fence_line + (fence_center - fence_line) * cos(2.0 * a)
+	var hit := _fence_ray(a)
+	return hit[0]
 
 
 func fence_distance_at(p: Vector3) -> float:
 	return fence_distance(atan2(p.x, -p.z))
+
+
+func fence_height_at(p: Vector3) -> float:
+	if fence_poly.is_empty() or fence_heights.is_empty():
+		return fence_height
+	var seg: int = _fence_ray(clampf(atan2(p.x, -p.z), -PI / 4.0, PI / 4.0))[1]
+	return fence_heights[seg] if seg >= 0 else fence_height
+
+
+## Unit normal of the fence at this direction, pointing out of the park (x, z).
+func fence_normal_at(p: Vector3) -> Vector2:
+	var flat := Vector2(p.x, p.z)
+	if fence_poly.is_empty():
+		return flat.normalized()
+	var seg: int = _fence_ray(clampf(atan2(p.x, -p.z), -PI / 4.0, PI / 4.0))[1]
+	if seg < 0:
+		return flat.normalized()
+	var d := fence_poly[seg + 1] - fence_poly[seg]
+	var n := Vector2(d.y, -d.x).normalized()
+	return n if n.dot(flat) > 0.0 else -n
+
+
+## [distance, segment index] where a ray from home at this angle meets the fence.
+func _fence_ray(angle: float) -> Array:
+	var dir := Vector2(sin(angle), -cos(angle))
+	for i in fence_poly.size() - 1:
+		var a := fence_poly[i]
+		var b := fence_poly[i + 1]
+		var e := b - a
+		var den := dir.x * e.y - dir.y * e.x
+		if absf(den) < 1e-6:
+			continue
+		var t := (a.x * e.y - a.y * e.x) / den
+		var s := (a.x * dir.y - a.y * dir.x) / den
+		if t > 0.0 and s >= -0.001 and s <= 1.001:
+			return [t, i]
+	return [fence_line, -1]
+
+
+## Bounce a ball off in-play obstacles. Returns true on a hit.
+func collide_obstacles(ball: Ball) -> bool:
+	var hit := false
+	for pole in poles:
+		var c: Vector2 = pole.xz
+		var d := Vector2(ball.position.x, ball.position.z) - c
+		var r: float = pole.radius + Ball.RADIUS
+		if d.length() < r and ball.position.y < float(pole.height):
+			var n := d.normalized()
+			var vh := Vector2(ball.vel.x, ball.vel.z)
+			if vh.dot(n) < 0.0:
+				vh = (vh - 2.0 * vh.dot(n) * n) * 0.5
+				ball.vel.x = vh.x
+				ball.vel.z = vh.y
+			var out := c + n * (r + 0.01)
+			ball.position.x = out.x
+			ball.position.z = out.y
+			hit = true
+	return hit
 
 
 func fielder_spots() -> Dictionary:
@@ -57,10 +124,16 @@ func fielder_spots() -> Dictionary:
 		"2B": (b1 + b2) * 0.5 + Vector3(-1.5, 0, -3.5),
 		"SS": (b3 + b2) * 0.5 + Vector3(1.5, 0, -3.5),
 		"3B": b3 + Vector3(1.0, 0, -3.0),
-		"LF": Vector3(-21, 0, -43),
-		"CF": Vector3(0, 0, -50),
-		"RF": Vector3(21, 0, -43),
+		"LF": _outfield_spot(-27.0),
+		"CF": _outfield_spot(0.0),
+		"RF": _outfield_spot(27.0),
 	}
+
+
+func _outfield_spot(angle_deg: float) -> Vector3:
+	var a := deg_to_rad(angle_deg)
+	var r := fence_distance(a) * 0.8
+	return Vector3(sin(a) * r, 0, -cos(a) * r)
 
 
 func set_scoreboard(text: String) -> void:

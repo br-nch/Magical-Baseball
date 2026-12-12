@@ -1,9 +1,12 @@
-extends SceneTree
+﻿extends SceneTree
 ## Dev helper: godot --headless --path . -s res://tests/inspect_model.gd
 
 
 func _init() -> void:
-	var scene: PackedScene = load("res://assets/models/player.glb")
+	var path := "res://assets/models/player.glb"
+	for a in OS.get_cmdline_user_args():
+		path = a
+	var scene: PackedScene = load(path)
 	var root := scene.instantiate()
 	_dump(root, 0)
 	quit()
@@ -11,8 +14,11 @@ func _init() -> void:
 
 func _dump(n: Node, depth: int) -> void:
 	var extra := ""
+	if n is MeshInstance3D and depth > 6:
+		pass
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
+		extra += " aabb=" + str(mi.get_aabb().size.snapped(Vector3.ONE * 0.1))
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s)
 			extra += " [%s]" % (m.resource_name if m else "none")
