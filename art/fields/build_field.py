@@ -87,7 +87,7 @@ for ob in scene.collection.objects:  # painted contact shadow where the track me
             (Vector((*sandlot.fence(t), 0)) - Vector((co.x, co.y, 0))).length < 0.5 for t in arc) else 1.0)
 hx, hy = sandlot.polar(sandlot.HILL["deg"], sandlot.HILL["r"]).to_2d()
 dx, dy = sandlot.fence(27 / 45)
-kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22), rigid={"donut": (dx, dy)})
+kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22), rigid={"donut": (dx, dy), "hr_sign": sandlot.fence(27 / 45)})
 kit.merge_by_material(keep=("base_", "home_plate", "flagpole", "left_wall", "rubber"))
 
 os.makedirs(PREVIEWS, exist_ok=True)
@@ -95,8 +95,8 @@ os.makedirs(os.path.dirname(GLB), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", export_apply=True)
 
 # ---- preview only (not exported): 1.8 m stand-ins for scale, sun, cameras ----
-for x, y, z in ((0, MOUND, 0.3), (0.9, 0, 0), (0, -1.3, 0), (13, 16.5, 0), (6, 27, 0), (-6, 27, 0),
-                (-13, 16.5, 0), (-22, 38, 0), (0, 46, 0), (22, 38, 0)):
+spots = [(x, y, 0.3 if name == "P" else 0) for name, (x, y) in sandlot.fielder_spots().items()]
+for x, y, z in spots + [(0.9, 0, 0)]:  # and the batter
     z += sandlot.ground_height(x, y)
     box("figure", (x, y, z + 0.65), (0.55, 0.35, 1.3), M["figure"])
     box("figure_head", (x, y, z + 1.55), (0.42, 0.42, 0.45), M["figure_head"])
@@ -143,6 +143,7 @@ for name, pos, look, lens in (("game_pitch", (0, -5.4, 3.0), (0, 12, 0.8), None)
                               ("facing_backstop", (0, 19, 4.6), (0, -6, 1.6), 30),
                               ("foul_third", (6, 2, 5.5), (-24, 8, 0.5), 24),
                               ("hill", (0, 14, 4.0), (18, 48, 1.5), 28),
+                              ("sign", (10, 30, 4.0), (25, 53, 4.6), 45),
                               ("batter_view", (0, -7, 3.4), (0, 16, 2.0), 26),
                               ("overview", (0, -52, 44), (0, 24, 0), 32),
                               ("shape", (0, 31, 205), (0, 31.01, 0), 50)):
