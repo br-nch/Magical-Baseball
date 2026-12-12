@@ -78,6 +78,7 @@ var batter_fig: PlayerFigure
 var zone_node: Node3D
 var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
+var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the plate
 ## Swing reticle: the dashed circle is the real contact reach, the dot in the
 ## middle is the sweet spot. Contact inside the dot is full quality; it falls
 ## off toward the dashed edge.
@@ -197,6 +198,9 @@ func _build_markers() -> void:
 	sweet_spot = _disc(SWEET_SPOT_FRAC, Color(1.0, 0.9, 0.2, 0.75))
 	cursor_ring.add_child(sweet_spot)
 	sweet_spot.layers = LAYER_SWING_RING
+	pitch_mark = _disc(ModelDB.RULE_BALL_RADIUS * 1.6, Color.WHITE)
+	add_child(pitch_mark)
+	pitch_mark.visible = false
 	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
 	# render layers so each player can see only their own marker
 	cursor_ring.layers = LAYER_SWING_RING
@@ -414,6 +418,7 @@ func _begin_pitch() -> void:
 	pitch_charging = false
 	charge_ring.visible = false
 	swing_charge_ring.visible = false
+	pitch_mark.visible = false
 	_show_markers(true)
 	control_ring.visible = false
 	hud.sub_label.text = ""
@@ -741,6 +746,16 @@ func _resolve_pitch() -> void:
 		_strike("STRIKE")
 	else:
 		_ball()
+	_show_call(b2, strike_zone)
+
+
+## After a taken pitch the zone comes back with a dot where the ball crossed
+## (red = strike, blue = ball), so the call can be checked.
+func _show_call(b2: Vector2, strike: bool) -> void:
+	zone_node.visible = true
+	pitch_mark.position = Vector3(b2.x, b2.y, 0.03)
+	(pitch_mark.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.35, 0.3, 0.95) if strike else Color(0.4, 0.75, 1.0, 0.95)
+	pitch_mark.visible = true
 
 
 func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: float, star: bool) -> void:
@@ -1343,6 +1358,8 @@ func _foul_ball() -> void:
 
 func _after_play() -> void:
 	hud.sub_label.text = ""
+	pitch_mark.visible = false
+	zone_node.visible = false
 	if not state.top and state.inning >= state.innings_total and state.score[1] > state.score[0]:
 		_game_over()
 		return
