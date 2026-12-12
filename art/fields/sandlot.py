@@ -94,19 +94,13 @@ def fielder_spots():
     return spots
 
 
-# letters as brush strokes on a 2 x 4 grid
+# lettering as brush paths on a 2 x 4 grid; each path is one pull of the brush
 STROKES = {
-    "+": [((0, 2), (2, 2)), ((1, 1), (1, 3))],
-    "1": [((.3, 3), (1.2, 4)), ((1.2, 4), (1.2, 0)), ((.4, 0), (1.9, 0))],
-    "H": [((0, 0), (0, 4)), ((2, 0), (2, 4)), ((0, 2), (2, 2.2))],
-    "O": [((0, .5), (0, 3.5)), ((0, 3.5), (.6, 4)), ((.6, 4), (1.6, 4)), ((1.6, 4), (2, 3.3)),
-          ((2, 3.3), (2, .6)), ((2, .6), (1.4, 0)), ((1.4, 0), (.5, 0)), ((.5, 0), (0, .5))],
-    "M": [((0, 0), (0, 4)), ((0, 4), (1, 2)), ((1, 2), (2, 4)), ((2, 4), (2, 0))],
-    "E": [((0, 0), (0, 4)), ((0, 4), (2, 4)), ((0, 2), (1.5, 2)), ((0, 0), (2, 0))],
-    "R": [((0, 0), (0, 4)), ((0, 4), (1.6, 4)), ((1.6, 4), (2, 3)), ((2, 3), (1.6, 2)),
-          ((1.6, 2), (0, 2)), ((.8, 2), (2, 0))],
-    "U": [((0, 4), (0, .6)), ((0, .6), (.6, 0)), ((.6, 0), (1.4, 0)), ((1.4, 0), (2, .6)), ((2, .6), (2, 4))],
-    "N": [((0, 0), (0, 4)), ((0, 4), (2, 0)), ((2, 0), (2, 4))],
+    "+": [[(0, 2), (2, 2)], [(1, 1), (1, 3)]],
+    "1": [[(.2, 3.1), (1.2, 4), (1.2, 0)]],
+    "R": [[(0, 0), (0, 4), (1.4, 4), (2, 3.4), (2, 2.6), (1.4, 2), (0, 2)], [(.9, 2), (2, 0)]],
+    "U": [[(0, 4), (0, .7), (.6, 0), (1.4, 0), (2, .7), (2, 4)]],
+    "N": [[(0, 0), (0, 4), (2, 0), (2, 4)]],
 }
 
 
@@ -118,44 +112,61 @@ def sign_frame():
 
 
 def home_run_sign():
-    """Somebody's kid's work: scrap boards, house paint, and an arrow up at the donut."""
-    rng = random.Random(27)
+    """Somebody's kid's work: three whitewashed planks, two cans of paint and a plywood arrow."""
+    rng = random.Random(5)
     origin, right, out = sign_frame()
     yaw = math.atan2(right.y, right.x)
-    lean = math.radians(-4)  # nailed up a bit crooked
+    lean = math.radians(-2.5)  # nailed up a bit crooked
+    mid = 1.95
 
     def at(u, v, off):
-        du, dv = u, v - 1.8
-        u, v = du * math.cos(lean) - dv * math.sin(lean), du * math.sin(lean) + dv * math.cos(lean) + 1.8
+        du, dv = u, v - mid
+        u, v = du * math.cos(lean) - dv * math.sin(lean), du * math.sin(lean) + dv * math.cos(lean) + mid
         return origin + right * u + out * off + Vector((0, 0, v))
 
-    for i, z in enumerate((0.75, 1.37, 1.99, 2.61)):  # four mismatched planks
-        ob = box("hr_sign_board", at(rng.uniform(-0.12, 0.12), z, 0.16), (4.5 + rng.uniform(-0.2, 0.25), 0.1, 0.6),
-                 M["planks_grey" if i % 2 else "white"], yaw)
+    def plate(name, pts, off, m):
+        mesh(name, [at(u, v, off) for u, v in pts], [list(range(len(pts)))], M[m])
+
+    for i, z in enumerate((mid - 0.64, mid, mid + 0.64)):
+        ob = box("hr_sign_board", at(rng.uniform(-0.05, 0.05), z, 0.16), (5.5 + rng.uniform(-0.1, 0.12), 0.1, 0.62),
+                 M["white"], yaw)
         ob.rotation_euler.y = -lean
-    for word, base, colour in (("+1", 1.82, "tire"), ("RUN", 0.62, "car")):
-        w, gap, h = 0.66, 0.26, 0.98
-        x = -(len(word) * w + (len(word) - 1) * gap) / 2
-        for letter in word:
-            dy = rng.uniform(-0.07, 0.07)
-            tilt, size = rng.uniform(-0.13, 0.13), rng.uniform(0.86, 1.08)  # no two letters alike
 
-            def dab(px, py):
-                lx, ly = (px / 2 - 0.5) * w * size, (py / 4 - 0.5) * h * size
-                return at(x + w / 2 + lx * math.cos(tilt) - ly * math.sin(tilt) + rng.uniform(-0.05, 0.05),
-                          base + dy + h / 2 + lx * math.sin(tilt) + ly * math.cos(tilt) + rng.uniform(-0.05, 0.05), 0.24)
+    coats = [0]  # each new mark sits a hair proud of the last
 
-            for p0, p1 in STROKES[letter]:
-                beam("hr_sign_paint", dab(*p0), dab(*p1), 0.09, 0.065, M[colour], 4)
-            if rng.random() < 0.3:  # a drip
-                drip = x + rng.uniform(0.1, 0.9) * w
-                beam("hr_sign_paint", at(drip, base + dy + 0.1, 0.24), at(drip, base + dy - 0.2, 0.24),
-                     0.045, 0.02, M[colour], 4)
-            x += w + gap
-    # the arrow: a cut-out plank sticking up over the fence
-    outline = [(-0.22, 2.9), (0.3, 2.9), (0.22, 3.6), (0.82, 3.48), (0.1, 4.45), (-0.74, 3.62), (-0.2, 3.66)]
-    mesh("hr_sign_arrow", [at(u, v, 0.26) for u, v in outline], [list(range(len(outline)))], M["car"])
-    for u, v in ((-2.0, 0.75), (2.0, 0.75), (-2.0, 2.6), (2.0, 2.6)):  # nail heads
+    def brush(pts, width, m):
+        """A flat painted line with round ends and joints."""
+        coats[0] += 1
+        off = 0.225 + coats[0] * 0.0006
+        r = width / 2
+        for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
+            d = math.hypot(u1 - u0, v1 - v0)
+            nu, nv = -(v1 - v0) / d * r, (u1 - u0) / d * r
+            plate("hr_sign_paint", [(u0 - nu, v0 - nv), (u1 - nu, v1 - nv), (u1 + nu, v1 + nv), (u0 + nu, v0 + nv)],
+                  off, m)
+        for k, (u, v) in enumerate(pts):
+            plate("hr_sign_paint", [(u + r * math.cos(math.tau * i / 10), v + r * math.sin(math.tau * i / 10))
+                                    for i in range(10)], off + 0.0001 * (k % 2 + 1), m)
+
+    # "+1" big in red, "RUN" in black, one line: (glyph, width, height, paint, gap after)
+    line = (("+", 0.8, 1.15, "car", 0.26), ("1", 0.55, 1.25, "car", 0.55),
+            ("R", 0.68, 1.1, "tire", 0.3), ("U", 0.68, 1.1, "tire", 0.3), ("N", 0.68, 1.1, "tire", 0))
+    u = -sum(g[1] + g[4] for g in line) / 2
+    for glyph, w, h, paint, gap in line:
+        tilt, dy = rng.uniform(-0.05, 0.05), rng.uniform(-0.04, 0.04)
+        for path in STROKES[glyph]:
+            pts = []
+            for px, py in path:
+                lx, ly = (px / 2 - 0.5) * w, (py / 4 - 0.5) * h
+                pts.append((u + w / 2 + lx * math.cos(tilt) - ly * math.sin(tilt) + rng.uniform(-0.018, 0.018),
+                            mid + dy + lx * math.sin(tilt) + ly * math.cos(tilt) + rng.uniform(-0.018, 0.018)))
+            brush(pts, 0.17, paint)
+        u += w + gap
+
+    # the arrow, cut from one piece and propped on the top edge, pointing into the hole
+    plate("hr_sign_arrow", [(-0.24, 2.85), (0.26, 2.85), (0.25, 3.62), (0.72, 3.56), (0.02, 4.42),
+                            (-0.7, 3.6), (-0.23, 3.64)], 0.2, "car")
+    for u, v in ((-2.55, mid - 0.64), (2.55, mid - 0.64), (-2.55, mid + 0.64), (2.55, mid + 0.64)):
         box("hr_sign_nail", at(u, v, 0.23), (0.09, 0.05, 0.09), M["steel"], yaw)
 
 
