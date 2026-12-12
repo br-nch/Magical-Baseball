@@ -1,4 +1,4 @@
-class_name SandlotPark
+﻿class_name SandlotPark
 extends Stage
 ## The approved sandlot field from the field pipeline: model, sky and
 ## collision data (asymmetric fence, tall left wall, flagpole, donut).
@@ -12,6 +12,7 @@ var donut_center := Vector3.ZERO
 var donut_radius := 0.0
 var donut_tube := 0.0
 var donut_axis := Vector3.FORWARD
+var _spots := {}
 
 
 func _init() -> void:
@@ -46,6 +47,9 @@ func _load_data() -> void:
 	var fp: Dictionary = d.get("flagpole", {})
 	if not fp.is_empty():
 		poles.append({"xz": Vector2(fp.xz[0], fp.xz[1]), "radius": float(fp.radius), "height": float(fp.height)})
+	var sp: Dictionary = d.get("fielder_spots_xz", {})
+	for k in sp.keys():
+		_spots[k] = Vector3(sp[k][0], 0, sp[k][1])
 	var dn: Dictionary = d.get("donut", {})
 	if not dn.is_empty():
 		var c: Array = dn.hole_center_xyz
@@ -53,6 +57,19 @@ func _load_data() -> void:
 		donut_radius = float(dn.hole_radius) + float(dn.tube_radius)
 		donut_tube = float(dn.tube_radius)
 		donut_axis = Vector3(donut_center.x, 0, donut_center.z).normalized()  # faces home plate
+
+
+func fielder_spots() -> Dictionary:
+	var s := super.fielder_spots()
+	for k in _spots.keys():
+		var p: Vector3 = _spots[k]
+		if k in ["LF", "CF", "RF"]:
+			# keep the field's angles, but play at our tuned depth (86% of the fence)
+			# so outfielders don't run down every liner
+			var a := atan2(p.x, -p.z)
+			p = Vector3(sin(a), 0, -cos(a)) * fence_distance(a) * 0.86
+		s[k] = p
+	return s
 
 
 func _environment() -> void:

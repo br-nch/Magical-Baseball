@@ -59,7 +59,7 @@ func _start_game(mode: String) -> void:
 	match_node = MatchController.new()
 	match_node.log_events = opts.has("log")
 	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
-	var stage: Stage = SandlotPark.new() if opts.get("stage", "") == "sandlot" else ClassicPark.new()  # sandlot is a draft until Isaac signs off
+	var stage: Stage = ClassicPark.new() if opts.get("stage", "") == "classic" else SandlotPark.new()
 	match_node.setup(away, home, stage, int(opts.get("innings", "3")), sources)
 	if opts.has("leadoff"):
 		match_node.state.batter_idx = [int(opts["leadoff"]), int(opts["leadoff"])]
@@ -69,7 +69,7 @@ func _start_game(mode: String) -> void:
 	add_child(match_node)
 	stat_lab.close()
 	stat_lab.match_node = match_node
-	if mode == "attract":
+	if mode == "attract" or opts.has("nohud"):
 		match_node.hud.visible = false
 
 

@@ -14,6 +14,10 @@
    -56.63
   ],
   [
+   -5.03,
+   -57.53
+  ],
+  [
    0.0,
    -58.0
   ],
@@ -38,15 +42,17 @@
  "tall_wall": {
   "height": 6.0,
   "from_corner": 0,
-  "to_corner": 1
- },
- "flagpole": {
-  "xz": [
-   0.0,
-   -54.5
-  ],
-  "radius": 0.2,
-  "height": 12
+  "to_corner": 3,
+  "continues_past_left_pole_xz": [
+   [
+    -33,
+    -21
+   ],
+   [
+    -28.3,
+    -28.3
+   ]
+  ]
  },
  "donut": {
   "hole_center_xyz": [
@@ -56,5 +62,115 @@
   ],
   "hole_radius": 1.85,
   "tube_radius": 1.15
+ },
+ "hill": {
+  "height": 1.3,
+  "center_xz": [
+   14.62,
+   -47.82
+  ],
+  "deg_from_center": 17,
+  "half_width": 11,
+  "toward_home": 13,
+  "away": 18,
+  "formula": "h=height*(1-d*d)^2 for d<1; d=hypot(across/half_width, out/(away if out>0 else toward_home))"
+ },
+ "foul_boundary": {
+  "note": "out of play beyond these lines (yard fences, hedges, shrubs)",
+  "left_xz": [
+   [
+    -28.3,
+    -28.3
+   ],
+   [
+    -33,
+    -21
+   ],
+   [
+    -31,
+    -9
+   ],
+   [
+    -24,
+    0
+   ],
+   [
+    -20,
+    10
+   ],
+   [
+    -10,
+    14.5
+   ]
+  ],
+  "right_xz": [
+   [
+    35.4,
+    -35.4
+   ],
+   [
+    36,
+    -27
+   ],
+   [
+    33,
+    -16
+   ],
+   [
+    26,
+    -4
+   ],
+   [
+    22,
+    8
+   ],
+   [
+    10,
+    14.5
+   ]
+  ],
+  "backstop": {
+   "behind_home": 8.0,
+   "half_width": 5.44,
+   "height": 3.2
+  }
+ },
+ "fielder_spots_xz": {
+  "P": [
+   0,
+   -13.5
+  ],
+  "C": [
+   0,
+   1.3
+  ],
+  "1B": [
+   13.1,
+   -17.1
+  ],
+  "2B": [
+   5.6,
+   -24.7
+  ],
+  "SS": [
+   -5.6,
+   -24.7
+  ],
+  "3B": [
+   -13.1,
+   -17.1
+  ],
+  "LF": [
+   -15.03,
+   -30.82
+  ],
+  "CF": [
+   -1.55,
+   -44.51
+  ],
+  "RF": [
+   18.15,
+   -38.93
+  ]
  }
 }

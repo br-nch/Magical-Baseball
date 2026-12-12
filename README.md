@@ -49,7 +49,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats + ability ids), `TeamData`, placeholder rosters.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
-- `scripts/stages/` - `Stage` base (bases, fence, fair/foul) and `ClassicPark`. New parks subclass `Stage`.
+- `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
 
 World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 48 m (lines) to 58 m (center).
