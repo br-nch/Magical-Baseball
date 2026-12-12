@@ -54,12 +54,19 @@ var pitch_cams_enabled := false
 var pitch_charging := false
 var pitch_hold := 0.0
 var charge_ring: MeshInstance3D
+var swing_charge_ring: MeshInstance3D
 ## Pitch charge: hold A and let go when the shrinking ring is smallest.
 const PITCH_TAP_MAX := 0.15        # shorter than this = a control pitch (tap)
 const PITCH_PERFECT_AT := 0.6      # seconds of holding for the tightest ring
 const PITCH_PERFECT_WINDOW := 0.05
 const PITCH_FALLOFF := 0.4         # seconds off the sweet spot until it's no faster than a control pitch
 const PITCH_AUTO_RELEASE := 1.3
+## Swing charge works the same way: hold A and let go (that's the swing) when
+## the ring closing on your swing ring is smallest. A tap is a slap swing.
+const SWING_TAP_MAX := 0.15
+const SWING_PERFECT_AT := 0.5
+const SWING_PERFECT_WINDOW := 0.06
+const SWING_FALLOFF := 0.4
 const LAYER_SWING_RING := 2
 const LAYER_AIM := 4
 const ALL_LAYERS := 0xFFFFF
@@ -88,9 +95,11 @@ var break_off := Vector2.ZERO
 var break_vel := Vector2.ZERO
 var cursor := Vector2(0, 0.8)
 var charging := false
-var charge := 0.0
+var charge_hold := 0.0       # seconds A has been held for this swing
+var charge_press_t := -1.0   # pitch_t when A went down (-1 = before the release)
 var swing_time := -1.0
 var swing_charged := false
+var swing_power := 0.0       # 0..1 charge timing quality (charged swings)
 var bunting := false
 var star_armed := false
 var plate_pos := Vector3.ZERO
@@ -186,6 +195,9 @@ func _build_markers() -> void:
 	charge_ring = _ring(1.0, 0.03, Color(1, 1, 1, 0.9))
 	charge_ring.layers = LAYER_AIM
 	charge_ring.visible = false
+	swing_charge_ring = _ring(1.0, 0.03, Color(1, 1, 1, 0.9))
+	swing_charge_ring.layers = LAYER_SWING_RING
+	swing_charge_ring.visible = false
 	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
 	control_ring.rotation = Vector3.ZERO
 	control_ring.top_level = true
@@ -298,9 +310,11 @@ func _begin_pitch() -> void:
 	aim = zone_center()
 	cursor = zone_center()
 	charging = false
-	charge = 0.0
+	charge_hold = 0.0
+	charge_press_t = -1.0
 	swing_time = -1.0
 	swing_charged = false
+	swing_power = 0.0
 	bunting = false
 	star_armed = false
 	arrived = false
@@ -333,6 +347,7 @@ func _begin_pitch() -> void:
 	_apply_pitch_views()
 	pitch_charging = false
 	charge_ring.visible = false
+	swing_charge_ring.visible = false
 	_show_markers(true)
 	control_ring.visible = false
 	hud.sub_label.text = ""
@@ -475,45 +490,73 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 	bunting = bat_in.is_held(InputFrame.B) and not charging
 	if bat_in.just(InputFrame.RB):
 		_use_power(batter_char())
-	if not in_flight:
-		if bat_in.just(InputFrame.Y):
-			if star_armed:
-				star_armed = false
-			elif state.stars[bat_team()] > 0:
-				star_armed = true
-				hud.flash(AbilityDB.star_swing_name(batter_char().star_swing_id) + " READY", Color(1, 0.9, 0.3), 1.0)
-			else:
-				hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
-		if bat_in.just(InputFrame.A) and not bunting:
-			charging = true
-			charge = 0.0
-		if charging:
-			charge = minf(1.0, charge + dt / 0.6)
-			if bat_in.let_go(InputFrame.A):
-				charging = false
-				charge = 0.0
-	else:
-		if charging:
-			charge = minf(1.0, charge + dt / 0.6)
-			if bat_in.let_go(InputFrame.A):
-				_swing(charge >= 0.5)
-		elif bat_in.just(InputFrame.A) and not bunting:
-			_swing(false)
+	if not in_flight and bat_in.just(InputFrame.Y):
+		if star_armed:
+			star_armed = false
+		elif state.stars[bat_team()] > 0:
+			star_armed = true
+			hud.flash(AbilityDB.star_swing_name(batter_char().star_swing_id) + " READY", Color(1, 0.9, 0.3), 1.0)
+		else:
+			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
+	# Same as the fastball: tap A for a slap swing, or hold A and let go when
+	# the closing ring is smallest for a full-power charged swing. Letting go
+	# swings, so the release has to be timed to the ball as well. Letting go
+	# before the pitch is thrown cancels.
+	if charging:
+		charge_hold += dt
+		if bat_in.let_go(InputFrame.A) or not bat_in.is_held(InputFrame.A):
+			charging = false
+			if in_flight:
+				_swing()
+			charge_hold = 0.0
+	elif bat_in.just(InputFrame.A) and not bunting:
+		charging = true
+		charge_hold = 0.0
+		charge_press_t = pitch_t if in_flight else -1.0
 
 
-func _swing(charged: bool) -> void:
-	swing_time = pitch_t
-	swing_charged = charged
+func _swing() -> void:
+	var tap := charge_hold < SWING_TAP_MAX
+	swing_charged = not tap
+	swing_power = 0.0 if tap else charge_quality(charge_hold, SWING_PERFECT_AT, SWING_PERFECT_WINDOW, SWING_FALLOFF)
+	# a slap swings on the press (the tap's release only confirms it)
+	swing_time = charge_press_t if tap and charge_press_t >= 0.0 else pitch_t
 	charging = false
-	batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
+	var late := pitch_t - swing_time
+	batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG + late, 1.0)
+	if swing_charged and swing_power >= 1.0:
+		hud.flash("PERFECT CHARGE!", Color(1.0, 0.85, 0.2), 0.7)
+	_log("SWING %s hold=%.2f power=%.2f" % ["charged" if swing_charged else "slap", charge_hold, swing_power])
+
+
+## 0..1 from how close a held button was let go to its sweet spot
+## (pitching fastball and charged swing share this).
+static func charge_quality(hold: float, perfect_at: float, window: float, falloff: float) -> float:
+	var off := absf(hold - perfect_at)
+	if off <= window:
+		return 1.0
+	return clampf(1.0 - (off - window) / falloff, 0.0, 0.95)
 
 
 ## 0..1 speed from how close the release was to the sweet spot.
 static func pitch_quality(hold: float) -> float:
-	var off := absf(hold - PITCH_PERFECT_AT)
-	if off <= PITCH_PERFECT_WINDOW:
-		return 1.0
-	return clampf(1.0 - (off - PITCH_PERFECT_WINDOW) / PITCH_FALLOFF, 0.0, 0.95)
+	return charge_quality(hold, PITCH_PERFECT_AT, PITCH_PERFECT_WINDOW, PITCH_FALLOFF)
+
+
+## The swing's charge ring closes onto the swing ring, then opens up again
+## if you hold too long (same as the pitcher's fastball ring).
+func _update_swing_charge_ring(show: bool, base_r: float) -> void:
+	swing_charge_ring.visible = show
+	if not show:
+		return
+	var off := absf(charge_hold - SWING_PERFECT_AT)
+	var r := base_r + 0.01 + maxf(0.0, off - SWING_PERFECT_WINDOW) * 1.1
+	swing_charge_ring.position = Vector3(cursor.x, cursor.y, 0.02)
+	var tm := swing_charge_ring.mesh as TorusMesh
+	tm.outer_radius = r
+	tm.inner_radius = r - 0.03
+	var hot := off <= SWING_PERFECT_WINDOW
+	(swing_charge_ring.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.2, 1.0) if hot else Color(1, 1, 1, 0.85)
 
 
 func _update_charge_ring() -> void:
@@ -647,7 +690,9 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	var launch := 14.0 + c.launch_bias() - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
 	launch = clampf(launch, -25.0, 75.0)
 	var speed := 12.0 + 13.6 * q
-	speed *= c.charge_power_mult() * 1.12 if swing_charged else c.slap_power_mult()
+	# a mistimed charge is barely harder than a slap (and still has the
+	# charged swing's smaller ring and window)
+	speed *= lerpf(c.slap_power_mult(), c.charge_power_mult() * 1.12, swing_power) if swing_charged else c.slap_power_mult()
 	var hit := {"speed": speed, "launch": launch, "spray": spray, "quality": q}
 	if star:
 		AbilityDB.apply_star_swing(c.star_swing_id, hit)
@@ -1278,10 +1323,12 @@ func _update_visuals() -> void:
 	if holder and ball.state == Ball.State.HELD:
 		ball.position = holder.hand_pos()
 	cursor_ring.position = Vector3(cursor.x, cursor.y, 0.02)
-	var reach_scale := 0.82 if charging and charge >= 0.5 else 1.0
+	var holding := charging and charge_hold >= SWING_TAP_MAX
+	var reach_scale := 0.82 if holding else 1.0
 	if star_armed:
 		reach_scale *= 1.25
 	cursor_ring.scale = Vector3.ONE * reach_scale * batter_char().contact_mult() if phase != Phase.INTRO else Vector3.ONE
+	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], 0.2 * cursor_ring.scale.x)
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:
 		camera.follow_point = ball.position
@@ -1330,8 +1377,7 @@ func _update_hud() -> void:
 		hud.batter_card.show_stats("%s  (%s, %s)" % [batter_char().display_name, "L" if batter_char().bats_left else "R", traj], batter_char(), CharacterData.GROUPS["Batting"] + ["speed"], bcol)
 		var pc := pitcher().character
 		hud.pitcher_card.show_stats("%s  (%d pitches)" % [pc.display_name, state.pitch_count[fld_team()]], pc, CharacterData.GROUPS["Pitching"], pcol)
-	hud.charge_bar.visible = charging and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]
-	hud.charge_bar.value = charge
+	hud.charge_bar.visible = false   # the closing ring around the swing ring shows the charge now
 	for p in 2:
 		var role := ""
 		var hint := ""
@@ -1340,7 +1386,7 @@ func _update_hud() -> void:
 			Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT:
 				if batting:
 					role = "BATTING"
-					hint = "Stick: move swing ring   A: swing (hold before pitch = charge)\nB (hold): bunt   Y: star swing   RB: power"
+					hint = "Stick: move swing ring   A: tap = slap swing, hold + let go on the small ring = charged swing\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
 					hint = "Stick: aim, then curve in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
