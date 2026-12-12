@@ -58,7 +58,7 @@ def materials():
         "board": ("2f4d3b", "noise", 2.0, 0.06), "trunk": ("5f4532", "planks", 1.0, 0.12),
         "leaf": ("4d7233", "noise", 2.0, 0.22), "leaf_b": ("66843a", "noise", 2.0, 0.22),
         "car": ("a8412f", "noise", 3.0, 0.05), "tire": ("26262a", "noise", 0.5, 0.1),
-        "asphalt": ("5c5a58", "noise", 3.0, 0.1), "flag": ("b0392f", "noise", 1.0, 0.05),
+        "asphalt": ("5c5a58", "noise", 3.0, 0.1), "flag_faded": ("9d5a4e", "noise", 0.8, 0.09), "flag_cloth": ("c9c2b0", "noise", 0.8, 0.07),
         "figure": ("3b5f9e", "noise", 1.0, 0.03), "figure_head": ("d8a986", "noise", 1.0, 0.03),
     }
     for name, (col, pattern, tile, amount) in specs.items():
@@ -355,22 +355,25 @@ def ground_height(x, y):
 
 
 def flag():
-    """A Canadian flag flying just behind the center-field fence."""
-    x, y, top, h = -15.0, 70.0, 9.0, 1.3
-    beam("flagpole", (x, y, 0), (x, y, top + 0.2), 0.11, 0.07, M["trim"], 6)
-    x0, zc = x + 0.15, top - h / 2
+    """A faded flag hung between the upstairs windows of a house past right field."""
+    t = 0.78
+    x, y = fence(t, -15)  # the house: see neighbourhood()
+    yaw = -t * math.pi / 4
+    c, sn = math.cos(yaw), math.sin(yaw)
 
-    def panel(name, pts, m, lift=0.0):
-        ob = mesh(name, [(x0 + u * h, y - lift, zc + v * h) for u, v in pts], [list(range(len(pts)))], M[m])
-        shade(ob, lambda co: 1.0)
+    def p(u, v, off=0.0):
+        ly = -3.06 - off
+        return (x + u * c - ly * sn, y + u * sn + ly * c, 4.2 + v)
 
-    for u0, u1, m in ((0, 0.5, "flag"), (0.5, 1.5, "chalk"), (1.5, 2.0, "flag")):
-        panel("flag_bar", [(u0, -0.5), (u1, -0.5), (u1, 0.5), (u0, 0.5)], m)
-    half = [(0.08, 0.28), (0.17, 0.32), (0.13, 0.07), (0.25, 0.18), (0.29, 0.10), (0.40, 0.12), (0.35, -0.03),
-            (0.41, -0.07), (0.18, -0.22), (0.21, -0.30), (0.025, -0.26), (0.025, -0.43)]
-    leaf = [(0, 0.44)] + half + [(-u, v) for u, v in reversed(half)]
-    for lift in (0.03, -0.03):
-        panel("flag_leaf", [(1.0 + u, v) for u, v in leaf], "flag", lift)
+    def cloth(pts, m, off):
+        mesh("flag", [p(u, v - 0.06 * abs(u), off) for u, v in pts], [list(range(len(pts)))], M[m])
+
+    cloth([(-0.8, -0.42), (-0.4, -0.45), (-0.4, 0.42), (-0.8, 0.42)], "flag_faded", 0.02)
+    cloth([(-0.4, -0.45), (0.4, -0.45), (0.4, 0.42), (-0.4, 0.42)], "flag_cloth", 0.02)
+    cloth([(0.4, -0.45), (0.8, -0.42), (0.8, 0.42), (0.4, 0.42)], "flag_faded", 0.02)
+    # only the suggestion of a leaf
+    cloth([(0, -0.24), (0.09, -0.08), (0.25, -0.04), (0.14, 0.07), (0, 0.27), (-0.14, 0.07), (-0.25, -0.04),
+           (-0.09, -0.08)], "flag_faded", 0.04)
 
 
 def scoreboard():
