@@ -1,0 +1,60 @@
+{
+ "units": "metres, Godot axes: +X first base, -Z center field",
+ "fence_corners_xz": [
+  [
+   -28.28,
+   -28.28
+  ],
+  [
+   -14.33,
+   -49.99
+  ],
+  [
+   -9.98,
+   -56.63
+  ],
+  [
+   0.0,
+   -58.0
+  ],
+  [
+   10.97,
+   -56.44
+  ],
+  [
+   21.35,
+   -52.85
+  ],
+  [
+   31.31,
+   -46.43
+  ],
+  [
+   35.36,
+   -35.36
+  ]
+ ],
+ "wall_height": 3.0,
+ "tall_wall": {
+  "height": 6.0,
+  "from_corner": 0,
+  "to_corner": 1
+ },
+ "flagpole": {
+  "xz": [
+   0.0,
+   -54.5
+  ],
+  "radius": 0.2,
+  "height": 12
+ },
+ "donut": {
+  "hole_center_xyz": [
+   25.23,
+   8.2,
+   -49.52
+  ],
+  "hole_radius": 1.85,
+  "tube_radius": 1.15
+ }
+}

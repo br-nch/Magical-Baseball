@@ -1,0 +1,158 @@
+"""Builds the sandlot, exports it as .glb and renders previews.
+
+Run:  blender -b --factory-startup -P art/fields/build_field.py
+Units are metres. Home plate is at the origin, +X is the first-base side and
+center field is Blender +Y, which the glTF export turns into Godot -Z.
+
+This file holds the playing field. kit.py has the mesh and texture helpers and
+sandlot.py has the walls, the gimmicks and everything beyond them.
+"""
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+import kit
+import sandlot
+from kit import box, flat, mesh, ngon
+
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+PREVIEWS = os.path.join(HERE, "previews")
+GLB = os.path.join(ROOT, "assets", "models", "fields", "sandlot.glb")
+
+scene = bpy.context.scene
+S = 1 / math.sqrt(2)
+D = 20.0 * S
+MOUND = 13.5
+M = sandlot.materials()
+
+# ground, mown in uneven stripes
+flat("ground", [(-110, -50), (110, -50), (110, 120), (-110, 120)], -0.02, M["rough"])
+for i in range(-9, 9):
+    x0, x1 = i * 4.5, (i + 1) * 4.5
+    flat("grass", [(x0, -9), (x1, -9), (x1, 68), (x0, 68)], -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
+
+arc = sorted({i / 30 * 2 - 1 for i in range(31)} | {deg / 45 for deg, _ in sandlot.CORNERS})
+flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) for t in reversed(arc)], 0.0, M["track"])
+
+# infield skin, hand-raked and a bit lopsided
+skin = [(0, -2.3), (15.6, 13.2), (14.6, 21.5), (9.5, 28.6), (3.5, 32.8), (-4.0, 33.4), (-10.5, 29.0),
+        (-15.0, 22.0), (-15.8, 13.4)]
+flat("infield_dirt", skin, 0.005, M["dirt"])
+flat("infield_grass", [(0, 2.9), (D - 1.8, D), (0, 2 * D - 1.8), (-D + 1.8, D)], 0.01, M["grass"])
+flat("home_circle", ngon(0, 0, 3.8, 10), 0.015, M["dirt"])
+
+# mound: two faceted tiers
+rings = [(2.8, 0.02), (1.8, 0.19), (0.8, 0.26)]
+n = 10
+verts = [(x, y, z) for r, z in rings for x, y in ngon(0, MOUND, r, n)]
+faces = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i)
+         for k in range(len(rings) - 1) for i in range(n)]
+faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
+mesh("mound", verts, faces, M["dirt"])
+box("rubber", (0, MOUND, 0.29), (0.7, 0.18, 0.06), M["chalk"])
+
+# chalk, bases, plate
+for sx, length in ((-1, sandlot.LEFT_POLE), (1, sandlot.RIGHT_POLE)):
+    end = length * S
+    box("foul_line", (sx * end / 2, end / 2, 0.025), (length, 0.11, 0.01), M["chalk"], math.atan2(1, sx))
+    for bx in (0.45, 1.65):
+        box("batbox", (sx * bx, 0.1, 0.026), (0.07, 1.9, 0.01), M["chalk"])
+    for by in (-0.85, 1.05):
+        box("batbox", (sx * 1.05, by, 0.026), (1.27, 0.07, 0.01), M["chalk"])
+for name, p in (("base_1", (D, D)), ("base_2", (0, 2 * D)), ("base_3", (-D, D))):
+    box(name, (*p, 0.07), (0.6, 0.6, 0.12), M["bag"], math.pi / 4)
+mesh("home_plate", [(x, y, 0.035) for x, y in ((-0.3, 0.2), (-0.3, 0), (0, -0.3), (0.3, 0), (0.3, 0.2))],
+     [(0, 1, 2, 3, 4)], M["chalk"])
+
+sandlot.build()
+for ob in scene.collection.objects:  # painted contact shadow where the track meets the wall
+    if ob.name.startswith("warning_track"):
+        kit.shade(ob, lambda co: 0.68 if math.hypot(co.x, co.y) > 46 and any(
+            (Vector((*sandlot.fence(t), 0)) - Vector((co.x, co.y, 0))).length < 0.5 for t in arc) else 1.0)
+kit.merge_by_material(keep=("base_", "home_plate", "flagpole", "left_wall", "rubber"))
+
+os.makedirs(PREVIEWS, exist_ok=True)
+os.makedirs(os.path.dirname(GLB), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", export_apply=True)
+
+# ---- preview only (not exported): 1.8 m stand-ins for scale, sun, cameras ----
+for x, y, z in ((0, MOUND, 0.3), (0.9, 0, 0), (0, -1.3, 0), (13, 16.5, 0), (6, 27, 0), (-6, 27, 0),
+                (-13, 16.5, 0), (-22, 38, 0), (0, 46, 0), (22, 38, 0)):
+    box("figure", (x, y, z + 0.65), (0.55, 0.35, 1.3), M["figure"])
+    box("figure_head", (x, y, z + 1.55), (0.42, 0.42, 0.45), M["figure_head"])
+
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sun.data.energy = 3.4
+sun.data.color = (1.0, 0.88, 0.68)  # late afternoon
+sun.rotation_euler = (math.radians(52), math.radians(-28), math.radians(-20))
+scene.collection.objects.link(sun)
+# a painted sky: warm horizon, deeper blue overhead, soft flat clouds
+W, H = 512, 256
+rng = np.random.default_rng(5)
+up = np.clip((np.arange(H) / H - 0.5) * 2, 0, 1)[:, None, None]
+sky = np.array([0.86, 0.85, 0.74]) * (1 - up ** 0.45) + np.array([0.33, 0.55, 0.83]) * up ** 0.45
+sky = np.repeat(sky, W, axis=1)
+n = sum(w * kit.smooth_noise(rng, c, W)[::2] for c, w in (((24, 8), 1.0), ((56, 20), 0.5), ((128, 48), 0.25)))
+cloud = np.clip((n - 0.2) * 1.8, 0, 1) * np.clip((up[:, 0, 0] - 0.02) * 9, 0, 1)[:, None]
+sky = sky * (1 - cloud[..., None]) + np.array([0.98, 0.95, 0.88]) * cloud[..., None]
+sky_img = kit._image("sandlot_sky", np.dstack([sky, np.ones((H, W))]))
+sky_img.filepath_raw, sky_img.file_format = os.path.join(os.path.dirname(GLB), "sandlot_sky.png"), "PNG"
+sky_img.save()
+
+world = bpy.data.worlds.new("sky")
+scene.world = world
+world.use_nodes = True
+nt = world.node_tree
+env = nt.nodes.new("ShaderNodeTexEnvironment")
+env.image = sky_img
+nt.links.new(env.outputs["Color"], nt.nodes["Background"].inputs["Color"])
+nt.nodes["Background"].inputs["Strength"].default_value = 0.9
+
+scene.render.engine = "BLENDER_EEVEE"
+scene.view_settings.view_transform = "Standard"
+scene.render.resolution_x, scene.render.resolution_y = 640, 360
+scene.eevee.taa_render_samples = 8
+scene.render.filter_size = 1.0
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+scene.collection.objects.link(cam)
+scene.camera = cam
+for name, pos, look, lens in (("overview", (0, -52, 44), (0, 24, 0), 32),
+                              ("batter_view", (0, -7, 3.4), (0, 16, 2.0), 26),
+                              ("left_field", (-6, 17, 4.5), (-27, 46, 2.5), 24),
+                              ("center_field", (4, 27, 5.0), (0, 60, 4.0), 24),
+                              ("donut", (7, 24, 3.2), (27, 52, 6.0), 24),
+                              ("shape", (0, 31, 205), (0, 31.01, 0), 50)):
+    if name == "shape":  # plan view, with the old round fence drawn in white for comparison
+        old = []
+        for i in range(41):
+            a = math.radians(i / 40 * 90 - 45)
+            r = 48 + 10 * math.cos(2 * a)
+            old.append((r * math.sin(a), r * math.cos(a), 9.0))
+        for i, (p0, p1) in enumerate(zip(old, old[1:])):
+            if i % 2 == 0:
+                kit.beam("old_fence", p0, p1, 0.25, 0.25, M["chalk"])
+    cam.location = pos
+    cam.rotation_euler = (Vector(look) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = lens
+    scene.render.filepath = os.path.join(PREVIEWS, name + ".png")
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(scene.render.filepath)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    big = px.reshape(h, w, 4).repeat(3, axis=0).repeat(3, axis=1)
+    big = (big + np.roll(big, 1, 0) + np.roll(big, 1, 1) + np.roll(big, (1, 1), (0, 1))) / 4  # soft upscale
+    out = bpy.data.images.new(name + "_big", w * 3, h * 3)
+    out.pixels.foreach_set(big.ravel())
+    out.filepath_raw, out.file_format = scene.render.filepath, "PNG"
+    out.save()
