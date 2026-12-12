@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"lou"
+display_name = "Lou"
+number = 28
+placeholder = true
+slap_power = 3
+charge_power = 2
+contact = 6
+bunting = 4
+velocity = 4
+control = 9
+changeup = 8
+stamina = 6
+speed = 3
+arm = 5
+glove = 5
+reach = 5
+sure_hands = 5
+bats = 0
+throws_left = false
+trajectory = 2
+hit_direction = 1
+spread = 2
+skin_color = Color(0.55, 0.38, 0.26, 1)
+model_scale = 1.07

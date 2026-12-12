@@ -28,9 +28,15 @@ static func special_pitch(id: StringName) -> Dictionary:
 	return {"name": "SPECIAL", "duration": 0.6, "break_accel": 3.0, "arc": 0.1, "wobble_amp": 0.0, "wobble_freq": 0.0}
 
 
+## Powers named in character files but not built yet (no warning for these).
+const PLANNED_POWERS := [&"tongue_grab"]
+
+
 static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
+	if id in PLANNED_POWERS:
+		return null
 	push_warning("Unknown power id %s" % id)
 	return null

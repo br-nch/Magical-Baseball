@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"dale"
+display_name = "Dale"
+number = 8
+placeholder = true
+slap_power = 7
+charge_power = 2
+contact = 6
+bunting = 9
+velocity = 4
+control = 5
+changeup = 4
+stamina = 5
+speed = 10
+arm = 4
+glove = 5
+reach = 3
+sure_hands = 3
+bats = 0
+throws_left = true
+trajectory = 0
+hit_direction = 2
+spread = 1
+skin_color = Color(0.9, 0.72, 0.55, 1)
+model_scale = 1.01

@@ -1,4 +1,4 @@
-﻿class_name StatLab
+class_name StatLab
 extends CanvasLayer
 ## F1 (or the controller's Back/View button): pause and drag stat sliders for
 ## the current batter, pitcher and fielder. Changes take effect right away.
@@ -81,7 +81,8 @@ func _add_tab(title: String, c: CharacterData) -> void:
 	scroll.add_child(grid)
 	for group in CharacterData.GROUPS.keys():
 		var g := Label.new()
-		g.text = group.to_upper()
+		var rk: String = group.to_lower()
+		g.text = "%s  %.1f stars" % [group.to_upper(), c.stars(rk)] if CharacterData.RATINGS.has(rk) else group.to_upper()
 		g.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 		grid.add_child(g)
 		grid.add_child(Control.new())
@@ -105,13 +106,28 @@ func _add_tab(title: String, c: CharacterData) -> void:
 			s.value_changed.connect(func(x: float) -> void:
 				c.set_stat(key, int(x))
 				val.text = str(int(x)))
-	var tl := Label.new()
-	tl.text = "Trajectory"
-	grid.add_child(tl)
+	var prof := Label.new()
+	prof.text = "PROFILE"
+	prof.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	grid.add_child(prof)
+	grid.add_child(Control.new())
+	grid.add_child(Control.new())
+	_add_choice(grid, c, "Bats", "bats", CharacterData.BATS_NAMES)
+	_add_choice(grid, c, "Throws", "throws_left", ["Right", "Left"])
+	_add_choice(grid, c, "Hit height", "trajectory", CharacterData.TRAJECTORY_NAMES)
+	_add_choice(grid, c, "Hit direction", "hit_direction", CharacterData.DIRECTION_NAMES)
+	_add_choice(grid, c, "Spread", "spread", CharacterData.SPREAD_NAMES)
+
+
+func _add_choice(grid: GridContainer, c: CharacterData, label: String, key: String, names: Array) -> void:
+	var l := Label.new()
+	l.text = label
+	grid.add_child(l)
 	var ob := OptionButton.new()
-	for t in ["Low (grounders)", "Medium", "High (fly balls)"]:
-		ob.add_item(t)
-	ob.selected = c.trajectory
-	ob.item_selected.connect(func(i: int) -> void: c.trajectory = i as CharacterData.Trajectory)
+	for n in names:
+		ob.add_item(n)
+	ob.selected = int(c.get(key))
+	ob.item_selected.connect(func(i: int) -> void:
+		c.set(key, bool(i) if key == "throws_left" else i))
 	grid.add_child(ob)
 	grid.add_child(Control.new())

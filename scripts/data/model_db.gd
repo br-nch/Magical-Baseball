@@ -17,9 +17,15 @@ static func scene_path(model_id: String) -> String:
 	return "res://assets/models/characters/%s.glb" % model_id
 
 
-## A character's own bat (characters/<id>_bat.glb) if the art has one,
+## The bat named in the character file (characters/<bat_id>.glb), else the
+## model's own bat (characters/<model_id>_bat.glb) if the art has one,
 ## otherwise the standard bat. Same origin and axis, so it goes on bat_socket.
-static func bat_scene_path(model_id: String) -> String:
+static func bat_scene_path(model_id: String, bat_id := "") -> String:
+	if bat_id != "":
+		var named := "res://assets/models/characters/%s.glb" % bat_id
+		if ResourceLoader.exists(named):
+			return named
+		push_warning("No bat model %s" % named)
 	if model_id != "" and model_id != "player":
 		var own := "res://assets/models/characters/%s_bat.glb" % model_id
 		if ResourceLoader.exists(own):

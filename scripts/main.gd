@@ -1,10 +1,11 @@
-﻿extends Node3D
+extends Node3D
 ## Boot: main menu over a CPU-vs-CPU attract game, then the chosen mode.
 ##
 ## Command-line options (after `--`):
 ##   --bots           CPU vs CPU, skip the menu
-##   --p2cpu          you vs CPU, skip the menu
-##   --2p             two players, skip the menu
+##   --p2cpu          you vs CPU, skip the menu and character select
+##   --2p             two players, skip the menu and character select
+##   --select=cpu|2p  straight to character select
 ##   --tutorial       straight to the tutorial (the controls card)
 ##   --menu=options   open the menu on the options page
 ##   --log            print play-by-play to stdout
@@ -16,6 +17,7 @@
 var match_node: MatchController
 var menu: MainMenu
 var tutorial: Tutorial
+var select: CharacterSelect
 var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var opts := {}
 var settings := {}
@@ -35,9 +37,11 @@ func _ready() -> void:
 	if opts.has("bots"):
 		_start_game("bots")
 	elif opts.has("p2cpu"):
-		_launch("cpu")
+		_start_game("cpu")
 	elif opts.has("2p"):
-		_launch("2p")
+		_start_game("2p")
+	elif opts.has("select"):
+		_show_select(opts["select"])
 	elif opts.has("tutorial"):
 		_launch("tutorial")
 	else:
@@ -51,7 +55,7 @@ func _launch(id: String) -> void:
 	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
 	match id:
 		"cpu", "2p":
-			_start_game(id)
+			_show_select(id)
 		"tutorial":
 			_start_tutorial()
 		"draft":
@@ -62,15 +66,39 @@ func _launch(id: String) -> void:
 			get_tree().quit()
 
 
+## Character select over the attract game, then the game with those lineups.
+func _show_select(mode: String) -> void:
+	_close_menu()
+	_start_game("attract")
+	select = CharacterSelect.new(mode == "cpu")
+	add_child(select)
+	select.done.connect(func(away: TeamData, home: TeamData) -> void:
+		_close_select()
+		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_start_game(mode, away, home))
+	select.back.connect(func() -> void:
+		_close_select()
+		_show_menu())
+
+
+func _close_select() -> void:
+	if select:
+		select.queue_free()
+		select = null
+
+
 func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> void:
 	_end_tutorial()
 	if match_node:
 		match_node.queue_free()
+	var picked := away != null
 	if away == null:
-		away = RosterFactory.generic_team("Thunder Socks", "SOX", Color(0.86, 0.22, 0.2), Color(0.98, 0.95, 0.88), 11)
+		var t: Dictionary = GameModes.TEAMS[0]
+		away = RosterFactory.generic_team(t.name, t.short, t.primary, t.secondary, 11)
 	if home == null:
-		home = RosterFactory.generic_team("Moon Pickles", "PKL", Color(0.22, 0.5, 0.28), Color(0.95, 0.9, 0.4), 22)
-	if settings.test_chars or opts.has("testchars"):
+		var t: Dictionary = GameModes.TEAMS[1]
+		home = RosterFactory.generic_team(t.name, t.short, t.primary, t.secondary, 22)
+	if not picked and (settings.test_chars or opts.has("testchars")):
 		RosterFactory.add_test_characters(away)
 		RosterFactory.add_test_characters(home)
 	var sources: Array[InputSource] = []
@@ -104,7 +132,10 @@ func _start_tutorial() -> void:
 	_start_game("attract")
 	tutorial = Tutorial.new()
 	add_child(tutorial)
-	tutorial.play.connect(_launch.bind("cpu"))
+	# the practice game skips character select
+	tutorial.play.connect(func() -> void:
+		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_start_game("cpu"))
 	tutorial.back.connect(_show_menu)
 
 

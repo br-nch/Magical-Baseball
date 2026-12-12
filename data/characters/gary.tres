@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"gary"
+display_name = "Gary"
+number = 42
+placeholder = true
+slap_power = 4
+charge_power = 9
+contact = 5
+bunting = 1
+velocity = 3
+control = 4
+changeup = 3
+stamina = 4
+speed = 4
+arm = 5
+glove = 5
+reach = 5
+sure_hands = 3
+bats = 1
+throws_left = false
+trajectory = 2
+hit_direction = 0
+spread = 0
+skin_color = Color(0.98, 0.84, 0.7, 1)
+model_scale = 1.01
