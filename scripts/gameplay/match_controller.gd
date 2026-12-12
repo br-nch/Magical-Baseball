@@ -29,7 +29,7 @@ const PATH_DT := 0.05
 const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const ON_BASE := 0.35
-const THROW_SPEED := 22.0
+const THROW_SPEED := 20.5
 const INFIELD_DEPTH := 21.0
 const INFIELD_FLY_MAX_DIST := 30.0   # lands no deeper than the infielders can drift
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
@@ -1373,34 +1373,46 @@ func default_throw_base() -> int:
 	return best
 
 
-## True when nobody can be at base b in time to take a throw, but the fielder
-## holding the ball can get there first: then he runs it over instead of
-## throwing to an empty bag.
-func _should_run_it(b: int) -> bool:
+## Whoever can get to base b first, the ball holder included.
+func _cover_man(b: int, skip: Fielder = null) -> Fielder:
 	var bp := base_pos(b)
-	var hd := _flat_dist(holder.position, bp)
-	var receiver: Fielder = coverage.get(b)
-	if receiver == null or receiver == holder:
-		receiver = null
-		var best := INF
-		for f in fielders:
-			if f != holder and _flat_dist(f.position, bp) < best:
-				best = _flat_dist(f.position, bp)
-				receiver = f
-	if receiver == null:
-		return true
-	var recv_t := maxf(0.0, _flat_dist(receiver.position, bp) - BASE_TOUCH) / receiver.speed
-	var throw_t := hd / (THROW_SPEED * holder.character.arm_mult())
-	var run_t := maxf(0.0, hd - BASE_TOUCH) / holder.speed
-	return recv_t > throw_t + 0.35 and run_t < recv_t
+	var best: Fielder = null
+	var best_t := INF
+	for f in fielders:
+		if f == skip:
+			continue
+		var t := maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.speed
+		if t < best_t:
+			best_t = t
+			best = f
+	return best
 
 
+## The ball holder is closest to covering base b himself: he runs it there.
+func _should_run_it(b: int) -> bool:
+	return _cover_man(b) == holder
+
+
+## Throws to the fielder closest to covering base b, leading him to where he
+## will be on his way to the bag when the ball gets there.
 func _throw_to(b: int) -> void:
 	run_to_base = -1
 	var from := holder.hand_pos()
-	var to := base_pos(b) + Vector3(0, 1.2, 0)
-	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var spd := THROW_SPEED * holder.character.arm_mult()
+	throw_target = b
+	throw_receiver = _cover_man(b, holder)
+	var bp := base_pos(b)
+	var aim := bp
+	if throw_receiver:
+		var rp := throw_receiver.position
+		var to_base := Vector3(bp.x - rp.x, 0, bp.z - rp.z)
+		var left := maxf(0.0, to_base.length() - 0.3)
+		aim = rp
+		for i in 3:
+			var t_arrive := maxf(_flat_dist(from, aim) / spd, 0.15)
+			aim = rp + to_base.normalized() * minf(left, throw_receiver.speed * t_arrive) if left > 0.0 else rp
+	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
+	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var t := maxf(flat.length() / spd, 0.15)
 	var v := flat / t
 	v.y = (to.y - from.y) / t + 0.5 * Ball.GRAVITY * t
@@ -1408,25 +1420,13 @@ func _throw_to(b: int) -> void:
 	holder.no_catch_time = 0.4
 	holder.figure.face(flat)
 	holder.figure.play("throw", 0.2)
-	throw_target = b
-	throw_receiver = coverage.get(b)
-	if throw_receiver == null or throw_receiver == holder:
-		throw_receiver = null
-		var best_d := INF
-		for f in fielders:
-			if f == holder:
-				continue
-			var d := _flat_dist(f.position, base_pos(b))
-			if d < best_d:
-				best_d = d
-				throw_receiver = f
 	holder = null
 	throw_bases.clear()
 	for r in runners:
 		if r.live():
 			throw_bases[r] = r.base_from
 	ball.launch(from, v)
-	_log("throw to %d" % b)
+	_log("throw to %d (%s)" % [b, throw_receiver.pos_name if throw_receiver else "-"])
 
 
 func _move_runner(r: Runner, dt: float) -> void:

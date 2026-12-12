@@ -167,6 +167,20 @@ func _run() -> void:
 	(m.fielder_by_pos["P"] as Fielder).position = m.stage.mound_position()
 	_check("first baseman runs it to the bag instead of throwing", m._should_run_it(1))
 
+	# a throw goes to the man closest to covering, led toward the bag
+	_set_situation([-1, -1, -1], 0)
+	_hit(15.0, -5.0, -20.0)
+	m.ball.has_bounced = true
+	var ss: Fielder = m.fielder_by_pos["SS"]
+	m._on_catch(ss)
+	f1 = m.fielder_by_pos["1B"]
+	f1.position = m.base_pos(1) + Vector3(-6, 0, -4)   # pulled off the bag
+	m._throw_to(1)
+	_check("throw goes to the closest cover man", m.throw_receiver == f1, m.throw_receiver.pos_name)
+	var to_bag := m.base_pos(1) - ss.position
+	var ang := rad_to_deg(Vector2(m.ball.vel.x, m.ball.vel.z).angle_to(Vector2(to_bag.x, to_bag.z)))
+	_check("throw is led toward him, not at the empty bag", absf(ang) > 0.5, "%.1f deg off the bag" % ang)
+
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))
 	_check("fielder clamped inside the foul boundary", Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), m.stage.play_area), str(p))
