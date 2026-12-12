@@ -1182,12 +1182,19 @@ func _home_run() -> void:
 			runs += 1
 			r.scored = true
 			r.visible = false
+	var bonus := stage.home_run_bonus(ball)
+	runs += bonus
 	_score_runs(runs)
 	state.bases = [-1, -1, -1]
 	_batter_done()
 	ball.visible = false
-	hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
-	hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
+	if bonus > 0:
+		hud.flash("THROUGH THE DONUT", Color(1, 0.85, 0.15), 3.0)
+		hud.sub_label.text = "%d run%s (+%d)" % [runs, "" if runs == 1 else "s", bonus]
+		_log("through the donut, +%d" % bonus)
+	else:
+		hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
+		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
 	_log("HOME RUN, %d runs" % runs)
 	_log("AB_RESULT HR base=4")
 	_finish_play(3.0)

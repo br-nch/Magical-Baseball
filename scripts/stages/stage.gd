@@ -113,6 +113,11 @@ func collide_obstacles(ball: Ball) -> bool:
 	return hit
 
 
+## Extra runs a home run earns on its way out (e.g. through the sandlot donut).
+func home_run_bonus(_ball: Ball) -> int:
+	return 0
+
+
 func fielder_spots() -> Dictionary:
 	var b1 := base_position(1)
 	var b2 := base_position(2)
