@@ -67,7 +67,7 @@ def build_mesh():
         {"c": (0, 0, 1.085), "r": (0.082, 0.076), "w": {"head": .7, "chest": .3}, "m": skin},
     ], pants, segments=18, power=0.9)
     # Button placket down the jersey.
-    for z, y in ((0.74, -0.138), (0.81, -0.147), (0.88, -0.145), (0.95, -0.138)):
+    for z, y in ((0.74, -0.148), (0.81, -0.158), (0.88, -0.156), (0.95, -0.146)):
         b.box((0, y, z), (0.022, 0.012, 0.022), trim, sw if z < 0.85 else cw)
 
     for s, side in ((1, "L"), (-1, "R")):
@@ -124,15 +124,13 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
     # Pear-shaped head: wide jaw, rounder crown.
     first_head_face = len(b.faces)
     b.loft([
-        {"c": (0, -0.015, 1.070), "r": (0.085, 0.080), "w": w},
-        {"c": (0, -0.022, 1.095), "r": (0.185, 0.165), "w": w},
-        {"c": (0, -0.020, 1.150), "r": (0.248, 0.222), "w": w},
-        {"c": (0, -0.012, 1.230), "r": (0.262, 0.240), "w": w},
-        {"c": (0, -0.004, 1.320), "r": (0.248, 0.238), "w": w},
-        {"c": (0, 0.004, 1.400), "r": (0.232, 0.228), "w": w},
-        {"c": (0, 0.008, 1.470), "r": (0.185, 0.185), "w": w},
+        {"c": (0, -0.030, 1.072), "r": (0.075, 0.095), "w": w},
+        {"c": (0, -0.026, 1.130), "r": (0.200, 0.222), "w": w},
+        {"c": (0, -0.014, 1.220), "r": (0.268, 0.242), "w": w},
+        {"c": (0, -0.002, 1.370), "r": (0.248, 0.244), "w": w},
+        {"c": (0, 0.008, 1.470), "r": (0.180, 0.185), "w": w},
         {"c": (0, 0.010, 1.515), "r": (0.095, 0.095), "w": w},
-    ], skin, segments=18, power=0.9)
+    ], skin, segments=18, power=1.35)
     paint_face(b, first_head_face)
     for s in (1, -1):
         # Ears.
@@ -141,47 +139,35 @@ def head_mesh(b, skin, skin_dark, white, dark, hair, mouth, jersey, trim):
         # Sideburns.
         b.ball((s * 0.232, -0.045, 1.300), (0.030, 0.050, 0.085), hair, 10, 7, w)
     # Wedge nose: four flat triangles, the classic low-poly profile.
-    top, tip = (0, -0.222, 1.232), (0, -0.292, 1.180)
-    left, right, under = (0.045, -0.222, 1.172), (-0.045, -0.222, 1.172), (0, -0.222, 1.158)
+    top, tip = (0, -0.248, 1.232), (0, -0.318, 1.180)
+    left, right, under = (0.045, -0.248, 1.172), (-0.045, -0.248, 1.172), (0, -0.248, 1.158)
     for tri in ((top, tip, left), (top, right, tip), (left, tip, under), (tip, right, under)):
         b.poly(tri, skin_dark, w)
     # Hair around the back.
     b.ball((0, 0.075, 1.290), (0.245, 0.185, 0.175), hair, 20, 12, w)
     # Cap: crown, brim, button.
     crown = [
-        {"c": (0, 0.012, 1.385), "r": (0.262, 0.262), "w": w},
-        {"c": (0, 0.012, 1.425), "r": (0.266, 0.268), "w": w},
-        {"c": (0, 0.014, 1.500), "r": (0.230, 0.232), "w": w},
-        {"c": (0, 0.018, 1.555), "r": (0.160, 0.162), "w": w},
-        {"c": (0, 0.022, 1.585), "r": (0.060, 0.060), "w": w},
+        {"c": (0, 0.012, 1.385), "r": (0.268, 0.268), "w": w},
+        {"c": (0, 0.012, 1.495), "r": (0.252, 0.254), "w": w},
+        {"c": (0, 0.020, 1.580), "r": (0.150, 0.150), "w": w},
     ]
-    b.loft(crown, jersey, segments=18, power=0.9)
-    b.ball((0, 0.022, 1.590), (0.030, 0.030, 0.018), trim, 10, 6, w)
-    n = 6
-    top, bot = [], []
-    for ring, z in ((top, 1.418), (bot, 1.398)):
-        outer, inner = [], []
-        for i in range(n + 1):
-            a = math.radians(-62 + 124 * i / n)
-            droop = 0.035 * (math.sin(a) / math.sin(math.radians(62))) ** 2
-            reach = 0.135 * max(math.cos(a * 1.25), 0) ** 0.5 + 0.012
-            inner.append(b.vert((0.255 * math.sin(a), 0.012 - 0.255 * math.cos(a), z), w))
-            outer.append(b.vert(((0.262 + reach * 0.45) * math.sin(a),
-                                 0.012 - (0.262 + reach) * math.cos(a), z + 0.02 - droop), w))
-        ring.extend((inner, outer))
-    for i in range(n):
-        b.face((top[0][i], top[1][i], top[1][i + 1], top[0][i + 1]), jersey)
-        b.face((bot[0][i], bot[0][i + 1], bot[1][i + 1], bot[1][i]), trim)
-        b.face((top[1][i], bot[1][i], bot[1][i + 1], top[1][i + 1]), jersey)
-    b.face((top[0][0], bot[0][0], bot[1][0], top[1][0]), jersey)
-    b.face((top[0][n], top[1][n], bot[1][n], bot[0][n]), jersey)
+    b.loft(crown, jersey, segments=18, power=1.25)
+    b.ball((0, 0.020, 1.585), (0.030, 0.030, 0.018), trim, 10, 6, w)
+    y0, y1 = -0.225, -0.385
+    top = [(-0.215, y0, 1.425), (0.215, y0, 1.425), (0.165, y1, 1.405), (-0.165, y1, 1.405)]
+    bot = [(x, y, z - 0.022) for x, y, z in top]
+    b.poly(top[::-1], jersey, w)
+    b.poly(bot, trim, w)
+    for i in range(4):
+        j = (i + 1) % 4
+        b.poly((top[i], top[j], bot[j], bot[i]), jersey, w)
     # Cap emblem: a four-point sparkle for the "magical" league.
     star = []
     for i in range(8):
         a = math.pi / 2 + i * math.pi / 4
         r = 0.055 if i % 2 == 0 else 0.018
         x, z = r * math.cos(a), 1.492 + r * math.sin(a)
-        star.append((x, -0.214 - (1.50 - z) * 0.47, z))
+        star.append((x, -0.256 - (1.495 - z) * 0.11 + max(z - 1.495, 0) * 1.15, z))
     b.poly(star, trim, w)
 
 
@@ -575,6 +561,7 @@ def build_bat():
     wood = mat("BatWood", "c8904f", 0.45)
     wrap = mat("BatWrap", "31405c", 0.7)
     b = Builder()
+    b.boxy = 1.0
     # Origin is between the hands; length runs along +Z.
     b.loft([
         {"c": (0, 0, -0.115), "r": 0.036},
@@ -617,6 +604,7 @@ def build_ball():
     hide = mat("BallHide", "f7f3e8", 0.5)
     seam = mat("BallSeam", "c4302b", 0.6)
     b = Builder()
+    b.boxy = 1.0
     r = 0.075
     b.ball((0, 0, 0), (r, r, r), hide, 20, 14)
     # The classic tennis-ball curve, raised slightly above the hide.
