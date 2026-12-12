@@ -1,4 +1,4 @@
-"""Exports the character pixel icons to assets/icons/<id>.png (32x32).
+"""Exports the character pixel icons to assets/icons/<id>.png (24x24).
 Run from the repo root: python tools/icons/export.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
