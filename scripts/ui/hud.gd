@@ -10,6 +10,8 @@ var sub_label: Label
 var hint_labels: Array[Label] = []
 var diamond: BaseDiamond
 var charge_bar: ProgressBar
+var batter_card: StatCard
+var pitcher_card: StatCard
 var _msg_time := 0.0
 
 
@@ -44,6 +46,13 @@ func _ready() -> void:
 	charge_bar.visible = false
 	root.add_child(charge_bar)
 	_place(charge_bar, 0.5, 1, 0.5, 1, -120, -140, 120, -120)
+
+	batter_card = StatCard.new()
+	root.add_child(batter_card)
+	_place(batter_card, 0, 0, 0, 0, 20, 150, 250, 256)
+	pitcher_card = StatCard.new()
+	root.add_child(pitcher_card)
+	_place(pitcher_card, 1, 0, 1, 0, -250, 160, -20, 266)
 
 	for i in 2:
 		var l := _label(root, 16, Vector2.ZERO)

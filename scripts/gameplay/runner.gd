@@ -13,7 +13,7 @@ var forced := false
 var must_retag := false
 var out := false
 var scored := false
-var speed := 6.6
+var speed := 6.2
 var figure: PlayerFigure
 
 
@@ -23,7 +23,7 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 	start_base = base
 	base_from = base
 	heading = base
-	speed = 6.6 * c.speed
+	speed = 6.2 * c.speed_mult()
 	position = pos
 	figure = PlayerFigure.new()
 	add_child(figure)

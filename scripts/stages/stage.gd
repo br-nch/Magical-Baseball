@@ -1,4 +1,4 @@
-class_name Stage
+﻿class_name Stage
 extends Node3D
 ## Base class for a ballpark. Gameplay only asks a stage for geometry
 ## (bases, fence, fair/foul), so crazy stages can override any of it.
@@ -57,9 +57,9 @@ func fielder_spots() -> Dictionary:
 		"2B": (b1 + b2) * 0.5 + Vector3(-1.5, 0, -3.5),
 		"SS": (b3 + b2) * 0.5 + Vector3(1.5, 0, -3.5),
 		"3B": b3 + Vector3(1.0, 0, -3.0),
-		"LF": Vector3(-20, 0, -38),
-		"CF": Vector3(0, 0, -45),
-		"RF": Vector3(20, 0, -38),
+		"LF": Vector3(-21, 0, -43),
+		"CF": Vector3(0, 0, -50),
+		"RF": Vector3(21, 0, -43),
 	}
 
 

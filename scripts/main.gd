@@ -1,4 +1,4 @@
-extends Node3D
+﻿extends Node3D
 ## Boot: title screen over a CPU-vs-CPU attract game, then a real game.
 ##
 ## Command-line options (after `--`):
@@ -15,12 +15,15 @@ var title: CanvasLayer
 var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var opts := {}
 var in_title := true
+var stat_lab: StatLab
 var _shot_timer := 0.0
 var _shot_n := 0
 var _elapsed := 0.0
 
 
 func _ready() -> void:
+	stat_lab = StatLab.new()
+	add_child(stat_lab)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -55,6 +58,8 @@ func _start_game(mode: String) -> void:
 	if mode == "bots" and opts.has("quit-after"):
 		match_node.game_finished.connect(func() -> void: get_tree().quit())
 	add_child(match_node)
+	stat_lab.close()
+	stat_lab.match_node = match_node
 	if mode == "attract":
 		match_node.hud.visible = false
 
@@ -103,6 +108,9 @@ func _show_title() -> void:
 
 func _physics_process(dt: float) -> void:
 	_elapsed += dt
+	if opts.has("statlab") and _elapsed > float(opts["statlab"]) and not stat_lab.is_open:
+		opts.erase("statlab")
+		stat_lab.open()
 	if opts.has("quit-after") and _elapsed > float(opts["quit-after"]):
 		get_tree().quit()
 	if in_title and title:

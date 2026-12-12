@@ -1,4 +1,4 @@
-class_name PitchTypes
+﻿class_name PitchTypes
 extends RefCounted
 ## duration: seconds from release to the plate.
 ## break_accel: how hard the pitcher can curve it with the stick in flight.
@@ -11,13 +11,22 @@ const TABLE := {
 }
 
 
-static func make(kind: String, pitcher: CharacterData) -> Dictionary:
+## fatigue = pitches thrown past the pitcher's stamina.
+static func make(kind: String, pitcher: CharacterData, fatigue := 0) -> Dictionary:
 	var p: Dictionary
 	if kind == "special":
 		p = AbilityDB.special_pitch(pitcher.special_pitch_id).duplicate()
 	else:
 		p = TABLE[kind].duplicate()
 	p.kind = kind
-	p.duration = p.duration / pitcher.pitch_speed
-	p.break_accel = p.break_accel * pitcher.pitch_control
+	if kind == "fastball":
+		p.duration = p.duration / pitcher.fastball_mult()
+	elif kind == "changeup":
+		p.duration = p.duration * pitcher.changeup_mult()
+	else:
+		p.duration = p.duration / lerpf(1.0, pitcher.fastball_mult(), 0.4)
+	p.break_accel = p.break_accel * pitcher.curve_mult()
+	var tired := minf(fatigue * 0.006, 0.3)
+	p.duration = p.duration * (1.0 + tired)
+	p.break_accel = p.break_accel * (1.0 - tired)
 	return p

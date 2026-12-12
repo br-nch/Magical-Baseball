@@ -6,7 +6,7 @@ var pos_name := ""
 var home_spot := Vector3.ZERO
 var has_ball := false
 var no_catch_time := 0.0
-var speed := 5.6
+var speed := 5.4
 var figure: PlayerFigure
 var last_speed := 0.0
 
@@ -15,7 +15,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	character = c
 	pos_name = pos
 	home_spot = spot
-	speed = 5.6 * c.speed
+	speed = 5.4 * c.speed_mult()
 	name = "Fielder_" + pos
 	figure = PlayerFigure.new()
 	add_child(figure)
@@ -24,6 +24,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 
 
 func reset_position() -> void:
+	speed = 5.4 * character.speed_mult()
 	position = home_spot
 	has_ball = false
 	no_catch_time = 0.0
@@ -39,8 +40,9 @@ func move_dir(dir: Vector3, dt: float) -> void:
 	dir.y = 0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	position += dir * speed * dt
-	last_speed = dir.length() * speed
+	var s := speed_toward(dir)
+	position += dir * s * dt
+	last_speed = dir.length() * s
 	if dir.length() > 0.1:
 		figure.face(dir)
 	figure.locomotion(last_speed)
@@ -53,11 +55,21 @@ func move_to(p: Vector3, dt: float) -> void:
 		last_speed = 0.0
 		figure.locomotion(0.0)
 		return
-	var step := minf(d.length(), speed * dt)
+	var step := minf(d.length(), speed_toward(d) * dt)
 	position += d.normalized() * step
 	last_speed = step / dt
 	figure.face(d)
 	figure.locomotion(last_speed)
+
+
+## Running back (away from home plate) is slower than running in, like Statcast shows.
+func speed_toward(dir: Vector3) -> float:
+	var out := Vector3(position.x, 0, position.z)
+	if out.length() < 1.0 or dir.length() < 0.01:
+		return speed
+	var away := maxf(0.0, dir.normalized().dot(out.normalized()))
+	var back_mult := 0.9 if pos_name in ["LF", "CF", "RF"] else 0.6
+	return speed * lerpf(1.0, back_mult, away)
 
 
 func hand_pos() -> Vector3:

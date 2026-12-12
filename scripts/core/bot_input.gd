@@ -14,6 +14,8 @@ var _curve := 0.0
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
+var _reaction := 0.4
+var _route_err := Vector3.ZERO
 
 
 func _init(team_index: int, seed_value := 0) -> void:
@@ -63,11 +65,12 @@ func poll(m) -> InputFrame:
 							f.stick = Vector2(bp.x - c.position.x, -(bp.z - c.position.z)).normalized()
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
-					if c != m.throw_receiver and m.play_time > 0.25:
-						var t: Vector3 = m.ball_target_point()
+					if c != m.throw_receiver and m.play_time > _reaction:
+						var info: Array = m.intercept(c)
+						var t: Vector3 = info[1] + _route_err * clampf(float(info[0]) / 1.2, 0.0, 1.0)
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
-							f.stick = d.normalized()
+							f.stick = d.normalized() * 0.95
 			elif batting:
 				# send runners on a hit to the deep outfield
 				var far := Vector2(m.ball.position.x, m.ball.position.z).length() > 24.0
@@ -90,6 +93,9 @@ func _on_phase(m) -> void:
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.B, InputFrame.X][rng.randi_range(0, 3)]
 			_aim_goal = Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(0.45, 1.15))
 			_curve = rng.randf_range(-0.6, 0.6)
+		MatchController.Phase.IN_PLAY:
+			_reaction = rng.randf_range(0.3, 0.6)
+			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 		MatchController.Phase.PITCH_FLIGHT:
 			var dur: float = m.pitch.duration
 			_swing_at = dur - MatchController.SWING_LAG + rng.randf_range(-0.09, 0.09)

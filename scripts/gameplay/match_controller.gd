@@ -26,11 +26,12 @@ const WINDUP_TIME := 0.6
 const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
 const SWING_CONTACT_AT := 0.30   # in the "swing" animation
 const CATCH_RADIUS := 1.1
-const CATCH_HEIGHT := 2.4
+const CATCH_HEIGHT := 1.95
+const PATH_DT := 0.05
 const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const ON_BASE := 0.35
-const THROW_SPEED := 24.0
+const THROW_SPEED := 22.0
 const INFIELD_DEPTH := 21.0
 const BATTER_X := 1.0
 const LEAD_OFF := 1.5
@@ -58,6 +59,9 @@ var cursor_ring: MeshInstance3D
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
+var ball_path := PackedVector3Array()
+var transfer_time := 0.0
+var queued_throw := -1
 
 # at-bat
 var pitch := {}
@@ -239,7 +243,7 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 	var r := Runner.new()
 	add_child(r)
 	var team := teams[bat_team()]
-	var pos := base_pos(base) if base > 0 else Vector3(-BATTER_X, 0, 0)
+	var pos := base_pos(base) if base > 0 else (batter_fig.position if batter_fig else Vector3(-BATTER_X, 0, 0))
 	r.setup(team.lineup[idx], idx, base, team, pos)
 	runners.append(r)
 	return r
@@ -400,7 +404,11 @@ func _swing(charged: bool) -> void:
 
 func _start_windup(kind: String) -> void:
 	var p := pitcher()
-	pitch = PitchTypes.make(kind, p.character)
+	state.pitch_count[fld_team()] += 1
+	var over: int = state.pitch_count[fld_team()] - p.character.stamina_pitches()
+	pitch = PitchTypes.make(kind, p.character, maxi(0, over))
+	if over == 1:
+		hud.flash("%s IS GETTING TIRED" % p.character.display_name.to_upper(), Color(1, 0.7, 0.4), 1.2)
 	if kind == "special":
 		state.stars[fld_team()] -= 1
 		hud.flash(pitch.name + "!", Color(0.6, 0.9, 1.0), 1.0)
@@ -463,7 +471,7 @@ func _resolve_pitch() -> void:
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
 	if swing_time < 0.0 and bunting:
-		if dist <= 0.45 * c.contact:
+		if dist <= 0.45 * c.bunt_mult():
 			_contact_bunt(b2)
 		else:
 			_strike("BUNT MISSED")
@@ -473,8 +481,8 @@ func _resolve_pitch() -> void:
 		if star:
 			state.stars[bat_team()] -= 1
 			star_armed = false
-		var window := 0.1 * c.contact
-		var reach := 0.34 * c.contact
+		var window := 0.1 * c.contact_mult()
+		var reach := 0.34 * c.contact_mult()
 		if swing_charged:
 			window *= 0.75
 			reach *= 0.82
@@ -504,11 +512,10 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	spray += (b2.x - cursor.x) / reach * 8.0
 	spray += rng.randf_range(-6.0, 6.0) * (1.2 - q)
 	var dy := cursor.y - b2.y
-	var launch := 14.0 - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
+	var launch := 14.0 + c.launch_bias() - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
 	launch = clampf(launch, -25.0, 75.0)
-	var speed := (16.0 + 18.0 * q) * c.power
-	if swing_charged:
-		speed *= 1.14
+	var speed := 12.0 + 13.6 * q
+	speed *= c.charge_power_mult() * 1.12 if swing_charged else c.slap_power_mult()
 	var hit := {"speed": speed, "launch": launch, "spray": spray, "quality": q}
 	if star:
 		AbilityDB.apply_star_swing(c.star_swing_id, hit)
@@ -525,7 +532,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 func _contact_bunt(b2: Vector2) -> void:
 	batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
 	var hit := {
-		"speed": rng.randf_range(5.0, 7.5),
+		"speed": rng.randf_range(3.8, 5.7),
 		"launch": rng.randf_range(-8.0, 6.0),
 		"spray": clampf(cursor.x * 40.0 + rng.randf_range(-8.0, 8.0), -42.0, 42.0),
 		"quality": 0.3,
@@ -540,6 +547,8 @@ func _launch_hit(hit: Dictionary) -> void:
 	var dir := Vector3(sin(phi), 0.0, -cos(phi))
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
 	ball.launch(plate_pos + Vector3(0, 0, -0.2), v)
+	var land := ball.predict_landing()
+	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing()])
 	_begin_play()
 
 
@@ -632,6 +641,7 @@ func _begin_play() -> void:
 			r.forced = true
 			r.heading = b + 1
 	controlled = null
+	_refresh_path()
 	_update_controlled()
 	camera.set_mode(BroadcastCamera.Mode.FOLLOW)
 	control_ring.visible = true
@@ -659,6 +669,14 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				else:
 					_foul_ball()
 				return
+			if e == "wall" and not ball_touched:
+				if stage.is_fair(ball.position):
+					fair_locked = true
+					hud.flash("OFF THE WALL!", Color(1, 0.9, 0.5), 1.0)
+					_log("off the wall")
+				else:
+					_foul_ball()
+					return
 		if throw_receiver and ball.on_ground:
 			throw_receiver = null
 		if not ball_touched and ball.has_bounced and not fair_locked:
@@ -672,6 +690,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	elif holder:
 		ball.position = holder.hand_pos()
 	# 2. fielders
+	_refresh_path()
 	_update_controlled()
 	coverage = _compute_coverage()
 	for f in fielders:
@@ -689,19 +708,23 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		for f in fielders:
 			if f.no_catch_time > 0.0:
 				continue
-			var reach := CATCH_RADIUS * f.character.fielding * clampf(18.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
-			if _flat_dist(ball.position, f.position) < reach and ball.position.y < CATCH_HEIGHT:
+			var reach := CATCH_RADIUS * f.character.glove_mult() * clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
+			if _flat_dist(ball.position, f.position) < reach and ball.position.y < f.character.catch_height(CATCH_HEIGHT):
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
 					return
 				break
 	# 4. throws
+	transfer_time = maxf(0.0, transfer_time - dt)
 	if holder and holder == controlled and fld_in.just(InputFrame.A):
 		var b := _base_from_stick(fld_in.stick)
 		if b < 0:
 			b = default_throw_base()
-		if b >= 0 and _flat_dist(holder.position, base_pos(b)) > 2.5:
-			_throw_to(b)
+		queued_throw = b
+	if holder and queued_throw >= 0 and transfer_time <= 0.0:
+		if _flat_dist(holder.position, base_pos(queued_throw)) > 2.5:
+			_throw_to(queued_throw)
+		queued_throw = -1
 	if fld_in.just(InputFrame.RB) and controlled:
 		_use_power(controlled.character)
 	# 5. runners
@@ -738,9 +761,30 @@ func _settled(r: Runner) -> bool:
 	return r.heading == r.base_from and _flat_dist(r.position, base_pos(r.base_from)) < 0.05 and not r.must_retag
 
 
+func _refresh_path() -> void:
+	if ball.state == Ball.State.LIVE:
+		ball_path = ball.predict_path(PATH_DT, 90)
+	else:
+		ball_path = PackedVector3Array([ball.position])
+
+
+## Earliest point on the ball's path this fielder can get to: [time, point].
+func intercept(f: Fielder) -> Array:
+	var reach := CATCH_RADIUS * 0.8
+	for i in ball_path.size():
+		var p := ball_path[i]
+		if p.y > CATCH_HEIGHT:
+			continue
+		var t := (i + 1) * PATH_DT
+		if _flat_dist(f.position, p) - reach <= f.speed_toward(p - f.position) * t:
+			return [t, p]
+	var last := ball_path[ball_path.size() - 1] if ball_path.size() > 0 else ball.position
+	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.speed, last]
+
+
 func ball_target_point() -> Vector3:
-	if ball.state == Ball.State.LIVE and not ball.on_ground:
-		return ball.predict_landing()
+	if controlled:
+		return intercept(controlled)[1]
 	return ball.position
 
 
@@ -751,21 +795,19 @@ func _update_controlled() -> void:
 	if throw_receiver:
 		controlled = throw_receiver
 		return
-	var target := ball_target_point()
 	var best: Fielder = null
 	var best_t := INF
 	for f in fielders:
-		var t := _flat_dist(f.position, target) / f.speed
+		var t: float = intercept(f)[0]
 		if t < best_t:
 			best_t = t
 			best = f
 	if controlled == null:
 		controlled = best
 	elif best != controlled:
-		var cur_t := _flat_dist(controlled.position, target) / controlled.speed
+		var cur_t: float = intercept(controlled)[0]
 		if best_t < cur_t * 0.7 - 0.15:
 			controlled = best
-
 
 func _compute_coverage() -> Dictionary:
 	var res := {}
@@ -809,6 +851,8 @@ func _on_catch(f: Fielder) -> void:
 	f.has_ball = true
 	ball.hold()
 	controlled = f
+	queued_throw = -1
+	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
 	f.figure.play("catch", 0.15)
 	if batted_in_air:
 		fly_out = true
@@ -864,7 +908,7 @@ func _throw_to(b: int) -> void:
 	var from := holder.hand_pos()
 	var to := base_pos(b) + Vector3(0, 1.2, 0)
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
-	var spd := THROW_SPEED * holder.character.arm
+	var spd := THROW_SPEED * holder.character.arm_mult()
 	var t := maxf(flat.length() / spd, 0.15)
 	var v := flat / t
 	v.y = (to.y - from.y) / t + 0.5 * Ball.GRAVITY * t
@@ -963,6 +1007,9 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 func _end_play(nullify_runs: bool) -> void:
 	if phase != Phase.IN_PLAY:
 		return
+	for r in runners:
+		if r.is_batter:
+			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", r.base_from])
 	if nullify_runs and runs_this_play > 0:
 		_score_runs(-runs_this_play)
 		_log("runs wiped by third-out force")
@@ -1008,6 +1055,7 @@ func _home_run() -> void:
 	hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
 	hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
 	_log("HOME RUN, %d runs" % runs)
+	_log("AB_RESULT HR base=4")
 	_finish_play(3.0)
 
 
@@ -1029,6 +1077,7 @@ func _ground_rule_double() -> void:
 	ball.visible = false
 	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
 	_log("ground rule double")
+	_log("AB_RESULT SAFE base=2")
 	_finish_play(2.0)
 
 
@@ -1096,7 +1145,7 @@ func _update_visuals() -> void:
 	var reach_scale := 0.82 if charging and charge >= 0.5 else 1.0
 	if star_armed:
 		reach_scale *= 1.25
-	cursor_ring.scale = Vector3.ONE * reach_scale * batter_char().contact if phase != Phase.INTRO else Vector3.ONE
+	cursor_ring.scale = Vector3.ONE * reach_scale * batter_char().contact_mult() if phase != Phase.INTRO else Vector3.ONE
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:
 		camera.follow_point = ball.position
@@ -1135,6 +1184,16 @@ func _update_hud() -> void:
 			bc.display_name, bc.number, teams[bat_team()].short_name,
 			pitcher().character.display_name, pitcher().character.number,
 			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]]
+	var show_cards := phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT] and fielders.size() > 0
+	hud.batter_card.visible = show_cards
+	hud.pitcher_card.visible = show_cards
+	if show_cards:
+		var bcol := teams[bat_team()].primary.lightened(0.4)
+		var pcol := teams[fld_team()].primary.lightened(0.4)
+		var traj: String = ["low", "medium", "high"][batter_char().trajectory]
+		hud.batter_card.show_stats("%s  (%s, %s)" % [batter_char().display_name, "L" if batter_char().bats_left else "R", traj], batter_char(), CharacterData.GROUPS["Batting"] + ["speed"], bcol)
+		var pc := pitcher().character
+		hud.pitcher_card.show_stats("%s  (%d pitches)" % [pc.display_name, state.pitch_count[fld_team()]], pc, CharacterData.GROUPS["Pitching"], pcol)
 	hud.charge_bar.visible = charging and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]
 	hud.charge_bar.value = charge
 	for p in 2:

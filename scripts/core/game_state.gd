@@ -1,4 +1,4 @@
-class_name GameState
+﻿class_name GameState
 extends RefCounted
 ## The rules-level state of a game: everything that must agree between two
 ## machines once online play exists. Kept plain and serialisable on purpose.
@@ -13,6 +13,7 @@ var score := [0, 0]           # [away, home]
 var bases := [-1, -1, -1]     # lineup index of runner on 1B, 2B, 3B (-1 = empty)
 var batter_idx := [0, 0]      # next batter per team
 var stars := [3, 3]           # star swings / special pitches left per team
+var pitch_count := [0, 0]     # pitches thrown by each team's pitcher
 var game_over := false
 
 
@@ -39,7 +40,7 @@ func to_dict() -> Dictionary:
 		"innings_total": innings_total, "inning": inning, "top": top,
 		"outs": outs, "balls": balls, "strikes": strikes,
 		"score": score.duplicate(), "bases": bases.duplicate(),
-		"batter_idx": batter_idx.duplicate(), "stars": stars.duplicate(),
+		"batter_idx": batter_idx.duplicate(), "stars": stars.duplicate(), "pitch_count": pitch_count.duplicate(),
 		"game_over": game_over,
 	}
 

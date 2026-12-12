@@ -7,8 +7,8 @@ extends Node3D
 enum State { HELD, PITCHED, LIVE }
 
 const RADIUS := 0.12
-const GRAVITY := 14.0
-const ROLL_FRICTION := 4.5
+const GRAVITY := 8.0
+const ROLL_FRICTION := 3.4
 
 var state := State.HELD
 var vel := Vector3.ZERO
@@ -112,6 +112,7 @@ func step(dt: float, stage: Stage) -> Array[String]:
 			var back := n * (fence - 0.2)
 			position.x = back.x
 			position.z = back.y
+			has_bounced = true  # off the wall is a live ball, never a fly out
 			ev.append("wall")
 	# backstop and far foul ground: just stop it
 	if position.z > stage.backstop_z or flat.length() > stage.fence_center + 15.0:
@@ -128,6 +129,34 @@ func predict_landing() -> Vector3:
 	var h := position.y - RADIUS
 	var t := (vel.y + sqrt(maxf(vel.y * vel.y + 2.0 * GRAVITY * h, 0.0))) / GRAVITY
 	return Vector3(position.x + vel.x * t, 0, position.z + vel.z * t)
+
+
+## Simulated future positions (every `dt` for `steps` steps), ignoring walls.
+func predict_path(dt := 0.05, steps := 80) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var p := position
+	var v := vel
+	var grounded := on_ground
+	for i in steps:
+		if grounded:
+			var h := Vector3(v.x, 0, v.z)
+			var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
+			v = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
+			p += v * dt
+		else:
+			v.y -= GRAVITY * dt
+			p += v * dt
+			if p.y <= RADIUS:
+				p.y = RADIUS
+				if absf(v.y) < 2.2:
+					grounded = true
+					v.y = 0.0
+				else:
+					v.y = -v.y * 0.38
+					v.x *= 0.7
+					v.z *= 0.7
+		out.append(p)
+	return out
 
 
 func time_to_landing() -> float:
