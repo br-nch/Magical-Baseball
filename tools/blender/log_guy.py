@@ -87,7 +87,7 @@ def _lumber():
 
 
 def trunk_image(around):
-    """Stained wood all round, with a plain-eyed smirking face. around: perimeter in metres."""
+    """Stained wood all round, with a smirking face. around: perimeter in metres."""
     wood = _lumber()
     white, ink = _rgb("f3ead2"), _rgb("170b05")
     z0, z1 = RINGS[0][0], RINGS[-1][0]
@@ -96,13 +96,10 @@ def trunk_image(around):
         u, v = x / TW, y / TH
         c = wood(u, v)
         fx, z = (u - 0.5) * around, z0 + v * (z1 - z0)  # metres on the front
-        # Plain eyeballs: white, one pupil each, no lids or brows.
+        # Shadowed rims for the eyeballs to sit in.
         for cx in (-0.058, 0.058):
-            d = math.hypot(fx - cx, z - 1.515)
-            if d < 0.046:
-                c = white if d < 0.040 else ink
-                if math.hypot(fx - cx, z - 1.515) < 0.015:
-                    c = ink
+            if math.hypot(fx - cx, z - 1.515) < 0.052:
+                c = ink
         # One brow cocked higher than the other.
         for cx, h, tilt in ((-0.060, 1.582, 0.08), (0.060, 1.600, 0.24)):
             t = (fx - cx) / 0.044
@@ -168,31 +165,23 @@ def _trunk(b):
         b.face(order, end)
 
 
-def _cheekbones(b):
-    """Two raised ridges under the eyes, wearing the same painted wood as the trunk."""
-    r, z0, z1 = 0.19, RINGS[0][0], RINGS[-1][0]
-    pts = [_corner(0, r, d) for d in CORNERS]
-    total = sum((pts[(i + 1) % 8] - pts[i]).length for i in range(8))
-    front = pts[0].y
+def _eyes(b):
+    """Two bulging eyeballs with a pupil each."""
+    front = _corner(0, 0.19, CORNERS[0]).y
+    white = mat("TripleTEye", "f3ead2")
+    black = mat("TripleTPupil", "170b05")
     w = {"chest": 1}
-    wood = bpy.data.materials["TripleTTrunk"]
+    b.detail = True
     for s in (1, -1):
-        base = [(0.022, 1.425), (0.100, 1.438), (0.100, 1.482), (0.022, 1.466)]
-        top = [(0.036, 1.440), (0.090, 1.450), (0.090, 1.469), (0.036, 1.459)]
-        low = [b.vert((s * x, front + 0.006, z), w) for x, z in base]
-        high = [b.vert((s * x, front - 0.026, z), w) for x, z in top]
-        faces = [high] + [[low[i], low[(i + 1) % 4], high[(i + 1) % 4], high[i]] for i in range(4)]
-        for ids in faces:
-            if s < 0:
-                ids = list(reversed(ids))
-            b.uvs[len(b.faces)] = [(0.5 + b.verts[i].x / total, (b.verts[i].z - z0) / (z1 - z0)) for i in ids]
-            b.face(ids, wood)
+        b.ball((s * 0.058, front - 0.004, 1.515), (0.046, 0.042, 0.046), white, 14, 9, w)
+        b.ball((s * 0.058, front - 0.043, 1.515), (0.016, 0.008, 0.016), black, 10, 6, w)
+    b.detail = False
 
 
 def mesh():
     b = Builder()
     _trunk(b)
-    _cheekbones(b)
+    _eyes(b)
     limb = mat("TripleTLimb", "7a4826", grain="wood")
     knuckle = mat("TripleTKnuckle", "552f18", grain="wood")
 
@@ -236,18 +225,29 @@ def mesh():
 
 
 def club():
-    """His own plain wooden bat. Same origin and axis as bat.glb."""
-    wood = mat("ClubWood", "c48a4a", grain="wood")
-    grip = mat("ClubGrip", "6e4524", grain="wood")
+    """His bat: a length of the same stained lumber. Same origin and axis as bat.glb."""
+    stain = _lumber()
+    img = _image("triple_t_bat", 256, 256, lambda x, y: stain(x / 256, y / 256))
+    wood = mat("ClubWood", "ffffff", image=img)
+    wood.node_tree.nodes["Image Texture"].extension = "REPEAT"
     b = Builder()
     b.boxy = 1.0
     b.loft([
-        {"c": (0, 0, -0.12), "r": 0.042, "m": grip},
-        {"c": (0, 0, -0.09), "r": 0.027, "m": grip},
-        {"c": (0, 0, 0.13), "r": 0.028, "m": grip},
-        {"c": (0, 0, 0.28), "r": 0.040, "m": wood},
-        {"c": (0, 0, 0.48), "r": 0.068, "m": wood},
-        {"c": (0, 0, 0.67), "r": 0.074, "m": wood},
-        {"c": (0, 0, 0.70), "r": 0.050, "m": wood},
+        {"c": (0, 0, -0.12), "r": 0.034},
+        {"c": (0, 0, -0.10), "r": 0.042},
+        {"c": (0, 0, -0.08), "r": 0.031},
+        {"c": (0, 0, 0.16), "r": 0.033},
+        {"c": (0, 0, 0.68), "r": 0.066},
+        {"c": (0, 0, 0.70), "r": 0.056},
     ], wood, segments=16)
+    # Grain runs along the bat at the same scale as on his trunk.
+    for i, face in enumerate(b.faces):
+        pts = [b.verts[v] for v in face]
+        turn = [math.atan2(p.y, p.x) / math.tau % 1 for p in pts]
+        if max(turn) - min(turn) > 0.5:
+            turn = [t + 1 if t < 0.5 else t for t in turn]
+        if max(p.z for p in pts) - min(p.z for p in pts) < 1e-4:  # sawn ends
+            b.uvs[i] = [(p.x * 2, p.y * 2) for p in pts]
+        else:
+            b.uvs[i] = [(t * 0.3, p.z / (RINGS[-1][0] - RINGS[0][0])) for t, p in zip(turn, pts)]
     return b.make("TripleTBat")
