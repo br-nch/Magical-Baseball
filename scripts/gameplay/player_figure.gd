@@ -35,6 +35,28 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	play("idle")
 
 
+## Flip left/right (left-handed batters). A mirrored skinned mesh turns
+## inside out, so cull the other side to keep the outside faces and lighting.
+func mirror() -> void:
+	model.scale.x = -absf(model.scale.x)
+	_flip_cull(model)
+
+
+func _flip_cull(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_surface_override_material(s)
+			if m == null:
+				m = mi.mesh.surface_get_material(s)
+			var copy := m.duplicate() as BaseMaterial3D if m else null
+			if copy:
+				copy.cull_mode = BaseMaterial3D.CULL_FRONT
+				mi.set_surface_override_material(s, copy)
+	for c in n.get_children():
+		_flip_cull(c)
+
+
 func _attach(path: String, bone: String) -> Node3D:
 	if skeleton == null or skeleton.find_bone(bone) < 0:
 		return null

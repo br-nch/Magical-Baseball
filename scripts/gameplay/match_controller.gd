@@ -394,7 +394,9 @@ func _setup_batter() -> void:
 	var side := 1.0 if c.bats_left else -1.0
 	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
 	batter_fig.face(Vector3(-side, 0, 0))
-	# lefties stand on the other side, facing the plate (no mirroring: it breaks lighting)
+	# lefties stand in the other box with a mirrored body so the swing faces the pitcher
+	if c.bats_left:
+		batter_fig.mirror()
 	batter_fig.play("bat_idle")
 
 
