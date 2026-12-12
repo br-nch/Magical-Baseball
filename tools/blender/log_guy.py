@@ -103,6 +103,15 @@ def trunk_image(around):
                 c = white if d < 0.040 else ink
                 if math.hypot(fx - cx, z - 1.515) < 0.015:
                     c = ink
+        # One brow cocked higher than the other.
+        for cx, h, tilt in ((-0.060, 1.582, 0.08), (0.060, 1.600, 0.24)):
+            t = (fx - cx) / 0.044
+            if abs(t) < 1 and abs(z - (h - 0.010 * t * t + tilt * (fx - cx))) < 0.009:
+                c = ink
+        # Eye black, smeared across each cheekbone.
+        side = abs(fx)
+        if 0.030 < side < 0.092 and abs(z - (1.452 + 0.10 * (side - 0.06))) < 0.012 - 0.06 * (side - 0.06) ** 2 / 0.03:
+            c = ink
         # A closed-mouth smirk that hitches up on one side.
         if -0.062 < fx < 0.078:
             line = 1.378 + 0.10 * fx + 5.5 * max(fx, 0) ** 2
@@ -159,9 +168,31 @@ def _trunk(b):
         b.face(order, end)
 
 
+def _cheekbones(b):
+    """Two raised ridges under the eyes, wearing the same painted wood as the trunk."""
+    r, z0, z1 = 0.19, RINGS[0][0], RINGS[-1][0]
+    pts = [_corner(0, r, d) for d in CORNERS]
+    total = sum((pts[(i + 1) % 8] - pts[i]).length for i in range(8))
+    front = pts[0].y
+    w = {"chest": 1}
+    wood = bpy.data.materials["TripleTTrunk"]
+    for s in (1, -1):
+        base = [(0.022, 1.425), (0.100, 1.438), (0.100, 1.482), (0.022, 1.466)]
+        top = [(0.036, 1.440), (0.090, 1.450), (0.090, 1.469), (0.036, 1.459)]
+        low = [b.vert((s * x, front + 0.006, z), w) for x, z in base]
+        high = [b.vert((s * x, front - 0.026, z), w) for x, z in top]
+        faces = [high] + [[low[i], low[(i + 1) % 4], high[(i + 1) % 4], high[i]] for i in range(4)]
+        for ids in faces:
+            if s < 0:
+                ids = list(reversed(ids))
+            b.uvs[len(b.faces)] = [(0.5 + b.verts[i].x / total, (b.verts[i].z - z0) / (z1 - z0)) for i in ids]
+            b.face(ids, wood)
+
+
 def mesh():
     b = Builder()
     _trunk(b)
+    _cheekbones(b)
     limb = mat("TripleTLimb", "7a4826", grain="wood")
     knuckle = mat("TripleTKnuckle", "552f18", grain="wood")
 
