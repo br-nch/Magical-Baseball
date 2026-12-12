@@ -9,6 +9,7 @@ enum State { HELD, PITCHED, LIVE }
 const RADIUS := 0.12
 const GRAVITY := 8.0
 const ROLL_FRICTION := 3.4
+const WALL_REBOUND := 0.6   # share of speed a ball keeps coming off the outfield wall
 
 var state := State.HELD
 var vel := Vector3.ZERO
@@ -83,7 +84,7 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 		vel.x -= GRAVITY * grad.x * 0.71 * dt
 		vel.z -= GRAVITY * grad.y * 0.71 * dt
 		var h := Vector3(vel.x, 0, vel.z)
-		var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
+		var sp := maxf(0.0, h.length() - stage.roll_friction(position.x, position.z) * dt)
 		vel = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 		position += vel * dt
 		position.y = stage.ground_height(position.x, position.z) + RADIUS
@@ -116,7 +117,7 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 			var n := stage.fence_normal_at(position)
 			var vh := Vector2(vel.x, vel.z)
 			vh = vh - 2.0 * vh.dot(n) * n
-			vh *= 0.35
+			vh *= WALL_REBOUND
 			vel.x = vh.x
 			vel.z = vh.y
 			var back := flat.normalized() * (fence - 0.25)
@@ -170,7 +171,7 @@ func predict_path(dt := 0.05, steps := 80) -> PackedVector3Array:
 	for i in steps:
 		if grounded:
 			var h := Vector3(v.x, 0, v.z)
-			var sp := maxf(0.0, h.length() - ROLL_FRICTION * dt)
+			var sp := maxf(0.0, h.length() - (stage.roll_friction(p.x, p.z) if stage else ROLL_FRICTION) * dt)
 			v = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 			p += v * dt
 			if stage:

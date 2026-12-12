@@ -9,6 +9,7 @@ var no_catch_time := 0.0
 ## Base sprint speed (m/s) before the Speed stat. Kept below big-league
 ## range on purpose: even a perfect read leaves some balls uncatchable.
 const BASE_SPEED := 4.5
+const INFIELD_SPEED_MULT := 0.88   # infielders cover less ground than outfielders
 
 var speed := BASE_SPEED
 var figure: PlayerFigure
@@ -19,7 +20,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	character = c
 	pos_name = pos
 	home_spot = spot
-	speed = BASE_SPEED * c.speed_mult()
+	speed = BASE_SPEED * c.speed_mult() * _pos_mult()
 	name = "Fielder_" + pos
 	figure = PlayerFigure.new()
 	add_child(figure)
@@ -28,7 +29,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 
 
 func reset_position() -> void:
-	speed = BASE_SPEED * character.speed_mult()
+	speed = BASE_SPEED * character.speed_mult() * _pos_mult()
 	position = home_spot
 	has_ball = false
 	no_catch_time = 0.0
@@ -78,3 +79,7 @@ func speed_toward(dir: Vector3) -> float:
 
 func hand_pos() -> Vector3:
 	return position + Vector3(0, 1.3, 0)
+
+
+func _pos_mult() -> float:
+	return 1.0 if pos_name in ["LF", "CF", "RF"] else INFIELD_SPEED_MULT
