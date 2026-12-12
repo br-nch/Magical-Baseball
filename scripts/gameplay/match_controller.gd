@@ -81,7 +81,7 @@ var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
 ## Swing reticle: the dashed circle is the real contact reach, the dot in the
 ## middle is the sweet spot. Contact inside the dot is full quality; it falls
 ## off toward the dashed edge.
-const SWING_REACH := 0.34
+const SWING_REACH := 0.25
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
@@ -676,6 +676,8 @@ func _release_pitch() -> void:
 	ball.state = Ball.State.PITCHED
 	ball.position = pitch_start
 	pitch_t = 0.0
+	# the strike zone vanishes once the ball is in the air: judge it by eye
+	zone_node.visible = false
 	_set_phase(Phase.PITCH_FLIGHT)
 
 
