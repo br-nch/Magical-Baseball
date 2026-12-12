@@ -15,6 +15,18 @@ var donut_axis := Vector3.FORWARD
 var donut_hole := 0.0
 var donut_bonus := 0
 var _spots := {}
+## The rise in right-center (h = height * (1 - d*d)^2 inside an ellipse).
+var hill_height := 0.0
+var hill_center := Vector2.ZERO
+var hill_out := Vector2.UP      # unit (x, z) pointing away from home
+var hill_half_width := 1.0
+var hill_toward_home := 1.0
+var hill_away := 1.0
+
+## Field model materials that are ground, painted lines or handled analytically
+## (donut); everything else in the model is solid.
+const NO_COLLISION_MATERIALS := ["grass", "grass_b", "dirt", "rough", "track", "asphalt", "chalk", "dough", "frosting"]
+const NO_COLLISION_NODES := ["left_wall", "base", "home_plate", "rubber"]
 
 
 func _init() -> void:
@@ -25,7 +37,9 @@ func build() -> void:
 	_load_data()
 	_environment()
 	var scene: PackedScene = load(MODEL)
-	add_child(scene.instantiate())
+	var model := scene.instantiate()
+	add_child(model)
+	_build_scenery_collision(model)
 
 
 func _load_data() -> void:
@@ -49,6 +63,14 @@ func _load_data() -> void:
 	var fp: Dictionary = d.get("flagpole", {})
 	if not fp.is_empty():
 		poles.append({"xz": Vector2(fp.xz[0], fp.xz[1]), "radius": float(fp.radius), "height": float(fp.height)})
+	var hl: Dictionary = d.get("hill", {})
+	if not hl.is_empty() and float(hl.get("height", 0.0)) > 0.0:
+		hill_height = float(hl.height)
+		hill_center = Vector2(hl.center_xz[0], hl.center_xz[1])
+		hill_out = hill_center.normalized()
+		hill_half_width = float(hl.half_width)
+		hill_toward_home = float(hl.toward_home)
+		hill_away = float(hl.away)
 	var fb: Dictionary = d.get("foul_boundary", {})
 	if not fb.is_empty():
 		# fence (left pole to right pole), down the right side, back up the left
@@ -154,3 +176,65 @@ func home_run_bonus(ball: Ball) -> int:
 			return donut_bonus if radial < donut_hole - Ball.RADIUS else 0
 		prev_along = along
 	return 0
+
+
+func ground_height(x: float, z: float) -> float:
+	if hill_height <= 0.0:
+		return 0.0
+	var rel := Vector2(x, z) - hill_center
+	var out := rel.dot(hill_out)
+	var across := rel.dot(Vector2(-hill_out.y, hill_out.x))
+	var d := Vector2(across / hill_half_width, out / (hill_away if out > 0.0 else hill_toward_home)).length()
+	if d >= 1.0:
+		return 0.0
+	var k := 1.0 - d * d
+	return hill_height * k * k
+
+
+## Collision from the field model itself, so stands, hedges, yard fences, cars,
+## houses and trees all stop the ball. Skips the ground (terrain is analytic),
+## painted lines, the donut, and the outfield wall, which ball.gd handles
+## exactly (home runs, ground rule doubles).
+func _build_scenery_collision(model: Node) -> void:
+	var faces := PackedVector3Array()
+	var stack: Array[Node] = [model]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var nm := String(mi.name)
+		var skip := false
+		for k in NO_COLLISION_NODES:
+			if nm.begins_with(k):
+				skip = true
+		if skip or NO_COLLISION_MATERIALS.has(nm.trim_prefix("scenery_").rstrip("0123456789._")):
+			continue
+		# model space -> stage space (works before the stage is in the tree)
+		var xf := Transform3D()
+		var up: Node = mi
+		while up != null and up != self:
+			if up is Node3D:
+				xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		var tri := mi.mesh.get_faces()
+		for i in range(0, tri.size(), 3):
+			var a := xf * tri[i]
+			var b := xf * tri[i + 1]
+			var c := xf * tri[i + 2]
+			if maxf(a.y, maxf(b.y, c.y)) < 0.2:
+				continue  # decals lying on the ground
+			if _is_outfield_wall((a + b + c) / 3.0):
+				continue
+			faces.append(a)
+			faces.append(b)
+			faces.append(c)
+	add_scenery_collision(faces)
+
+
+func _is_outfield_wall(p: Vector3) -> bool:
+	if -p.z <= 0.0:
+		return false
+	var r := Vector2(p.x, p.z).length()
+	return absf(r - fence_distance_at(p)) < 1.3 and p.y < fence_height_at(p) + 0.6

@@ -1,4 +1,4 @@
-extends SceneTree
+﻿extends SceneTree
 ## Headless checks for the baseball rules around balls in play and baserunning.
 ## godot --headless --fixed-fps 60 -s tests/rules_test.gd
 
@@ -128,6 +128,44 @@ func _run() -> void:
 	m.last_play_hr = false
 	m._after_play()
 	_check("walk-off: only the winning run counts", m.state.score[1] == 4, str(m.state.score))
+
+	# a throw that leaves the field of play: two bases for everybody
+	m.state.top = true
+	m.state.score = [0, 0]
+	_set_situation([0, -1, -1], 0)
+	_hit(15.0, -5.0, 20.0)
+	var f1: Fielder = m.fielder_by_pos["1B"]
+	m.ball.has_bounced = true   # fielded on a hop, not a catch
+	m.fair_locked = true
+	m._on_catch(f1)
+	m.transfer_time = 0.0
+	m.coverage = m._compute_coverage()
+	m._throw_to(2)
+	m.ball.position = Vector3(45, 0.12, 10)   # into the right-side yards
+	m.ball.on_ground = true
+	m.ball.has_bounced = true
+	var gone := m._check_out_of_play()
+	_check("thrown ball out of play ends the play", gone and m.phase == MatchController.Phase.PLAY_OVER)
+	_check("two bases each: runners on 2nd and 3rd", m.state.bases[1] != -1 and m.state.bases[2] != -1 and m.state.bases[0] == -1, str(m.state.bases))
+
+	# a batted ball that bounces fair and out of play is a ground rule double
+	_set_situation([-1, -1, -1], 0)
+	_hit(15.0, 10.0, 40.0)
+	m.ball.position = Vector3(45, 0.12, 10)
+	m.ball.has_bounced = true
+	m.fair_locked = true
+	m._check_out_of_play()
+	_check("fair ball out of play: ground rule double", m.state.bases[1] != -1, str(m.state.bases))
+
+	# nobody covering first: the first baseman carries it there himself
+	_set_situation([-1, -1, -1], 0)
+	_hit(15.0, -5.0, 30.0)
+	f1 = m.fielder_by_pos["1B"]
+	f1.position = m.base_pos(1) + Vector3(-5, 0, -3)
+	m._on_catch(f1)
+	m.coverage = m._compute_coverage()
+	(m.fielder_by_pos["P"] as Fielder).position = m.stage.mound_position()
+	_check("first baseman runs it to the bag instead of throwing", m._should_run_it(1))
 
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))
