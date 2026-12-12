@@ -1,4 +1,4 @@
-﻿# Magical Baseball
+# Magical Baseball
 
 A 1v1 arcade baseball game with absurd characters, built in Godot 4.8 (GDScript).
 This is the first gameplay prototype: plain players, one park, 3 innings, local 2 players (or vs CPU).
@@ -6,7 +6,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU, Two Players, Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
+- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select), Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
 - Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
@@ -31,20 +31,36 @@ The swing reticle has a filled dot in the middle, the sweet spot of the bat, and
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.
 
-## Character stats
+## Characters
 
-Every player has twelve visible 1-10 stats plus a trajectory, loosely inspired by Mario Superstar Baseball's hidden stats:
+Every character is one file in `data/characters/<id>.tres` (open it in the Godot Inspector). Adding a character is adding a file: the character select screen and the draft pick it up through `CharacterDB`. A file holds:
 
-- Batting: Slap Power, Charge Power, Contact (ring size and timing window), Bunting, Trajectory (low / medium / high launch tendency).
-- Pitching: Fastball (speed), Curve (how much you can bend pitches), Changeup (how slow and deceptive), Stamina (pitches before getting tired).
-- Fielding and running: Speed, Arm (throw speed), Glove (catch radius), Reach (catch height; bigger bodies reach higher too).
+- Model: `model_id` (`assets/models/characters/<id>.glb`, blank = the standard player), `bat_id` (blank = `<model_id>_bat.glb` if it exists, else the standard bat), `model_scale`, skin colour. Team colours come from the TeamPrimary / TeamSecondary materials on the model.
+- Strike zone: measured per model by the art pipeline (`assets/models/strike_zones.json`); `strike_zone_override` in the file wins if set.
+- Hidden stats (1 to 10), each feeding a visible rating that players see as 0.5 to 5 stars:
+  - Power: Slap Power, Charge Power
+  - Contact: Contact, Bunting
+  - Speed: Speed
+  - Fielding: Glove (catch radius), Reach (catch height, on top of body size), Sure Hands (bobbles and wild throws)
+  - Arm: Arm (throw speed)
+  - Pitching: Velocity (every pitch, the fastball most), Control (how much a pitch bends in flight), Stamina. These three also show as their own stars on the select screen's pitching page. Changeup is a hidden pitch quirk players discover.
+- Profile (the select screen's info page): bats Right / Left / Switch (switch hitters take the side opposite the pitcher's arm), throws, hit height (ground ball / line drive / fly ball), hit direction (pull / straightaway / opposite field) and spread (tight / normal / spray).
+- Chemistry: `best_friend` and `rival` (character ids; no effect yet).
+- Abilities: star swing, special pitch and `powers` (a list; see `AbilityDB`).
+
+Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
+
+Fourteen of the eighteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
+
+**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Against the CPU the home team is picked at random.
+
+How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
 Press **F1** (or the controller's Back / View button) in a game to open the Stat Lab and drag the sliders for the current batter, pitcher and fielder live.
-Stats also have sliders in the Godot Inspector on `CharacterData`. How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
 The strike zone box only shows before the pitch: it disappears the moment the pitcher lets go, so balls and strikes are judged by eye. The box is the rulebook zone stretched 15% taller, and any part of the ball touching it is a strike.
 
-Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. Set **Options > Roster > Test characters** to swap the test characters (Sonnet, Stilts, Gremlin, Triple T) into both teams.
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. For games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`), **Options > Roster > Test characters** swaps Sonnet, Stilts, Gremlin and Triple T into both teams.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
@@ -55,7 +71,9 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/modes/tutorial.gd` - the tutorial's controls card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
-- `scripts/data/` - `CharacterData` (stats + ability ids), `TeamData`, placeholder rosters.
+- `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
+- `scripts/ui/character_select.gd` - the character select screen.
+- `tests/character_test.gd` - checks the character files and team building: `godot --headless -s tests/character_test.gd`.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
 - `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).

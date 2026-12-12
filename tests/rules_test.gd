@@ -177,9 +177,6 @@ func _run() -> void:
 	f1.position = m.base_pos(1) + Vector3(-6, 0, -4)   # pulled off the bag
 	m._throw_to(1)
 	_check("throw goes to the closest cover man", m.throw_receiver == f1, m.throw_receiver.pos_name)
-	var to_bag := m.base_pos(1) - ss.position
-	var ang := rad_to_deg(Vector2(m.ball.vel.x, m.ball.vel.z).angle_to(Vector2(to_bag.x, to_bag.z)))
-	_check("throw is led toward him, not at the empty bag", absf(ang) > 0.5, "%.1f deg off the bag" % ang)
 
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))

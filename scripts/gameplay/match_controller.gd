@@ -483,8 +483,10 @@ func _setup_batter() -> void:
 	var team := teams[bat_team()]
 	batter_fig = PlayerFigure.new()
 	add_child(batter_fig)
-	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale, c.model_id)
-	var z := ModelDB.strike_zone(c.model_id, c.model_scale)
+	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale, c.model_id, c.bat_id)
+	# switch hitters take the box opposite the pitcher's throwing arm
+	c.face_pitcher(teams[fld_team()].player_at("P"))
+	var z := c.strike_zone()
 	var grow := (z.y - z.x) * ZONE_HEIGHT_GROW * 0.5
 	z = Vector2(z.x - grow, z.y + grow)
 	zone_min = Vector2(-ZONE_HALF_W, z.x)
@@ -789,7 +791,9 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	var hand := -1.0 if c.bats_left else 1.0
 	var spray := (err / window) * 52.0 * hand
 	spray += (b2.x - cursor.x) / reach * 8.0
-	spray += rng.randf_range(-6.0, 6.0) * (1.2 - q)
+	spray += rng.randf_range(-6.0, 6.0) * (1.2 - q) * c.spread_mult()
+	# the hitter's favourite side: pull is toward third for a righty
+	spray -= c.pull_bias() * hand
 	var dy := cursor.y - b2.y
 	var launch := 14.0 + c.launch_bias() - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
 	launch = clampf(launch, -25.0, 75.0)
@@ -1032,6 +1036,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				continue
 			var reach := CATCH_RADIUS * f.character.glove_mult() * clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
 			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
+				if _rolls_error(f, _flat_dist(ball.position, f.position) / reach):
+					break
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
 					return
@@ -1175,6 +1181,25 @@ func _ai_target(f: Fielder) -> Vector3:
 		if coverage[b] == f:
 			return base_pos(b)
 	return f.home_spot
+
+
+## Sure Hands: maybe the fielder boots a batted ball. Hard chances (rockets,
+## balls at the edge of the glove) go wrong far more often than routine ones.
+## Thrown balls are never dropped; bad throws are rolled in _throw_to.
+func _rolls_error(f: Fielder, edge: float) -> bool:
+	if ball_touched:
+		return false
+	var diff := clampf((ball.vel.length() - 8.0) / 22.0, 0.0, 1.0) * 0.65 + clampf(edge, 0.0, 1.0) * 0.35
+	if rng.randf() >= f.character.error_chance(diff):
+		return false
+	# the ball squirts off the glove; it can't be a fly out any more
+	ball_touched = true
+	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15
+	ball.vel = away + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.5, 3.0), rng.randf_range(-2.0, 2.0))
+	f.no_catch_time = 0.45
+	hud.flash("ERROR!", Color(1, 0.45, 0.35), 0.9)
+	_log("error: %s bobbles it (difficulty %.2f)" % [f.pos_name, diff])
+	return true
 
 
 func _on_catch(f: Fielder) -> void:
@@ -1412,6 +1437,14 @@ func _throw_to(b: int) -> void:
 			var t_arrive := maxf(_flat_dist(from, aim) / spd, 0.15)
 			aim = rp + to_base.normalized() * minf(left, throw_receiver.speed * t_arrive) if left > 0.0 else rp
 	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
+	# a little scatter on every throw, and now and then a wild one (Sure Hands)
+	var miss := holder.character.throw_scatter()
+	var long_throw := clampf(_flat_dist(from, to) / 40.0, 0.0, 1.0)
+	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6:
+		miss = rng.randf_range(2.5, 4.5)
+		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
+	var miss_dir := rng.randf() * TAU
+	to += Vector3(cos(miss_dir) * miss, rng.randf_range(-0.3, 0.6) * minf(miss, 1.0), sin(miss_dir) * miss)
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var t := maxf(flat.length() / spd, 0.15)
 	var v := flat / t
@@ -1716,10 +1749,9 @@ func _update_hud() -> void:
 	if show_cards:
 		var bcol := teams[bat_team()].primary.lightened(0.4)
 		var pcol := teams[fld_team()].primary.lightened(0.4)
-		var traj: String = ["low", "medium", "high"][batter_char().trajectory]
-		hud.batter_card.show_stats("%s  (%s, %s)" % [batter_char().display_name, "L" if batter_char().bats_left else "R", traj], batter_char(), CharacterData.GROUPS["Batting"] + ["speed"], bcol)
+		hud.batter_card.show_stats("%s  (bats %s)" % [batter_char().display_name, "L" if batter_char().bats_left else "R"], batter_char(), ["power", "contact", "speed"], bcol)
 		var pc := pitcher().character
-		hud.pitcher_card.show_stats("%s  (%d pitches)" % [pc.display_name, state.pitch_count[fld_team()]], pc, CharacterData.GROUPS["Pitching"], pcol)
+		hud.pitcher_card.show_stats("%s  (%d pitches)" % [pc.display_name, state.pitch_count[fld_team()]], pc, CharacterData.PITCHING_DETAIL, pcol)
 	hud.charge_bar.visible = false   # the closing ring around the swing ring shows the charge now
 	for p in 2:
 		var role := ""

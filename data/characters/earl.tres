@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"earl"
+display_name = "Earl"
+number = 27
+placeholder = true
+slap_power = 6
+charge_power = 6
+contact = 4
+bunting = 4
+velocity = 7
+control = 3
+changeup = 5
+stamina = 5
+speed = 6
+arm = 8
+glove = 7
+reach = 5
+sure_hands = 5
+bats = 0
+throws_left = false
+trajectory = 0
+hit_direction = 0
+spread = 2
+skin_color = Color(0.4, 0.27, 0.18, 1)
+model_scale = 1.04
