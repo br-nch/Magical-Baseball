@@ -26,7 +26,8 @@ Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6,
 How pitching works: aim with the stick (up/down as well as left/right, unlike Mario Baseball), then bend the pitch with the stick in flight. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Aiming slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
 How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul).
-The ring versus the ball sets the launch: ring above the ball hits grounders, below it lifts flies.
+The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
+Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Charged swings work like the fastball: hold A and a ring closes onto your swing ring, smallest after half a second, then it opens up again. Letting go is the swing, so you time both the charge and the ball: start holding about half a second before the ball arrives. A perfect charge hits with full Charge Power; a mistimed one is barely harder than a slap and still has the charged swing's smaller ring and window. Letting go before the pitch is thrown cancels the charge.
 
 ## Character stats

@@ -76,7 +76,13 @@ var fielder_by_pos := {}
 var runners: Array[Runner] = []
 var batter_fig: PlayerFigure
 var zone_node: Node3D
-var cursor_ring: MeshInstance3D
+var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
+var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
+## Swing reticle: the dashed circle is the real contact reach, the dot in the
+## middle is the sweet spot. Contact inside the dot is full quality; it falls
+## off toward the dashed edge.
+const SWING_REACH := 0.34
+const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
@@ -187,7 +193,10 @@ func _build_markers() -> void:
 	zone_node = Node3D.new()
 	add_child(zone_node)
 	_rebuild_zone_marker()
-	cursor_ring = _ring(0.2, 0.025, Color(1.0, 0.9, 0.2, 0.9))
+	cursor_ring = _dashed_ring(1.0, 0.08, 20, Color(1.0, 0.9, 0.2, 0.9))
+	sweet_spot = _disc(SWEET_SPOT_FRAC, Color(1.0, 0.9, 0.2, 0.75))
+	cursor_ring.add_child(sweet_spot)
+	sweet_spot.layers = LAYER_SWING_RING
 	aim_ring = _ring(0.09, 0.02, Color(1.0, 0.3, 0.3, 0.8))
 	# render layers so each player can see only their own marker
 	cursor_ring.layers = LAYER_SWING_RING
@@ -251,6 +260,63 @@ func _ring(radius: float, thickness: float, c: Color) -> MeshInstance3D:
 	mi.rotation = Vector3(PI / 2.0, 0, 0)
 	add_child(mi)
 	return mi
+
+
+## Flat in the XY plane (facing the batter), radius 1 so it can be scaled.
+func _dashed_ring(radius: float, thickness: float, dashes: int, c: Color) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := TAU / dashes
+	var steps := 4
+	for d in dashes:
+		var a0 := d * seg
+		var a1 := a0 + seg * 0.55
+		for i in steps:
+			var t0 := lerpf(a0, a1, float(i) / steps)
+			var t1 := lerpf(a0, a1, float(i + 1) / steps)
+			var o0 := Vector3(cos(t0), sin(t0), 0) * radius
+			var o1 := Vector3(cos(t1), sin(t1), 0) * radius
+			var i0 := Vector3(cos(t0), sin(t0), 0) * (radius - thickness)
+			var i1 := Vector3(cos(t1), sin(t1), 0) * (radius - thickness)
+			for v in [o0, i0, o1, o1, i0, i1]:
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _unshaded(c)
+	mi.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add_child(mi)
+	return mi
+
+
+func _disc(radius: float, c: Color) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 24
+	for i in n:
+		var t0 := TAU * i / n
+		var t1 := TAU * (i + 1) / n
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(cos(t0), sin(t0), 0) * radius)
+		st.add_vertex(Vector3(cos(t1), sin(t1), 0) * radius)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _unshaded(c)
+	mi.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mi
+
+
+## How far from the reticle's center the ball can be and still be hit,
+## for the swing that's coming (charging shrinks it, a star swing grows it).
+func swing_reach() -> float:
+	var c := batter_char()
+	if bunting:
+		return 0.45 * c.bunt_mult()
+	var reach := SWING_REACH * c.contact_mult()
+	if swing_charged or (charging and charge_hold >= SWING_TAP_MAX):
+		reach *= 0.82
+	if star_armed:
+		reach *= 1.25
+	return reach
 
 
 func _start_half_inning() -> void:
@@ -653,18 +719,16 @@ func _resolve_pitch() -> void:
 		return
 	if swing_time >= 0.0:
 		var star := star_armed
+		var window := 0.1 * c.contact_mult()
+		var reach := swing_reach()
+		if swing_charged:
+			window *= 0.75
+		if star:
+			window *= 1.2
+		var err := swing_time + SWING_LAG - float(pitch.duration)
 		if star:
 			state.stars[bat_team()] -= 1
 			star_armed = false
-		var window := 0.1 * c.contact_mult()
-		var reach := 0.34 * c.contact_mult()
-		if swing_charged:
-			window *= 0.75
-			reach *= 0.82
-		if star:
-			window *= 1.2
-			reach *= 1.25
-		var err := swing_time + SWING_LAG - float(pitch.duration)
 		_log("swing err=%.3f dist=%.2f window=%.3f reach=%.2f" % [err, dist, window, reach])
 		if absf(err) <= window and dist <= reach:
 			_contact_swing(b2, err, window, dist, reach, star)
@@ -680,7 +744,9 @@ func _resolve_pitch() -> void:
 func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: float, star: bool) -> void:
 	var c := batter_char()
 	var qt := 1.0 - absf(err) / window
-	var qp := 1.0 - dist / reach
+	# full quality anywhere on the sweet spot, falling off to the dashed edge
+	var sweet := reach * SWEET_SPOT_FRAC
+	var qp := clampf(1.0 - (dist - sweet) / (reach - sweet), 0.0, 1.0)
 	var q := clampf(0.55 * qt + 0.45 * qp, 0.0, 1.0)
 	var hand := -1.0 if c.bats_left else 1.0
 	var spray := (err / window) * 52.0 * hand
@@ -1324,11 +1390,10 @@ func _update_visuals() -> void:
 		ball.position = holder.hand_pos()
 	cursor_ring.position = Vector3(cursor.x, cursor.y, 0.02)
 	var holding := charging and charge_hold >= SWING_TAP_MAX
-	var reach_scale := 0.82 if holding else 1.0
-	if star_armed:
-		reach_scale *= 1.25
-	cursor_ring.scale = Vector3.ONE * reach_scale * batter_char().contact_mult() if phase != Phase.INTRO else Vector3.ONE
-	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], 0.2 * cursor_ring.scale.x)
+	var reach := swing_reach() if phase != Phase.INTRO else SWING_REACH
+	cursor_ring.scale = Vector3.ONE * reach
+	sweet_spot.visible = not bunting
+	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], reach)
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:
 		camera.follow_point = ball.position
