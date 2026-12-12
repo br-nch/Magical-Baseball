@@ -127,10 +127,10 @@ def home_run_sign():
     def plate(name, pts, off, m):
         mesh(name, [at(u, v, off) for u, v in pts], [list(range(len(pts)))], M[m])
 
-    for i, z in enumerate((mid - 0.64, mid, mid + 0.64)):
-        ob = box("hr_sign_board", at(rng.uniform(-0.05, 0.05), z, 0.16), (5.5 + rng.uniform(-0.1, 0.12), 0.1, 0.62),
-                 M["white"], yaw)
-        ob.rotation_euler.y = -lean
+    for z, du, length, skew, wood in ((mid - 0.64, 0.14, 5.3, 1.6, "white"), (mid, -0.1, 5.65, -0.7, "white"),
+                                      (mid + 0.63, 0.02, 5.45, -1.4, "planks_grey")):
+        ob = box("hr_sign_board", at(du, z, 0.16), (length, 0.1, 0.62), M[wood if z < mid + 0.5 else "white"], yaw)
+        ob.rotation_euler.y = -lean - math.radians(skew)
 
     coats = [0]  # each new mark sits a hair proud of the last
 
@@ -148,24 +148,32 @@ def home_run_sign():
             plate("hr_sign_paint", [(u + r * math.cos(math.tau * i / 10), v + r * math.sin(math.tau * i / 10))
                                     for i in range(10)], off + 0.0001 * (k % 2 + 1), m)
 
-    # "+1" big in red, "RUN" in black, one line: (glyph, width, height, paint, gap after)
-    line = (("+", 0.8, 1.15, "car", 0.26), ("1", 0.55, 1.25, "car", 0.55),
-            ("R", 0.68, 1.1, "tire", 0.3), ("U", 0.68, 1.1, "tire", 0.3), ("N", 0.68, 1.1, "tire", 0))
-    u = -sum(g[1] + g[4] for g in line) / 2
-    for glyph, w, h, paint, gap in line:
-        tilt, dy = rng.uniform(-0.05, 0.05), rng.uniform(-0.04, 0.04)
+    # big and confident at first, then squeezed in as the room runs out
+    # (glyph, left edge, width, height, height of its middle, tilt in degrees, paint)
+    for glyph, u, w, h, v, tilt, paint in (
+            ("+", -2.48, 0.9, 1.0, 0.0, 9, "car"), ("1", -1.34, 0.6, 1.46, 0.08, -7, "car"),
+            ("R", -0.34, 0.86, 1.34, 0.04, 5, "tire"), ("U", 0.72, 0.72, 1.08, -0.11, -5, "tire"),
+            ("N", 1.91, 0.5, 0.9, -0.02, 9, "tire")):
+        tilt = math.radians(tilt)
+        shake = 0.35 if glyph == "U" else 1.0  # too much and it reads as an L
         for path in STROKES[glyph]:
             pts = []
             for px, py in path:
                 lx, ly = (px / 2 - 0.5) * w, (py / 4 - 0.5) * h
-                pts.append((u + w / 2 + lx * math.cos(tilt) - ly * math.sin(tilt) + rng.uniform(-0.018, 0.018),
-                            mid + dy + lx * math.sin(tilt) + ly * math.cos(tilt) + rng.uniform(-0.018, 0.018)))
-            brush(pts, 0.17, paint)
-        u += w + gap
+                pts.append((u + w / 2 + lx * math.cos(tilt) - ly * math.sin(tilt) + rng.uniform(-0.05, 0.05) * shake,
+                            mid + v + lx * math.sin(tilt) + ly * math.cos(tilt) + rng.uniform(-0.05, 0.05) * shake))
+            wobbly = [pts[0]]  # an unsteady hand
+            for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
+                wobbly.append(((u0 + u1) / 2 + rng.uniform(-0.045, 0.045) * shake, (v0 + v1) / 2 + rng.uniform(-0.045, 0.045) * shake))
+                wobbly.append((u1, v1))
+            brush(wobbly, rng.uniform(0.16, 0.21), paint)
+
+    for du, top, length, paint in ((-1.06, 1.3, 0.34, "car"), (1.08, 1.34, 0.22, "tire")):  # drips
+        brush([(du, mid - 0.45), (du + 0.01, top - length)], 0.05, paint)
 
     # the arrow, cut from one piece and propped on the top edge, pointing into the hole
-    plate("hr_sign_arrow", [(-0.24, 2.85), (0.26, 2.85), (0.25, 3.62), (0.72, 3.56), (0.02, 4.42),
-                            (-0.7, 3.6), (-0.23, 3.64)], 0.2, "car")
+    plate("hr_sign_arrow", [(-0.18, 2.85), (0.34, 2.85), (0.2, 3.3), (0.25, 3.7), (0.86, 3.44),
+                            (0.14, 4.44), (-0.6, 3.7), (-0.2, 3.66), (-0.27, 3.2)], 0.2, "car")
     for u, v in ((-2.55, mid - 0.64), (2.55, mid - 0.64), (-2.55, mid + 0.64), (2.55, mid + 0.64)):
         box("hr_sign_nail", at(u, v, 0.23), (0.09, 0.05, 0.09), M["steel"], yaw)
 
