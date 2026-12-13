@@ -1301,7 +1301,8 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	if ball_touched and throw_receiver != f:
 		return false
 	var d := _flat_dist(ball.position, f.position)
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + 1.0:
+	# reaches up for flies as well as out for grounders
+	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
 		return false
 	if pulled_by != f:
 		pulled_by = f

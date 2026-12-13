@@ -77,7 +77,9 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export_range(1, 10) var sure_hands := 5      # low = more bobbles and wild throws
 
 @export_group("Fielding style")
-@export var natural_position := ""            # "SS", "P"... auto lineups put them here first
+## Positions they fit best, best first ("SS", "P", "LF"...). Auto lineups
+## try these before anything else; never a restriction.
+@export var natural_positions: Array[String] = []
 @export var fields_with_bat := false          # holds the bat (a wand...) in the field instead of a glove
 @export var catch_anim := "catch"             # animation played on a catch
 ## Metres. Above 0, a batted ball (or a throw to him) that passes within this

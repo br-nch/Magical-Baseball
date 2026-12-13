@@ -41,10 +41,11 @@ static func auto_positions(lineup: Array[CharacterData]) -> Dictionary:
 	var out := {}
 	# natural positions first, in pick order
 	for i in lineup.size():
-		var np := lineup[i].natural_position
-		if np != "" and not out.has(np):
-			out[np] = i
-			free.erase(i)
+		for np in lineup[i].natural_positions:
+			if not out.has(np):
+				out[np] = i
+				free.erase(i)
+				break
 	for pw in POSITION_WANTS:
 		if free.is_empty():
 			break
