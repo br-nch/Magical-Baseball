@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"occasius"
+display_name = "Occasius"
+number = 1
+slap_power = 6
+charge_power = 8
+contact = 5
+bunting = 3
+velocity = 5
+control = 4
+stamina = 6
+changeup = 4
+speed = 2
+arm = 9
+glove = 7
+reach = 6
+sure_hands = 9
+natural_positions = Array[String](["C"])
+trajectory = 2
+hit_direction = 0
+spread = 1
+model_id = "occasius"

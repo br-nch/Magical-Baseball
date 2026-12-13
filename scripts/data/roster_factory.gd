@@ -15,7 +15,7 @@ const POSITION_WANTS := [
 	["LF", {"speed": 1.0, "reach": 1.0, "glove": 1.0}],
 	["1B", {"reach": 2.0, "glove": 1.0, "sure_hands": 1.0}],
 ]
-const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity", "3B": &"seamus"}
+const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity", "3B": &"seamus", "C": &"occasius"}
 
 
 ## Nine ids in batting order. positions (code -> batting index) comes from the
