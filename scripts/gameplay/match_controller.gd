@@ -74,6 +74,7 @@ var _flip_aim := false
 ## Per-player pitch cameras are shelved until online play: off = one shared TV camera.
 var pitch_cams_enabled := false
 var pitch_charging := false
+var pitch_button := InputFrame.A   # which button is charging (A fastball, B changeup)
 var mound_off := [Vector2.ZERO, Vector2.ZERO]   # each fielding team's spot on the mound (x, forward); kept between pitches
 var pitch_hold := 0.0
 var charge_ring: MeshInstance3D
@@ -110,7 +111,8 @@ var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the p
 ## Swing reticle: the dashed circle is the real contact reach, the dot in the
 ## middle is the sweet spot. Contact inside the dot is full quality; it falls
 ## off toward the dashed edge.
-const SWING_REACH := 0.25
+const SWING_REACH := 0.21
+const SWING_WINDOW := 0.08        # seconds either side of perfect, before Contact and swing type
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
@@ -529,8 +531,8 @@ func _setup_batter() -> void:
 	zone_min = Vector2(-ZONE_HALF_W, z.x)
 	zone_max = Vector2(ZONE_HALF_W, z.y)
 	_rebuild_zone_marker()
-	camera.frame_zone(z.x, z.y)
 	var side := 1.0 if c.bats_left else -1.0
+	camera.frame_zone(z.x, z.y, side)
 	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
 	batter_fig.face(Vector3(-side, 0, 0))
 	# lefties stand in the other box with a mirrored body so the swing faces the pitcher
@@ -591,24 +593,27 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		_use_power(pitcher().character)
 	if phase_time < 0.4:
 		return
+	# A and B charge the same way with the same ring, so the batter can't
+	# tell which is coming: tap = plain pitch (control / changeup), hold and
+	# let go on the smallest ring = perfect fastball / nastier changeup.
 	if pitch_charging:
 		pitch_hold += dt
 		_update_charge_ring()
-		if fld_in.let_go(InputFrame.A) or not fld_in.is_held(InputFrame.A) or pitch_hold >= PITCH_AUTO_RELEASE:
+		if fld_in.let_go(pitch_button) or not fld_in.is_held(pitch_button) or pitch_hold >= PITCH_AUTO_RELEASE:
 			pitch_charging = false
 			charge_ring.visible = false
-			if pitch_hold < PITCH_TAP_MAX:
-				_start_windup("control")
+			var tap := pitch_hold < PITCH_TAP_MAX
+			if pitch_button == InputFrame.A:
+				_start_windup("control" if tap else "fastball", 0.0 if tap else pitch_quality(pitch_hold))
 			else:
-				_start_windup("fastball", pitch_quality(pitch_hold))
+				_start_windup("changeup", 0.0 if tap else pitch_quality(pitch_hold))
 		return
 	var kind := ""
-	if fld_in.just(InputFrame.A):
+	if fld_in.just(InputFrame.A) or fld_in.just(InputFrame.B):
 		pitch_charging = true
+		pitch_button = InputFrame.A if fld_in.just(InputFrame.A) else InputFrame.B
 		pitch_hold = 0.0
 		return
-	elif fld_in.just(InputFrame.B):
-		kind = "changeup"
 	elif fld_in.just(InputFrame.Y):
 		if state.stars[fld_team()] > 0:
 			kind = "special"
@@ -695,7 +700,7 @@ func _swing(charged: bool) -> void:
 
 ## Seconds either side of perfect that still make contact.
 func _swing_window(charged: bool, star: bool) -> float:
-	var window := 0.1 * batter_char().contact_mult()
+	var window := SWING_WINDOW * batter_char().contact_mult()
 	window *= 0.75 if charged else CONTACT_WINDOW_BONUS
 	if star:
 		window *= 1.2
@@ -802,7 +807,7 @@ func _start_windup(kind: String, quality := 0.0) -> void:
 	state.pitch_count[fld_team()] += cost
 	var over: int = state.pitch_count[fld_team()] - p.character.stamina_pitches()
 	pitch = PitchTypes.make(kind, p.character, maxi(0, over), quality)
-	if kind == "fastball" and quality >= 1.0:
+	if quality >= 1.0:   # same for both charged pitches: the flash doesn't give the type away
 		hud.flash("PERFECT PITCH!", Color(1.0, 0.85, 0.2), 0.7)
 	_log("PITCH %s q=%.2f dur=%.2f" % [kind, quality, pitch.duration])
 	if over > 0 and over <= cost:

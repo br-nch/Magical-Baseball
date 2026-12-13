@@ -18,6 +18,7 @@ var on_ground := false
 var allow_exit := true   # false once fielded: thrown balls bounce off the wall
 var shadow: MeshInstance3D
 var marker: MeshInstance3D
+var outline: MeshInstance3D   # dark rim around the ball while it's pitched, so it reads against the field
 var trail_time := 0.0
 var stage: Stage   # set on the first step; used for terrain in predictions
 
@@ -40,6 +41,25 @@ func _ready() -> void:
 	shadow.material_override = sm
 	shadow.top_level = true
 	add_child(shadow)
+	outline = MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		var a0 := TAU * i / 24.0
+		var a1 := TAU * (i + 1) / 24.0
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(cos(a1), sin(a1), 0) * RADIUS * 1.4)
+		st.add_vertex(Vector3(cos(a0), sin(a0), 0) * RADIUS * 1.4)
+	outline.mesh = st.commit()
+	var om := StandardMaterial3D.new()
+	om.albedo_color = Color(0.08, 0.05, 0.1, 0.85)
+	om.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	om.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	om.cull_mode = BaseMaterial3D.CULL_DISABLED
+	outline.material_override = om
+	outline.visible = false
+	add_child(outline)
 	marker = MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.55
@@ -202,6 +222,7 @@ func time_to_landing() -> float:
 
 func _process(_dt: float) -> void:
 	shadow.visible = visible
+	outline.visible = visible and state == State.PITCHED
 	var gy := stage.ground_height(global_position.x, global_position.z) if stage else 0.0
 	shadow.global_position = Vector3(global_position.x, gy + 0.02, global_position.z)
 	marker.visible = visible and state == State.LIVE and not on_ground and position.y > 1.0 and vel.y > -40.0
