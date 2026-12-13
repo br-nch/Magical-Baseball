@@ -25,3 +25,4 @@ hit_direction = 2
 spread = 1
 bats = 1
 model_id = "hedgehog"
+natural_positions = Array[String](["CF"])

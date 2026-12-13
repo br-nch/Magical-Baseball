@@ -20,14 +20,14 @@ const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
 const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
-## No aiming reticle: before the release the stick walks the pitcher around
-## the mound, and where he stands sets roughly where the pitch goes, the way
-## the stick points on screen: side to side moves it in and out, back (up the
-## screen) raises it, forward lowers it. Forward also shortens the flight a
-## little. After the release the stick steers the ball.
+## No aiming reticle: before the release the stick sets roughly where the
+## pitch goes, and the pitcher's body shows it. Left/right walks him along
+## the mound (in and out); up makes him stand tall on his toes and release
+## high, down makes him crouch and release low. After the release the stick
+## steers the ball.
 const MOUND_HALF_X := 0.6
-const MOUND_FWD := 0.8          # metres toward the plate
-const MOUND_BACK := 0.8
+const MOUND_FWD := 0.8          # "low" end of the height range (stick down)
+const MOUND_BACK := 0.8         # "high" end (stick up)
 const MOUND_MOVE_SPEED := 1.4
 const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centre
 const AIM_FROM_Y := 0.6         # plate height per metre back from the rubber
@@ -118,6 +118,7 @@ var coverage := {}
 var ball_path := PackedVector3Array()
 var transfer_time := 0.0
 var queued_throw := -1
+var hold_go := false     # X held: runners keep taking the next base
 var run_to_base := -1   # the ball holder is carrying it to this base himself
 var throw_bases := {}   # Runner -> last base touched when the latest throw left the hand
 
@@ -181,6 +182,7 @@ func _ready() -> void:
 	split_layer.add_child(split)
 	hud = Hud.new()
 	add_child(hud)
+	hud.set_teams(teams)
 	_build_markers()
 	_start_half_inning()
 
@@ -570,10 +572,9 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
-	# the stick walks the pitcher around the mound (slower while charging);
-	# screen-relative: from behind the plate, up is away from the plate
-	var fwd_sign := 1.0 if _flip_aim else -1.0
-	var mv := Vector2(fld_in.stick.x, fld_in.stick.y * fwd_sign) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
+	# left/right walks the pitcher along the mound, up/down sets the height
+	# (slower while charging); up is always high
+	var mv := Vector2(fld_in.stick.x, -fld_in.stick.y) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
 	var o: Vector2 = mound_off[fld_team()] + mv
 	mound_off[fld_team()] = Vector2(clampf(o.x, -MOUND_HALF_X, MOUND_HALF_X), clampf(o.y, -MOUND_BACK, MOUND_FWD))
 	_place_pitcher()
@@ -611,8 +612,10 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 func _place_pitcher() -> void:
 	var p := pitcher()
 	var o: Vector2 = mound_off[fld_team()]
-	p.position = stage.mound_position() + Vector3(o.x, 0.0, o.y)
+	p.position = stage.mound_position() + Vector3(o.x, 0.0, 0.0)
 	p.face_point(Vector3.ZERO)
+	# low pitch: crouch; high: stand tall on the toes
+	p.figure.set_pitch_height(clampf(o.y / MOUND_FWD, -1.0, 1.0))
 
 
 ## Where the pitch is headed before any steering: set by where the pitcher
@@ -815,12 +818,11 @@ func _tick_windup(dt: float, bat_in: InputFrame, _fld_in: InputFrame) -> void:
 
 func _release_pitch() -> void:
 	var p := pitcher()
-	# the ball leaves from the throwing hand, wherever the delivery put it
+	# the ball leaves from the throwing hand, wherever the delivery (and the
+	# crouch or stretch for the pitch height) put it
 	pitch_start = p.figure.hand_world("R") if p.figure.skeleton else p.position + Vector3(-0.35, 1.9, 0.8)
 	aim = _pitch_target()
-	# closer to the plate = shorter flight, further back = longer
-	var plate_dist := -stage.mound_position().z
-	pitch.duration = float(pitch.duration) * (plate_dist - float(mound_off[fld_team()].y) * 0.5) / plate_dist
+	p.figure.ease_pitch_height_out(0.35)
 	p.has_ball = false
 	holder = null
 	ball.state = Ball.State.PITCHED
@@ -1040,6 +1042,7 @@ func _begin_play() -> void:
 	_show_markers(false)
 	fly_out = false
 	throw_bases.clear()
+	hold_go = false
 	run_to_base = -1
 	fair_locked = false
 	ball_touched = false
@@ -1095,7 +1098,7 @@ func _check_infield_fly(batter_runner: Runner) -> void:
 	_make_out(batter_runner, "INFIELD FLY", false)
 	for r in runners:
 		r.forced = false
-	hud.sub_label.text = "Batter's out. Runners advance at their own risk."
+	hud.sub_label.text = "Batter out. Runners at their own risk"
 
 
 func _runner_starting_at(b: int) -> Runner:
@@ -1201,7 +1204,14 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	if fld_in.just(InputFrame.RB) and controlled:
 		_use_power(controlled.character)
 	# 5. runners
+	# X sends everyone to the next base; held, it's a standing go-ahead: each
+	# runner keeps going as soon as he touches a base, until you let go or
+	# send them back with B
 	if bat_in.just(InputFrame.X):
+		hold_go = true
+	if bat_in.let_go(InputFrame.X) or bat_in.just(InputFrame.B):
+		hold_go = false
+	if hold_go:
 		for r in runners:
 			r.advance()
 	if bat_in.just(InputFrame.B):
@@ -1382,7 +1392,8 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	if ball_touched and throw_receiver != f:
 		return false
 	var d := _flat_dist(ball.position, f.position)
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + 1.0:
+	# reaches up for flies as well as out for grounders
+	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
 		return false
 	if pulled_by != f:
 		pulled_by = f
@@ -1936,52 +1947,25 @@ func _update_scoreboard() -> void:
 
 
 func _update_hud() -> void:
-	var arrow := "TOP" if state.top else "BOT"
-	hud.score_label.text = "%s  %d\n%s  %d" % [teams[0].team_name, state.score[0], teams[1].team_name, state.score[1]]
-	hud.score_label.text += "      %s %d / %d" % [arrow, state.inning, state.innings_total]
-	hud.count_label.text = "B %d   S %d   O %d" % [state.balls, state.strikes, state.outs]
 	var occ := [state.bases[0] >= 0, state.bases[1] >= 0, state.bases[2] >= 0]
 	if phase == Phase.IN_PLAY:
 		occ = [false, false, false]
 		for r in runners:
 			if r.live() and r.base_from >= 1 and r.base_from <= 3:
 				occ[r.base_from - 1] = true
-	hud.diamond.set_bases(occ)
-	if fielders.size() > 0:
-		var bc := batter_char()
-		hud.set_matchup(bc, teams[bat_team()].short_name, pitcher().character, "Stars: %s %d  /  %s %d" % [
-			teams[0].short_name, state.stars[0], teams[1].short_name, state.stars[1]])
+	hud.set_board(state.score, state.stars, state.inning, state.top, state.balls, state.strikes, state.outs, occ)
 	var show_cards := phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT] and fielders.size() > 0
-	hud.batter_card.visible = show_cards
-	hud.pitcher_card.visible = show_cards
 	if show_cards:
-		var bcol := teams[bat_team()].primary.lightened(0.4)
-		var pcol := teams[fld_team()].primary.lightened(0.4)
-		hud.batter_card.show_stats("%s  (bats %s)" % [batter_char().display_name, "L" if batter_char().bats_left else "R"], batter_char(), ["power", "contact", "speed"], bcol)
-		var pc := pitcher().character
-		hud.pitcher_card.show_stats("%s  (%d pitches)" % [pc.display_name, state.pitch_count[fld_team()]], pc, CharacterData.PITCHING_DETAIL, pcol)
-	hud.charge_bar.visible = false   # the closing ring around the swing ring shows the charge now
+		hud.set_players(true, batter_char(), teams[bat_team()].primary.lightened(0.4),
+			pitcher().character, teams[fld_team()].primary.lightened(0.4), state.pitch_count[fld_team()])
+	else:
+		hud.set_players(false)
 	for p in 2:
-		var role := ""
-		var hint := ""
 		var batting := p == bat_team()
+		var role := ""
 		match phase:
 			Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT:
-				if batting:
-					role = "BATTING"
-					hint = "Stick: move swing ring   A after the throw: swing   Hold A before the throw, let go: power swing\nB (hold): bunt   Y: star swing   RB: power"
-				else:
-					role = "PITCHING"
-					hint = "Stick: walk the pitcher on the mound to pick roughly where it goes, then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
+				role = "batting" if batting else "pitching"
 			Phase.IN_PLAY:
-				if batting:
-					role = "RUNNING"
-					hint = "X: all runners go   B: all runners back"
-				else:
-					role = "FIELDING"
-					hint = "Stick: move   A + stick: throw (right 1B, up 2B, left 3B, down home)\nA alone: throw ahead of the lead runner"
-			_:
-				role = ""
-		var who := "P%d  %s  [%s]" % [p + 1, teams[p].short_name, inputs[p].describe()]
-		hud.hint_labels[p].text = "%s  %s\n%s" % [who, role, hint]
-		hud.hint_labels[p].add_theme_color_override("font_color", teams[p].primary.lightened(0.45))
+				role = "running" if batting else "fielding"
+		hud.set_controls(p, role, not (inputs[p] is BotInput))

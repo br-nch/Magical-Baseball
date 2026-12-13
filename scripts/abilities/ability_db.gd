@@ -37,7 +37,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
-	&"tongue_grab": ["TONGUE GRAB", "Snags a ball just out of reach. Coming soon."],
+	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
 }
 
 

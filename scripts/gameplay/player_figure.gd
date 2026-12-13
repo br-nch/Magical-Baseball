@@ -1,4 +1,4 @@
-class_name PlayerFigure
+﻿class_name PlayerFigure
 extends Node3D
 ## The visual body of one player: the shared player.glb with team colours,
 ## skin tone, an optional bat or glove, and simple animation helpers.
@@ -14,6 +14,7 @@ var model: Node3D
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var current := ""
+var _height_tween: Tween
 var bat_node: Node3D
 var glove_node: Node3D
 var pose_mirror: PoseMirror
@@ -87,6 +88,36 @@ func deliver(kind: String, windup_time: float) -> void:
 	current = clip
 	anim.speed_scale = 1.0
 	anim.play(clip, 0.06, spd)
+
+
+## Pitch-height cue layered over whatever clip is playing (set, shuffle and
+## the delivery itself, so the release hand really goes lower or higher):
+## +1 = full crouch (low pitch), -1 = tall on the toes (high pitch), 0 = off.
+func set_pitch_height(amount: float) -> void:
+	if skeleton == null:
+		return
+	if _height_tween:
+		_height_tween.kill()
+		_height_tween = null
+	_height_pose().amount = amount
+
+
+func ease_pitch_height_out(time: float) -> void:
+	if skeleton == null:
+		return
+	if _height_tween:
+		_height_tween.kill()
+	_height_tween = create_tween()
+	_height_tween.tween_property(_height_pose(), "amount", 0.0, time)
+
+
+func _height_pose() -> PitchSetPose:
+	var pose := skeleton.get_node_or_null("PitchSetPose") as PitchSetPose
+	if pose == null:
+		pose = PitchSetPose.new()
+		pose.name = "PitchSetPose"
+		skeleton.add_child(pose)
+	return pose
 
 
 ## Pitcher set position on the mound; moving the figure from here shuffles.

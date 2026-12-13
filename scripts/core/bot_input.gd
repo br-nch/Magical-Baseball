@@ -53,12 +53,11 @@ func poll(m) -> InputFrame:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
 			else:
-				# walk to the spot on the mound that sends it toward the target
+				# walk and lean to the spot that sends it toward the target
 				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
 						clampf((m.zone_center().y - _aim_goal.y) / MatchController.AIM_FROM_Y, -MatchController.MOUND_BACK, MatchController.MOUND_FWD))
 				var d: Vector2 = spot - m.mound_off[team]
-				var fwd_sign := 1.0 if m._flip_aim else -1.0
-				f.stick = Vector2(d.x, d.y * fwd_sign) * 6.0 if d.length() > 0.03 else Vector2.ZERO
+				f.stick = Vector2(d.x, -d.y) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
 					if _pitch_button == InputFrame.A:
 						if m.phase_time < _pitch_delay + _pitch_hold:

@@ -15,21 +15,27 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 
 | | Batting | Pitching | Fielding | Running |
 |---|---|---|---|---|
-| Stick | move the swing ring | before the pitch: walk on the mound (sets roughly where it goes); after the release: steer the ball | run | |
+| Stick | move the swing ring | before the pitch: left/right walks the mound, up/down stands tall or crouches (sets roughly where it goes); after the release: steer the ball | run | |
 | A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
 | B | hold to bunt | changeup | throw to first | all runners back |
-| X | | | throw to third | all runners go one base |
+| X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
 
 Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.
 
-How pitching works: there is no aiming reticle. Before the pitch the stick walks the pitcher around the mound, and where he stands sets roughly where the pitch goes, the way the stick points on screen: left/right moves it in and out, up the screen (further back) raises it, down (closer to the plate) lowers it and makes the flight a little shorter. Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
+How pitching works: there is no aiming reticle. Before the pitch the stick sets roughly where the pitch goes and the pitcher's body shows it: left/right walks him along the mound (pitch goes in or out), up makes him stand tall on his toes and release high (high pitch), down makes him crouch and release low (low pitch). Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
 How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul).
 The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.
+
+## The two clubs and the HUD
+
+It's always the same two clubs: **Larch County Surveyors** (LCS, teal and brass, away / player 1) and **Eastvale Night Shift** (ENS, midnight and amber, home). Names, short names and colors are in `GameModes.TEAMS` (`scripts/core/game_modes.gd`); colors feed the TeamPrimary / TeamSecondary uniform materials. The 16x16 pixel logos are drawn in `tools/teams/draw.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`.
+
+The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top left (logos, runs, stars left, inning arrow, bases, ball / strike / out dots), a batter chip and a pitcher chip before each pitch (icon, number, rating pictures with stars, which side the batter hits from, the pitcher's arm-left bar and pitch count), big call-outs in the middle, and one row of button pictures along the bottom for each human player (CPU sides get none). What the buttons say for each role is the `CONTROLS` table at the top of `hud.gd`: change a binding there and the strip follows.
 
 ## Characters
 

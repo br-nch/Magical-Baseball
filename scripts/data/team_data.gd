@@ -1,6 +1,7 @@
 class_name TeamData
 extends Resource
-## A drafted team: batting order plus who plays where.
+## A drafted team: batting order plus who plays where. Name, short name, colors
+## and logo are the club's; see GameModes.TEAMS.
 
 const POSITIONS := ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
 
@@ -15,3 +16,8 @@ const POSITIONS := ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
 
 func player_at(pos: String) -> CharacterData:
 	return lineup[positions[pos]]
+
+
+## The team's pixel logo (16x16), named after the short name: assets/teams/kab.png.
+func logo_path() -> String:
+	return "res://assets/teams/%s.png" % short_name.to_lower()

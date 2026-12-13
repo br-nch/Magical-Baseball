@@ -8,7 +8,7 @@ signal back
 
 const SECTIONS := [
 	["PITCHING", [
-		["STICK", "Before the pitch: walk on the mound. Where you stand is roughly where it goes"],
+		["STICK", "Before the pitch: left/right walks the mound, up stands tall (high), down crouches (low)"],
 		["A", "Tap for a control pitch"],
 		["A", "Hold, let go when the ring is smallest: fastball"],
 		["B", "Changeup"],
@@ -27,7 +27,7 @@ const SECTIONS := [
 		["X", "Throw to third"],
 		["A", "Throw home"]]],
 	["RUNNING", [
-		["X", "All runners go"],
+		["X", "All runners go. Hold: they keep going base to base"],
 		["B", "All runners back"]]],
 	["ANY TIME", [
 		["RB", "Power"],
