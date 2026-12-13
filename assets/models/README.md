@@ -59,3 +59,7 @@ Tratchuar, a wizard shortstop in robe and pointed hat. Same bones, sockets and a
 ## Seamus O'Tawny (`characters/seamus.glb`)
 
 An Irish two-way player on the player's own skeleton, with the standard bat, glove, sockets and animation names. The white jersey, blue script and blue cap are fixed and painted into textures; only the pants use `TeamPrimary` and `TeamSecondary`. He bats left: `PlayerFigure.mirror()` flips materials named `...Text` so the lettering still reads. Built by `tools/blender/seamus.py`.
+
+## The Knight (`characters/knight.glb`)
+
+A broad catcher sealed in plate with a faceless helm, on wider joints than the player's. Standard bat, glove, sockets and animation names, plus a looping `crouch` (the catcher's squat). The tabard and belt use `TeamPrimary` and `TeamSecondary`; rivets, plate edges and dents are painted into the armour texture. Built by `tools/blender/knight.py`.

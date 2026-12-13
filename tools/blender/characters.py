@@ -17,6 +17,7 @@ import butterfingers
 import entity
 import log_guy
 import player as P
+import knight
 import seamus
 import tratchuar
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
@@ -371,7 +372,7 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
-              "butterfingers": butterfingers.JOINTS}.get(kind, {})
+              "butterfingers": butterfingers.JOINTS, "knight": knight.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -415,6 +416,14 @@ def retarget(kind, p):
                 p[f"hand{side}"].y -= 0.07
         if p["gripR"].y < -0.9 and abs(p["gripR"].x) < 0.1:  # hands at rest: hold the wand upright
             p["gripR"], p["fistR"] = V((-0.30, -0.40, 0.87)), V((0, -1, 0))
+    if kind == "knight":  # keep arms and legs clear of all that plate
+        for s, side in ((1, "L"), (-1, "R")):
+            h = p[f"hand{side}"]
+            if h.y < 0.1:
+                h.y -= 0.15 * max(1 - (h.x / 0.60) ** 2, 0.25)
+            h.x *= 1.08
+            p[f"elbow{side}"].x += s * 0.5
+            p[f"foot{side}"].x *= 1.15
     if kind == "triple_t":  # keep the hands outside the trunk
         for side in ("L", "R"):
             h = p[f"hand{side}"]
@@ -491,13 +500,15 @@ def animate(arm, kind, table):
         clips["tongue"] = clips["catch"]
     if kind == "tratchuar":
         clips.update(tratchuar.clips())
+    if kind == "knight":
+        clips.update(knight.clips())
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
         for pb in arm.pose.bones:
             if "_q" in pb:
                 del pb["_q"]
-        looping = name in ("idle", "run", "bat_idle")
+        looping = name in ("idle", "run", "bat_idle", "crouch")
         end = keys[-1][0]
         for f in range(end + 1):
             g = f
@@ -530,7 +541,7 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh}[kind]()
+            "seamus": seamus.mesh, "knight": knight.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -544,7 +555,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "knight"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
