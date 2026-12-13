@@ -76,6 +76,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
 - `scripts/modes/tutorial.gd` - the tutorial's controls card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
+- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
 - `scripts/ui/character_select.gd` - the character select screen.
