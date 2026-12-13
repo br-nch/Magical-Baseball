@@ -15,17 +15,16 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 
 | | Batting | Pitching | Fielding | Running |
 |---|---|---|---|---|
-| Stick | move the swing ring | aim before the pitch, curve it in flight | run | |
+| Stick | move the swing ring | before the pitch: walk on the mound (sets roughly where it goes); after the release: steer the ball | run | |
 | A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
 | B | hold to bunt | changeup | throw to first | all runners back |
 | X | | | throw to third | all runners go one base |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
-| LB | | hold + stick left/right before the pitch: move along the rubber (changes the release point) | | |
 
-Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter, Q (LB). P2 = arrows + numpad 1/2/4/5/6, numpad Enter, numpad 3 (LB).
+Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.
 
-How pitching works: aim with the stick (up/down as well as left/right, unlike Mario Baseball), then bend the pitch with the stick in flight. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Aiming slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
+How pitching works: there is no aiming reticle. Before the pitch the stick walks the pitcher around the mound, and where he stands sets roughly where the pitch goes, the way the stick points on screen: left/right moves it in and out, up the screen (further back) raises it, down (closer to the plate) lowers it and makes the flight a little shorter. Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
 How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul).
 The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
