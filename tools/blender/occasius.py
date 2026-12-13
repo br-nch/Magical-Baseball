@@ -21,7 +21,7 @@ JOINTS = dict(SHOULDER=(0.300, 0, 0.955), ELBOW=(0.480, 0.015, 0.790), WRIST=(0.
 TILES, SIZE = 4, 64
 # Blackened steel catching the sunset, low to high: warm near the ground, cool up top.
 BANDS = ((0.42, (74, 64, 62)), (0.74, (68, 64, 68)), (1.04, (62, 62, 72)), (9.0, (58, 60, 74)))
-GOLD, DUSK = (236, 182, 64), (70, 40, 104)
+GOLD, DUSK = (176, 132, 64), (70, 40, 104)  # a muted, aged gold
 SKY = ((70, 40, 104), (150, 48, 112), (226, 96, 60), (250, 176, 70))  # top to horizon
 
 
@@ -60,7 +60,7 @@ def _dabs(put, w, h, colour_at, rnd, n, length, width, angle):
 
 def plate_image():
     """One row of blackened steel plates per height band. Each has painterly brushwork,
-    a lit top edge, a dark seam and two gold rivets. Tile 0 is plain, 1 dented,
+    a lit top edge, a dark seam and two rivets. Tile 0 is plain, 1 dented,
     2 carries a little oil-painted sunset in a gold frame, 3 is lames."""
     rnd = random.Random("occasius")
     w, h = SIZE * TILES, SIZE * len(BANDS)
@@ -86,7 +86,7 @@ def plate_image():
             for y in range(SIZE):
                 for x in range(SIZE):
                     put(x, y, sheen(x, y))
-            _dabs(put, SIZE, SIZE, sheen, rnd, 90, 9, 2.2, 0.55)
+            _dabs(put, SIZE, SIZE, sheen, rnd, 50, 9, 2.2, 0.55)
             if t == 2:  # the painting: sky, sun, hills and a lake
                 x0, x1, y0, y1, hz = 12, 52, 14, 52, 30
 
@@ -145,8 +145,8 @@ def plate_image():
             if t != 3:
                 for cx in (8, 56):
                     disc(cx, 12.5, 4.4, seam)
-                    disc(cx, 14, 3.8, GOLD)
-                    disc(cx - 1, 15.5, 1.6, (255, 244, 210))
+                    disc(cx, 14, 3.8, shade(base, 1.35))
+                    disc(cx - 1, 15.5, 1.6, light)
             if t == 1:  # dents: shadow above, light catching the lower lip
                 for cx, cy, r in ((40, 40, 9), (20, 27, 5)):
                     disc(cx, cy - 2, r, light)
@@ -175,12 +175,12 @@ def helm_front():
         silver = tuple(v * (0.82 + 0.55 * math.exp(-((dx + 0.6 * dz - 0.05) / 0.07) ** 2)) for v in BANDS[-1][1])
         if dz <= 0:
             return tuple(v * 0.92 for v in silver)
-        if r < 0.085:
-            return _mix((255, 238, 160), (248, 140, 56), r / 0.085)
-        if r < 0.20:  # a warm glow brushed onto the steel, rays and all
+        if r < 0.065:
+            return _mix((246, 214, 140), (226, 120, 56), r / 0.065)
+        if r < 0.15:  # a warm glow brushed onto the steel, rays and all
             ray = 0.5 + 0.5 * math.cos(math.atan2(dz, dx) * 14)
-            glow = (0.20 - r) / 0.115
-            return _mix(silver, _sky(0.15 + (1 - glow) * 0.8), min(glow * (0.55 + 0.45 * ray), 1))
+            glow = (0.15 - r) / 0.085
+            return _mix(silver, _sky(0.15 + (1 - glow) * 0.8), min(glow * (0.35 + 0.3 * ray), 1))
         return silver
 
     def put(i, j, col, e=0.0):
@@ -189,15 +189,15 @@ def helm_front():
     for j in range(c.h):
         for i in range(c.w):
             c.px[j][i] = look(i, j)
-    _dabs(put, c.w, c.h, look, rnd, 700, 6, 1.8, 0.6)
-    c.stroke([(-0.19, 1.292), (0.19, 1.292)], 2.0, GOLD)            # horizon
+    _dabs(put, c.w, c.h, look, rnd, 350, 6, 1.8, 0.6)
+    c.stroke([(-0.13, 1.292), (0.13, 1.292)], 1.2, GOLD)            # horizon
     c.stroke([(-0.125, 1.280), (0.125, 1.280)], 4.0, (16, 10, 24))  # the slit under it
     for s in (1, -1):
         for row, col in ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1)):
             c.dot(s * (0.040 + col * 0.030), 1.205 - row * 0.032, 2.6, (30, 28, 40))
         for x, z in ((0.155, 1.10), (0.075, 1.09)):
             c.dot(s * x, z, 3.2, (60, 58, 72))
-            c.dot(s * x - 0.003, z + 0.004, 1.8, GOLD)
+            c.dot(s * x - 0.003, z + 0.004, 1.8, (110, 112, 128))
     return c
 
 
@@ -315,7 +315,7 @@ def mesh():
     for f, ids in enumerate(b.faces):
         if b.face_mats[f] != si:
             continue
-        tile = rnd.choices((0, 1, 2), (7, 2, 1))[0]
+        tile = rnd.choices((0, 1, 2), (16, 3, 1))[0]
         if len(ids) == 4:
             z = [b.verts[v].z for v in ids]
             uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
