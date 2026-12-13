@@ -88,6 +88,9 @@ var fielders: Array[Fielder] = []
 var fielder_by_pos := {}
 var runners: Array[Runner] = []
 var batter_fig: PlayerFigure
+var batter_anim: BatterAnimator   # aims the swing and puts the bat on the ball
+var contact_t := -1.0             # pitch time the ball meets the bat (a timed swing or a bunt)
+var ball_on_bat := false
 var zone_node: Node3D
 var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
@@ -507,6 +510,9 @@ func _setup_batter() -> void:
 	if c.bats_left:
 		batter_fig.mirror()
 	batter_fig.play("bat_idle")
+	batter_anim = BatterAnimator.attach(batter_fig)
+	contact_t = -1.0
+	ball_on_bat = false
 
 
 # ---------------------------------------------------------------- main loop
@@ -629,10 +635,79 @@ func _swing(charged: bool) -> void:
 	swing_power = charge_level() if charged else 0.0
 	swing_time = pitch_t
 	charging = false
-	batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
+	if batter_anim:
+		# the timing decides where the bat meets the ball: early is out in
+		# front (pulled), late is deep; the clip's contact frame is moved there
+		var err := swing_time + SWING_LAG - float(pitch.duration)
+		contact_t = -1.0
+		if absf(err) <= _swing_window(charged, star_armed):
+			contact_t = float(pitch.duration) + clampf(-err * 4.0, -0.35, 0.2) / _pitch_speed()
+		var meet := contact_t if contact_t >= 0.0 else pitch_t + SWING_LAG
+		batter_anim.swing(meet - pitch_t, "star" if star_armed else ("power" if charged else "contact"), swing_power)
+	else:
+		batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
 	if charged and swing_power >= 1.0:
 		hud.flash("FULL POWER!", Color(1.0, 0.85, 0.2), 0.6)
 	_log("SWING %s hold=%.2f power=%.2f" % ["power" if charged else "contact", charge_hold, swing_power])
+
+
+## Seconds either side of perfect that still make contact.
+func _swing_window(charged: bool, star: bool) -> float:
+	var window := 0.1 * batter_char().contact_mult()
+	window *= 0.75 if charged else CONTACT_WINDOW_BONUS
+	if star:
+		window *= 1.2
+	return window
+
+
+## Metres per second of the pitch on its way in.
+func _pitch_speed() -> float:
+	return maxf(pitch_start.distance_to(Vector3(aim.x, aim.y, 0.0)) / float(pitch.duration), 1.0)
+
+
+## Where the pitch will cross the plate if it keeps its current break.
+func _predicted_crossing() -> Vector2:
+	var p := _pitch_position(float(pitch.duration) - 0.0001)
+	return Vector2(p.x, p.y)
+
+
+## Batter's body follows the controls: lean toward the swing ring, coil while
+## a power swing charges, square around to bunt, and in a swing aim the bat at
+## the ball if it's going to be hit (at the ring if not).
+func _drive_batter_anim() -> void:
+	if batter_anim == null or not phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]:
+		return
+	var ring := to_global(Vector3(cursor.x, cursor.y, 0.0))
+	if not batter_anim.swinging():
+		batter_anim.aim_world = ring
+		batter_anim.aim_weight = 0.18
+		if charging:
+			if batter_anim.mode != BatterAnimator.Mode.CHARGE:
+				batter_anim.start_charge()
+			batter_anim.charge = charge_level()
+		else:
+			batter_anim.cancel_charge()
+			batter_anim.set_bunt(bunting)
+	if phase != Phase.PITCH_FLIGHT:
+		return
+	var dur := float(pitch.duration)
+	var bunt_hit := swing_time < 0.0 and bunting
+	if bunt_hit:
+		contact_t = dur - 0.1 / _pitch_speed()
+	elif swing_time < 0.0:
+		contact_t = -1.0
+	if contact_t < 0.0:
+		ball_on_bat = false
+		return
+	var reach := 0.45 * batter_char().bunt_mult() if bunt_hit else swing_reach()
+	var will_hit := cursor.distance_to(_predicted_crossing()) <= reach
+	if will_hit:
+		batter_anim.aim_world = to_global(_pitch_position(contact_t))
+	elif batter_anim.swinging() or bunt_hit:
+		batter_anim.aim_world = ring
+	# from the moment it reaches the bat until the hit is decided, the ball rides the sweet spot
+	ball_on_bat = will_hit and pitch_t >= contact_t
+	batter_anim.hold(ball if ball_on_bat else null)
 
 
 ## 0..1 from how close a held button was let go to its sweet spot
@@ -741,6 +816,7 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		break_off = (break_off + break_vel * dt).limit_length(0.9)
 	_batter_controls(dt, bat_in, true)
 	ball.position = _pitch_position(minf(pitch_t, dur + 0.12))
+	_drive_batter_anim()
 	if not arrived and pitch_t >= dur:
 		arrived = true
 		plate_pos = Vector3(aim.x + break_off.x, aim.y + break_off.y, 0.0)
@@ -749,6 +825,8 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 
 
 func _resolve_pitch() -> void:
+	if batter_anim:
+		batter_anim.hold(null)
 	var b2 := Vector2(plate_pos.x, plate_pos.y)
 	var strike_zone := in_zone(b2)
 	var c := batter_char()
@@ -761,14 +839,8 @@ func _resolve_pitch() -> void:
 		return
 	if swing_time >= 0.0:
 		var star := star_armed
-		var window := 0.1 * c.contact_mult()
+		var window := _swing_window(swing_charged, star)
 		var reach := swing_reach()
-		if swing_charged:
-			window *= 0.75
-		else:
-			window *= CONTACT_WINDOW_BONUS
-		if star:
-			window *= 1.2
 		var err := swing_time + SWING_LAG - float(pitch.duration)
 		if star:
 			state.stars[bat_team()] -= 1
@@ -777,6 +849,8 @@ func _resolve_pitch() -> void:
 		if absf(err) <= window and dist <= reach:
 			_contact_swing(b2, err, window, dist, reach, star)
 		else:
+			if batter_anim:
+				batter_anim.missed()
 			_strike("SWING AND A MISS")
 		return
 	if strike_zone:
@@ -830,7 +904,11 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 
 
 func _contact_bunt(b2: Vector2) -> void:
-	batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
+	if batter_anim:
+		batter_anim.swing(0.0, "bunt")
+		batter_anim.contact()
+	else:
+		batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
 	var hit := {
 		"speed": rng.randf_range(3.8, 5.7),
 		"launch": rng.randf_range(-8.0, 6.0),
@@ -847,7 +925,14 @@ func _launch_hit(hit: Dictionary) -> void:
 	var th := deg_to_rad(float(hit.launch))
 	var dir := Vector3(sin(phi), 0.0, -cos(phi))
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
-	ball.launch(plate_pos + Vector3(0, 0, -0.2), v)
+	# off the bat where they met (out front when pulled), else just in front of the plate
+	var from := plate_pos + Vector3(0, 0, -0.2)
+	if ball_on_bat and batter_anim:
+		batter_anim.hold(null)
+		from = to_local(batter_anim.sweet_spot_world())
+		from.z = minf(from.z, -0.05)
+	ball.launch(from, v)
+	ball_on_bat = false
 	var land := ball.predict_landing()
 	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f ang=%.0f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing(), rad_to_deg(atan2(land.x, -land.z))])
 	_begin_play()
@@ -1737,6 +1822,8 @@ func _game_over() -> void:
 # ---------------------------------------------------------------- visuals & HUD
 
 func _update_visuals() -> void:
+	if phase in [Phase.PRE_PITCH, Phase.WINDUP]:
+		_drive_batter_anim()
 	if holder and ball.state == Ball.State.HELD:
 		ball.position = holder.hand_pos()
 	cursor_ring.position = Vector3(cursor.x, cursor.y, 0.02)

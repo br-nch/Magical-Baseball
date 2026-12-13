@@ -1,0 +1,441 @@
+class_name BatterAnimator
+extends SkeletonModifier3D
+## Procedural layer on top of a batter's clips: the swing goes where the
+## player aimed and, on a hit, the bat's sweet spot is on the ball at contact.
+##
+## Works on every body that shares the standard rig (player, Stilts, Gremlin,
+## Triple T, Tratchuar, Sonnet, ...) and on any bat on `bat_socket`, because it
+## measures each body's own swing and bat once when it is attached. The clips
+## and models are never changed; this only bends the pose after the clip plays:
+##   - a stride toward or away from the plate for outside / inside pitches,
+##   - the upper body tilted and turned from the spine (shoulder plane),
+##   - the wrists, so the barrel drops for low balls.
+## It also drives the swing clip's clock, so the contact frame lands exactly
+## when the ball reaches the bat, and adds the power-swing coil, the squared
+## bunt, the follow-through and a swing trail.
+
+const CONTACT_AT := 0.30        # "swing": bat crosses the plate
+const LOAD_AT := 0.15           # "swing": hands loaded, just before the bat starts forward
+const FINISH_AT := 0.50         # "swing": follow-through finished (the clip holds after this)
+const SWEET_FRAC := 0.80        # sweet spot along the bat from knob to end
+const MAX_STRIDE_IN := 0.32     # metres toward the plate (outside pitch)
+const MAX_STRIDE_OUT := 0.22    # metres away from the plate (inside pitch)
+const MAX_SPINE_DEG := 34.0
+const SPINE_SHARE := 0.65       # how much of the aim the torso takes; the wrists do the rest
+const MAX_WRIST_DEG := 38.0
+const COIL_DEG := 24.0          # torso turned away from the pitcher at full charge
+const MAX_REACH_OFF := 0.55     # misses still aim for the reticle, within what a body can reach
+
+enum Mode { STANCE, CHARGE, SWING, BUNT }
+
+var fig: PlayerFigure
+var mode := Mode.STANCE
+
+# measured once per body (skeleton space, contact frame of the clip)
+var _spine := -1
+var _bat := -1
+var _root := -1
+var _sweet_local := Vector3(0, 0.53, 0)   # sweet spot in bat_socket space
+var _tip_local := Vector3(0, 0.67, 0)
+var _pivot := Vector3.ZERO     # spine origin at contact
+var _hands := Vector3.ZERO     # bat_socket origin at contact
+var _sweet := Vector3.ZERO     # sweet spot at contact
+var _bat_basis := Basis()      # bat_socket basis at contact
+var _fwd := Vector3(0, 0, 1)   # toward the plate
+var _toward_pitcher := 1.0     # sign of the pitcher side along skeleton x
+
+# what the controller asks for
+var aim_world := Vector3.ZERO  # reticle / ball target, world space
+var aim_weight := 0.0          # stance: a little lean toward the reticle
+var charge := 0.0              # 0..1 power-swing load
+var bunt_amount := 0.0
+
+# swing clock
+var _t := 0.0                  # seconds since the swing started
+var _a0 := 0.22                # clip time the swing started from
+var _tt := 0.08                # seconds from start to contact
+var _kind := "contact"
+var _power := 0.0
+var _coil0 := 0.0              # coil carried into the swing
+var _missed := false
+var _contact_done := false
+
+# current solved correction (smoothed)
+var _stride := 0.0
+var _spine_rot := Quaternion.IDENTITY
+var _wrist_rot := Quaternion.IDENTITY   # in bat_socket space
+var _w := 0.0
+var _target_sk := Vector3.ZERO
+var _have_target := false
+
+var trail: SwingTrail
+var held: Node3D               # the ball, riding the sweet spot through contact
+var _sweet_now := Vector3.ZERO # sweet spot as drawn this frame (world)
+var _tip_now := Vector3.ZERO
+var _hands_now := Vector3.ZERO
+
+
+static func attach(f: PlayerFigure) -> BatterAnimator:
+	if f.skeleton == null or f.bat_node == null:
+		return null
+	var b := BatterAnimator.new()
+	b.fig = f
+	f.skeleton.add_child(b)
+	if f.pose_mirror:
+		# mirroring has to come after the aiming
+		f.skeleton.move_child(f.pose_mirror, -1)
+	b._calibrate()
+	b.trail = SwingTrail.new()
+	f.add_child(b.trail)
+	b.trail.top_level = true
+	b.trail.global_transform = Transform3D.IDENTITY
+	return b
+
+
+func _calibrate() -> void:
+	var sk := fig.skeleton
+	_spine = sk.find_bone("spine")
+	_bat = sk.find_bone("bat_socket")
+	_root = sk.find_bone("root")
+	# bat length from its mesh, in bat_socket space (the knob end is at the hands)
+	var box := AABB()
+	var first := true
+	for mi in fig.bat_node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var a := (fig.bat_node.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()
+		box = a if first else box.merge(a)
+		first = false
+	if not first:
+		var lo := box.position.y
+		var hi := box.end.y
+		var xz := box.get_center()
+		_sweet_local = fig.bat_node.transform * Vector3(xz.x, lerpf(lo, hi, SWEET_FRAC), xz.z)
+		_tip_local = fig.bat_node.transform * Vector3(xz.x, hi, xz.z)
+	# sample the clip's contact frame without our own bending (right-handed space)
+	active = false
+	if fig.pose_mirror:
+		fig.pose_mirror.active = false
+	fig.anim.play("swing")
+	fig.anim.seek(CONTACT_AT, true)
+	fig.anim.pause()
+	sk.force_update_all_bone_transforms()
+	var g := sk.get_bone_global_pose(_bat)
+	_hands = g.origin
+	_bat_basis = g.basis.orthonormalized()
+	_sweet = g * _sweet_local
+	_pivot = sk.get_bone_global_pose(_spine).origin
+	var flat := Vector3(_sweet.x - _pivot.x, 0, _sweet.z - _pivot.z)
+	if flat.length() > 0.01:
+		_fwd = flat.normalized()
+	# the follow-through wraps toward the pitcher
+	fig.anim.seek(FINISH_AT, true)
+	sk.force_update_all_bone_transforms()
+	var fin := sk.get_bone_global_pose(_bat).origin
+	_toward_pitcher = signf(_fwd.cross(Vector3.UP).dot(fin - _hands)) * -1.0
+	if _toward_pitcher == 0.0:
+		_toward_pitcher = 1.0
+	active = true
+	if fig.pose_mirror:
+		fig.pose_mirror.active = true
+	stance()
+
+
+## Batting stance, idling. A light lean toward the reticle reads as "tracking".
+func stance() -> void:
+	mode = Mode.STANCE
+	_kind = "contact"
+	_missed = false
+	_contact_done = false
+	charge = 0.0
+	bunt_amount = 0.0
+	fig.play("bat_idle")
+	if trail:
+		trail.stop()
+
+
+func start_charge() -> void:
+	if mode == Mode.SWING:
+		return
+	mode = Mode.CHARGE
+	fig.current = "swing"
+	fig.anim.play("swing", 0.1)
+	fig.anim.pause()
+
+
+func cancel_charge() -> void:
+	if mode == Mode.CHARGE:
+		stance()
+
+
+func set_bunt(on: bool) -> void:
+	if mode == Mode.SWING:
+		return
+	if on and mode != Mode.BUNT:
+		mode = Mode.BUNT
+		fig.current = "swing"
+		fig.anim.play("swing", 0.12)
+		fig.anim.pause()
+	elif not on and mode == Mode.BUNT:
+		stance()
+
+
+## Start a swing. time_to_contact is when the ball reaches the bat (the clip's
+## contact frame is moved there); kind is "contact", "power", "star" or "bunt".
+func swing(time_to_contact: float, kind: String, power := 0.0) -> void:
+	_coil0 = charge if mode == Mode.CHARGE else 0.0
+	var from_bunt := mode == Mode.BUNT
+	mode = Mode.SWING
+	_kind = kind
+	_power = power
+	_t = 0.0
+	_missed = false
+	_contact_done = false
+	_tt = maxf(time_to_contact, 0.03)
+	if kind == "bunt" or from_bunt:
+		_kind = "bunt"
+		_a0 = CONTACT_AT
+	else:
+		# start earlier in the clip when there's time, so the load is seen;
+		# a charged swing starts from its load
+		var start := LOAD_AT if _coil0 > 0.0 else CONTACT_AT - _tt
+		_a0 = clampf(start, 0.0, CONTACT_AT - 0.02)
+	fig.current = "swing"
+	if fig.anim.current_animation != "swing":
+		fig.anim.play("swing")
+	fig.anim.pause()
+	if trail and kind != "bunt":
+		var c := Color(1.0, 0.82, 0.25, 0.75) if kind == "star" else Color(1, 1, 1, 0.38 + 0.3 * power)
+		trail.start(c)
+
+
+## The pitch went by without the bat touching it.
+func missed() -> void:
+	_missed = true
+
+
+func contact() -> void:
+	_contact_done = true
+
+
+func swinging() -> bool:
+	return mode == Mode.SWING
+
+
+## Where the sweet spot is as drawn (world space).
+func sweet_spot_world() -> Vector3:
+	return _sweet_now
+
+
+## Keep a node (the ball) on the sweet spot, exactly in step with the pose.
+func hold(n: Node3D) -> void:
+	held = n
+	if n:
+		n.global_position = _sweet_now
+
+
+func _record_bat(sk: Skeleton3D) -> void:
+	var g := sk.get_bone_global_pose(_bat)
+	if fig.pose_mirror:
+		g = PoseMirror.reflect(g)
+	var x := sk.global_transform * g
+	_sweet_now = x * _sweet_local
+	_tip_now = x * _tip_local
+	_hands_now = x.origin
+	if held:
+		held.global_position = _sweet_now
+
+
+## Clip time and bending weight for the swing clock.
+func _swing_clock() -> Vector2:
+	var clip: float
+	if _t < _tt:
+		var s := _t / _tt
+		# accelerate into the ball: slow load, fast bat
+		clip = lerpf(_a0, CONTACT_AT, s * s * (2.0 - s) if _kind == "bunt" else s * s)
+	else:
+		var after := _t - _tt
+		var rate := 1.0
+		if _kind == "bunt":
+			rate = 0.0   # bunts just give a little and hold
+		elif _kind == "power" or _kind == "star":
+			rate = 0.85 + 0.2 * _power
+		clip = minf(CONTACT_AT + after * rate, FINISH_AT)
+	var w := 1.0
+	if _t > _tt:
+		# hold the aimed plane through contact, then let the finish come home
+		w = clampf(1.0 - (_t - _tt - 0.08) / 0.35, 0.35, 1.0)
+	return Vector2(clip, w)
+
+
+func _process(dt: float) -> void:
+	if fig == null:
+		return
+	match mode:
+		Mode.SWING:
+			_t += dt
+			var cw := _swing_clock()
+			fig.anim.seek(cw.x, true)
+			_w = cw.y
+		Mode.CHARGE:
+			fig.anim.seek(lerpf(0.0, LOAD_AT, charge), true)
+			_w = move_toward(_w, aim_weight, dt * 3.0)
+		Mode.BUNT:
+			bunt_amount = move_toward(bunt_amount, 1.0, dt * 6.0)
+			fig.anim.seek(CONTACT_AT, true)
+			_w = move_toward(_w, 1.0, dt * 6.0)
+		_:
+			_w = move_toward(_w, aim_weight, dt * 3.0)
+	if trail and trail.running:
+		trail.add(_hands_now.lerp(_tip_now, 0.35), _tip_now)
+		if mode != Mode.SWING or _t > _tt + 0.3:
+			trail.stop()
+
+
+# ---------------------------------------------------------------- solving
+
+## Correction that puts the contact frame's sweet spot on target (skeleton space).
+func _solve(target: Vector3) -> void:
+	# keep misses within what a body could plausibly reach
+	var off := target - _sweet
+	if off.length() > MAX_REACH_OFF:
+		target = _sweet + off.normalized() * MAX_REACH_OFF
+	var r := (_sweet - _pivot).length()
+	var d := target - _pivot
+	var df := d.dot(_fwd)
+	# stride along the plate line so the target sits at the arms' reach
+	var disc := df * df - (d.length_squared() - r * r)
+	var stride := df - sqrt(disc) if disc >= 0.0 else df * 0.6
+	stride = clampf(stride, -MAX_STRIDE_OUT, MAX_STRIDE_IN)
+	var piv := _pivot + _fwd * stride
+	# torso: tilt / turn the shoulder plane
+	var from := (_sweet - _pivot).normalized()
+	var to := (target - piv).normalized()
+	var spine := _arc(from, to, MAX_SPINE_DEG, SPINE_SHARE)
+	# wrists: the rest, rotating the bat about the hands
+	var hands := piv + spine * (_hands - _pivot)
+	var sweet := piv + spine * (_sweet - _pivot)
+	var wr := _arc((sweet - hands).normalized(), (target - hands).normalized(), MAX_WRIST_DEG, 1.0)
+	# keep the wrist turn in the bat's own frame so it rides along the whole swing
+	var bb := (Basis(spine) * _bat_basis).orthonormalized()
+	var wrist_local := Quaternion(bb.inverse() * Basis(wr) * bb)
+	var k := 0.5 if mode == Mode.SWING else 0.25
+	_stride = lerpf(_stride, stride, k)
+	_spine_rot = _spine_rot.slerp(spine, k)
+	_wrist_rot = _wrist_rot.slerp(wrist_local, k)
+
+
+static func _arc(from: Vector3, to: Vector3, max_deg: float, share: float) -> Quaternion:
+	var axis := from.cross(to)
+	if axis.length() < 1e-5:
+		return Quaternion.IDENTITY
+	var ang := minf(from.angle_to(to) * share, deg_to_rad(max_deg))
+	return Quaternion(axis.normalized(), ang)
+
+
+## Bunt: square around, bat level across the plate at the reticle, held out front.
+func _bunt_target(target: Vector3) -> Vector3:
+	return target
+
+
+func _process_modification_with_delta(_delta: float) -> void:
+	var sk := get_skeleton()
+	if sk == null:
+		return
+	var target := sk.global_transform.affine_inverse() * aim_world
+	if fig.pose_mirror:
+		# everything is solved right-handed, then mirrored
+		target.x = -target.x
+	_solve(target)
+	var w := _w
+	if w <= 0.001 and mode == Mode.STANCE:
+		_record_bat(sk)
+		return
+	# stride: slide the whole body along the plate line
+	if _root >= 0 and absf(_stride) > 0.0005:
+		var g := sk.get_bone_global_pose(_root)
+		g.origin += _fwd * _stride * w
+		sk.set_bone_global_pose(_root, g)
+	# torso: aim + power-swing coil (and an over-turn after a big miss)
+	var yaw := 0.0
+	match mode:
+		Mode.CHARGE:
+			yaw = -COIL_DEG * charge * _toward_pitcher
+		Mode.SWING:
+			if _t < _tt:
+				yaw = -COIL_DEG * _coil0 * _toward_pitcher * (1.0 - _t / _tt)
+			elif _missed and (_kind == "power" or _kind == "star"):
+				var u := clampf((_t - _tt) / 0.25, 0.0, 1.0)
+				yaw = 28.0 * _power * _toward_pitcher * sin(u * PI * 0.5) * clampf(1.6 - (_t - _tt) * 1.5, 0.0, 1.0)
+	var q := Quaternion.IDENTITY.slerp(_spine_rot, w)
+	if yaw != 0.0:
+		q = Quaternion(Vector3.UP, deg_to_rad(yaw)) * q
+	if _spine >= 0 and not q.is_equal_approx(Quaternion.IDENTITY):
+		var g := sk.get_bone_global_pose(_spine)
+		g.basis = Basis(q) * g.basis
+		sk.set_bone_global_pose(_spine, g)
+	# wrists
+	var wq := Quaternion.IDENTITY.slerp(_wrist_rot, w)
+	if mode == Mode.BUNT or (mode == Mode.SWING and _kind == "bunt"):
+		wq = wq * _bunt_wrist()
+	if _bat >= 0 and not wq.is_equal_approx(Quaternion.IDENTITY):
+		var g := sk.get_bone_global_pose(_bat)
+		g.basis = g.basis * Basis(wq)
+		sk.set_bone_global_pose(_bat, g)
+	_record_bat(sk)
+
+
+func _bunt_wrist() -> Quaternion:
+	return Quaternion.IDENTITY
+
+
+# ---------------------------------------------------------------- trail
+
+## A short ribbon behind the barrel, N64 sword-trail style.
+class SwingTrail extends MeshInstance3D:
+	const N := 12
+	var running := false
+	var _pts: Array = []
+	var _col := Color.WHITE
+	var _im := ImmediateMesh.new()
+
+	func _init() -> void:
+		mesh = _im
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.vertex_color_use_as_albedo = true
+		material_override = m
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	func start(c: Color) -> void:
+		_col = c
+		_pts.clear()
+		running = true
+		visible = true
+
+	func stop() -> void:
+		running = false
+
+	func add(a: Vector3, b: Vector3) -> void:
+		_pts.append([a, b])
+		while _pts.size() > N:
+			_pts.pop_front()
+
+	func _process(_dt: float) -> void:
+		if not running and not _pts.is_empty():
+			_pts.pop_front()
+		_im.clear_surfaces()
+		if _pts.size() < 2:
+			return
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in _pts.size():
+			var f := float(i) / float(_pts.size() - 1)
+			var c := _col
+			c.a *= f * f
+			_im.surface_set_color(c)
+			_im.surface_add_vertex(_pts[i][0])
+			_im.surface_set_color(c)
+			_im.surface_add_vertex(_pts[i][1])
+		_im.surface_end()

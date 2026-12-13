@@ -14,6 +14,7 @@ var skeleton: Skeleton3D
 var current := ""
 var bat_node: Node3D
 var glove_node: Node3D
+var pose_mirror: PoseMirror
 
 
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
@@ -34,26 +35,16 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	play("idle")
 
 
-## Flip left/right (left-handed batters). A mirrored skinned mesh turns
-## inside out, so cull the other side to keep the outside faces and lighting.
+## Play everything as its mirror image (left-handed batters). The pose is
+## mirrored, not the model, so lettering and faces still read correctly.
 func mirror() -> void:
-	model.scale.x = -absf(model.scale.x)
-	_flip_cull(model)
+	if pose_mirror == null and skeleton:
+		pose_mirror = PoseMirror.new()
+		skeleton.add_child(pose_mirror)
 
 
-func _flip_cull(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi := n as MeshInstance3D
-		for s in mi.mesh.get_surface_count():
-			var m := mi.get_surface_override_material(s)
-			if m == null:
-				m = mi.mesh.surface_get_material(s)
-			var copy := m.duplicate() as BaseMaterial3D if m else null
-			if copy:
-				copy.cull_mode = BaseMaterial3D.CULL_FRONT
-				mi.set_surface_override_material(s, copy)
-	for c in n.get_children():
-		_flip_cull(c)
+func is_mirrored() -> bool:
+	return pose_mirror != null
 
 
 func _attach(path: String, bone: String) -> Node3D:
