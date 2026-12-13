@@ -1,4 +1,4 @@
-class_name MatchController
+﻿class_name MatchController
 extends Node3D
 ## Runs one game of 1v1 baseball: pitch, swing, field, run, score.
 ##
@@ -1143,6 +1143,35 @@ func intercept(f: Fielder) -> Array:
 	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.speed, last]
 
 
+## Where the receiver of a throw should stand: of the points on the throw he
+## can get to in time, the one closest to the base it was thrown to (so he can
+## tag the bag), or the base itself if the ball's already there.
+func _receive_point(f: Fielder) -> Vector3:
+	var bp := base_pos(throw_target)
+	if ball.state != Ball.State.LIVE or ball_path.is_empty():
+		return bp
+	var reach := CATCH_RADIUS * 0.8
+	var best := Vector3.INF
+	var best_d := INF
+	for i in ball_path.size():
+		var p := ball_path[i]
+		if p.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) or p.y < 0.3:
+			continue
+		var t := (i + 1) * PATH_DT
+		if _flat_dist(f.position, p) - reach > f.speed_toward(p - f.position) * t:
+			continue
+		var d := _flat_dist(p, bp)
+		if d < best_d:
+			best_d = d
+			best = Vector3(p.x, 0, p.z)
+	if best == Vector3.INF:
+		return intercept(f)[1]
+	# no need to leave the bag if the ball comes within reach of it
+	if best_d < BASE_TOUCH:
+		return bp
+	return best
+
+
 func ball_target_point() -> Vector3:
 	if controlled:
 		return intercept(controlled)[1]
@@ -1154,7 +1183,9 @@ func _update_controlled() -> void:
 		controlled = holder
 		return
 	if throw_receiver:
-		controlled = throw_receiver
+		# nobody is yours while a throw is in the air: the receiver runs to
+		# take it on his own, and you get him once he has caught it
+		controlled = null
 		return
 	var best: Fielder = null
 	var best_t := INF
@@ -1194,7 +1225,7 @@ func _compute_coverage() -> Dictionary:
 
 func _ai_target(f: Fielder) -> Vector3:
 	if f == throw_receiver:
-		return base_pos(throw_target)
+		return _receive_point(f)
 	for b in coverage.keys():
 		if coverage[b] == f:
 			return base_pos(b)
@@ -1748,6 +1779,7 @@ func _update_visuals() -> void:
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:
 		camera.follow_point = ball.position
+		control_ring.visible = controlled != null
 		if controlled:
 			control_ring.global_position = Vector3(controlled.position.x, 0.05, controlled.position.z)
 		for f in fielders:
