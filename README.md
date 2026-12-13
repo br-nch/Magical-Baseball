@@ -18,7 +18,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | Stick | move the swing ring | before the pitch: walk on the mound (sets roughly where it goes); after the release: steer the ball | run | |
 | A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
 | B | hold to bunt | changeup | throw to first | all runners back |
-| X | | | throw to third | all runners go one base |
+| X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
 

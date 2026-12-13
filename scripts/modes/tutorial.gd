@@ -27,7 +27,7 @@ const SECTIONS := [
 		["X", "Throw to third"],
 		["A", "Throw home"]]],
 	["RUNNING", [
-		["X", "All runners go"],
+		["X", "All runners go. Hold: they keep going base to base"],
 		["B", "All runners back"]]],
 	["ANY TIME", [
 		["RB", "Power"],
