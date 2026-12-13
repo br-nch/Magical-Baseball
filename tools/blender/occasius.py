@@ -1,6 +1,6 @@
-"""The Knight: a broad catcher sealed in plate, with a tabard in team colours.
+"""Occasius: a broad knight-catcher sealed in plate, with a tabard in team colours.
 
-characters.py builds him (knight.glb) on wider joints than the player's and adds
+characters.py builds him (occasius.glb) on wider joints than the player's and adds
 a "crouch" clip. Rivets, plate edges and dents are painted into one texture, so
 the armour is a few big facets. The tabard and belt use TeamPrimary and
 TeamSecondary.
@@ -19,61 +19,72 @@ V = Vector
 JOINTS = dict(SHOULDER=(0.300, 0, 0.955), ELBOW=(0.480, 0.015, 0.790), WRIST=(0.635, 0, 0.630),
               THIGH=(0.140, 0, 0.58), KNEE=(0.165, -0.012, 0.345), ANKLE=(0.180, 0, 0.10))
 TILES, SIZE = 4, 64
-STEEL, LIGHT, SEAM = (150, 158, 172), (206, 214, 226), (58, 62, 74)
+# Sunset bands, low to high: (top of band in metres, plate colour).
+BANDS = ((0.42, (236, 176, 52)), (0.74, (236, 112, 44)), (1.04, (198, 54, 112)), (9.0, (88, 50, 134)))
+GOLD, DUSK = (250, 200, 70), (88, 50, 134)
+
+
+def band_of(z):
+    return next(i for i, (top, _) in enumerate(BANDS) if z < top)
 
 
 def plate_image():
-    """Four plates in a row: each has a lit top edge, a dark seam and two rivets.
-    Tile 0 is clean, 1 dented, 2 scratched, 3 layered lames for the joints."""
-    rnd = random.Random("knight")
-    w = SIZE * TILES
-    px = [[STEEL] * w for _ in range(SIZE)]  # row 0 is the bottom
+    """One row of plates per sunset band. Each plate has a lit top edge, a dark
+    seam and two rivets. Tile 0 is clean, 1 dented, 2 scratched, 3 lames."""
+    rnd = random.Random("occasius")
+    w, h = SIZE * TILES, SIZE * len(BANDS)
+    px = [[(0, 0, 0)] * w for _ in range(h)]  # row 0 is the bottom
 
     def shade(c, k):
         return tuple(min(max(v * k, 0), 255) for v in c)
 
-    for t in range(TILES):
-        ox = t * SIZE
-        for y in range(SIZE):
-            for x in range(SIZE):
-                sheen = 0.90 + 0.20 * math.exp(-((x - 24) / 14) ** 2) + 0.08 * (y / SIZE - 0.5)
-                c = shade(STEEL, sheen + rnd.uniform(-0.035, 0.035))
-                if y >= SIZE - 4:
-                    c = LIGHT
-                if y < 4:
-                    c = SEAM
-                elif y < 7:
-                    c = LIGHT
-                if x < 2 or x >= SIZE - 2:
-                    c = shade(c, 0.72)
-                if t == 3 and y % 16 < 3:
-                    c = SEAM
-                elif t == 3 and y % 16 < 5:
-                    c = LIGHT
-                px[y][ox + x] = c
+    for band, (_, base) in enumerate(BANDS):
+        light, seam = shade(base, 1.3), shade(base, 0.42)
+        oy = band * SIZE
+        for t in range(TILES):
+            ox = t * SIZE
 
-        def disc(cx, cy, r, colour):
+            def put(x, y, c):
+                px[oy + y][ox + x] = c
+
             for y in range(SIZE):
                 for x in range(SIZE):
-                    if math.hypot(x + .5 - cx, y + .5 - cy) <= r:
-                        px[y][ox + x] = colour
+                    sheen = 0.90 + 0.20 * math.exp(-((x - 24) / 14) ** 2) + 0.08 * (y / SIZE - 0.5)
+                    c = shade(base, sheen + rnd.uniform(-0.035, 0.035))
+                    if y >= SIZE - 4 or 4 <= y < 7:
+                        c = light
+                    if y < 4:
+                        c = seam
+                    if x < 2 or x >= SIZE - 2:
+                        c = shade(c, 0.72)
+                    if t == 3 and y % 16 < 3:
+                        c = seam
+                    elif t == 3 and y % 16 < 5:
+                        c = light
+                    put(x, y, c)
 
-        if t != 3:
-            for cx in (11, 53):
-                disc(cx, 12.5, 4.6, SEAM)
-                disc(cx, 14, 4.0, STEEL)
-                disc(cx - 1, 15.5, 1.8, (236, 240, 248))
-        if t == 1:  # dents: shadow above, light catching the lower lip
-            for cx, cy, r in ((40, 40, 9), (20, 27, 5)):
-                disc(cx, cy - 2, r, LIGHT)
-                disc(cx, cy, r, (104, 110, 124))
-                disc(cx + 1, cy - 1.5, r * 0.6, (132, 140, 154))
-        if t == 2:  # scratches
-            for x0, y0, n in ((14, 46, 20), (22, 40, 14), (36, 22, 16)):
-                for i in range(n):
-                    px[y0 - i // 2][ox + x0 + i] = LIGHT
-                    px[y0 - i // 2 - 1][ox + x0 + i] = SEAM
-    img = bpy.data.images.new("knight_plate", w, SIZE, alpha=True)
+            def disc(cx, cy, r, colour):
+                for y in range(SIZE):
+                    for x in range(SIZE):
+                        if math.hypot(x + .5 - cx, y + .5 - cy) <= r:
+                            put(x, y, colour)
+
+            if t != 3:
+                for cx in (11, 53):
+                    disc(cx, 12.5, 4.6, seam)
+                    disc(cx, 14, 4.0, GOLD)
+                    disc(cx - 1, 15.5, 1.8, (255, 244, 210))
+            if t == 1:  # dents: shadow above, light catching the lower lip
+                for cx, cy, r in ((40, 40, 9), (20, 27, 5)):
+                    disc(cx, cy - 2, r, light)
+                    disc(cx, cy, r, shade(base, 0.7))
+                    disc(cx + 1, cy - 1.5, r * 0.6, shade(base, 0.86))
+            if t == 2:  # scratches
+                for x0, y0, n in ((14, 46, 20), (22, 40, 14), (36, 22, 16)):
+                    for i in range(n):
+                        put(x0 + i, y0 - i // 2, light)
+                        put(x0 + i, y0 - i // 2 - 1, seam)
+    img = bpy.data.images.new("occasius_plate", w, h, alpha=True)
     flat = []
     for row in px:
         for c in row:
@@ -84,26 +95,43 @@ def plate_image():
 
 
 def helm_front():
-    """No face: an eye slit, a ridge down the middle and breathing holes."""
-    c = Canvas(-0.20, 0.20, 1.04, 1.52, 250, STEEL)
-    c.stroke([(0, 1.06), (0, 1.50)], 4.0, LIGHT)
-    c.stroke([(0.013, 1.06), (0.013, 1.50)], 1.5, SEAM)
-    c.stroke([(-0.19, 1.340), (0.19, 1.340)], 4.0, LIGHT)   # brow band
-    c.stroke([(-0.125, 1.290), (0.125, 1.290)], 6.0, (16, 14, 20))  # the slit
-    c.stroke([(-0.125, 1.266), (0.125, 1.266)], 2.0, LIGHT)
+    """No face. The eye slit is a horizon, with a striped sun setting on it and
+    rays fanning up across the dusk-purple helm."""
+    c = Canvas(-0.20, 0.20, 1.04, 1.52, 250, DUSK)
+    sx, sz = 0.0, 1.292  # the sun's centre, on the slit
+    for j in range(c.h):
+        for i in range(c.w):
+            x, z = c.x0 + (i + .5) / c.ppm, c.z0 + (j + .5) / c.ppm
+            dx, dz = x - sx, z - sz
+            r = math.hypot(dx, dz)
+            if dz > 0:
+                ray = int((math.atan2(dz, dx) / math.pi) * 14) % 2 == 0
+                glow = max(0.0, 1 - r / 0.30)
+                base = (236, 112, 44) if ray else DUSK
+                k = 0.55 + 0.45 * glow if ray else 1.0
+                c.px[j][i] = tuple(int(DUSK[n] + (base[n] - DUSK[n]) * k) for n in range(3))
+                if r < 0.105:  # the sun: gold to orange, with retro gaps low down
+                    t = dz / 0.105
+                    sun = tuple(int(255 * (1 - t) * a + 255 * t * b) for a, b in ((0.93, 1.0), (0.44, 0.80), (0.17, 0.30)))
+                    gap = t < 0.6 and int(dz * c.ppm) % 6 < 2 - int(t * 2)
+                    c.px[j][i] = DUSK if gap else sun
+            else:
+                c.px[j][i] = tuple(int(v * (0.80 + 0.2 * (z - c.z0) / 0.25)) for v in DUSK)
+    c.stroke([(-0.19, 1.292), (0.19, 1.292)], 2.0, GOLD)           # horizon
+    c.stroke([(-0.125, 1.280), (0.125, 1.280)], 4.0, (16, 10, 24))  # the slit under it
     for s in (1, -1):
         for row, col in ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1)):
-            c.dot(s * (0.040 + col * 0.030), 1.205 - row * 0.032, 2.6, (24, 22, 30))
-        for x, z in ((0.155, 1.34), (0.085, 1.34), (0.14, 1.09), (0.06, 1.09)):
-            c.dot(s * x, z, 3.2, SEAM)
-            c.dot(s * x - 0.003, z + 0.004, 1.6, (236, 240, 248))
+            c.dot(s * (0.040 + col * 0.030), 1.205 - row * 0.032, 2.6, (24, 14, 34))
+        for x, z in ((0.155, 1.10), (0.075, 1.09)):
+            c.dot(s * x, z, 3.2, (40, 24, 60))
+            c.dot(s * x - 0.003, z + 0.004, 1.8, GOLD)
     return c
 
 
 def mesh():
-    steel = mat("KnightPlate", "ffffff", image=plate_image())
-    mail = mat("KnightMail", "4c505c", grain="leather")
-    boot = mat("KnightBoot", "626874", grain="leather")
+    steel = mat("OccasiusPlate", "ffffff", image=plate_image())
+    mail = mat("OccasiusMail", "4a2c5c", grain="leather")
+    boot = mat("OccasiusBoot", "3a2450", grain="leather")
     tabard = mat("TeamPrimary", "b8452f", grain="cloth")
     trim = mat("TeamSecondary", "d6ad52", grain="cloth")
 
@@ -224,10 +252,11 @@ def mesh():
             tile = 0
             uv = [(0.5 + 0.22 * math.cos(math.tau * i / len(ids)),
                    0.55 + 0.22 * math.sin(math.tau * i / len(ids))) for i in range(len(ids))]
-        b.uvs[f] = [((tile + 0.01 + 0.98 * u) / TILES, v) for u, v in uv]
+        band = band_of(sum(b.verts[v].z for v in ids) / len(ids))
+        b.uvs[f] = [((tile + 0.01 + 0.98 * u) / TILES, (band + 0.01 + 0.98 * v) / len(BANDS)) for u, v in uv]
     art = helm_front()
-    art.apply(b, front, art.material("KnightHelm", "skin"))
-    return b.make("Knight", smooth=False)
+    art.apply(b, front, art.material("OccasiusHelm", "skin"))
+    return b.make("Occasius", smooth=False)
 
 
 def clips():
