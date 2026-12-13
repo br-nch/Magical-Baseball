@@ -19,8 +19,8 @@ V = Vector
 JOINTS = dict(SHOULDER=(0.300, 0, 0.955), ELBOW=(0.480, 0.015, 0.790), WRIST=(0.635, 0, 0.630),
               THIGH=(0.140, 0, 0.58), KNEE=(0.165, -0.012, 0.345), ANKLE=(0.180, 0, 0.10))
 TILES, SIZE = 4, 64
-# Silver catching the sunset, low to high: warm near the ground, cool up top.
-BANDS = ((0.42, (200, 186, 172)), (0.74, (192, 186, 184)), (1.04, (182, 182, 194)), (9.0, (172, 176, 198)))
+# Blackened steel catching the sunset, low to high: warm near the ground, cool up top.
+BANDS = ((0.42, (74, 64, 62)), (0.74, (68, 64, 68)), (1.04, (62, 62, 72)), (9.0, (58, 60, 74)))
 GOLD, DUSK = (236, 182, 64), (70, 40, 104)
 SKY = ((70, 40, 104), (150, 48, 112), (226, 96, 60), (250, 176, 70))  # top to horizon
 
@@ -59,7 +59,7 @@ def _dabs(put, w, h, colour_at, rnd, n, length, width, angle):
 
 
 def plate_image():
-    """One row of silver plates per height band. Each has painterly brushwork,
+    """One row of blackened steel plates per height band. Each has painterly brushwork,
     a lit top edge, a dark seam and two gold rivets. Tile 0 is plain, 1 dented,
     2 carries a little oil-painted sunset in a gold frame, 3 is lames."""
     rnd = random.Random("occasius")
@@ -70,7 +70,7 @@ def plate_image():
         return tuple(min(max(v * k, 0), 255) for v in c)
 
     for band, (_, base) in enumerate(BANDS):
-        light, seam = shade(base, 1.22), shade(base, 0.40)
+        light, seam = _mix(base, (176, 170, 178), 0.5), shade(base, 0.40)
         oy = band * SIZE
         for t in range(TILES):
             ox = t * SIZE
@@ -80,8 +80,8 @@ def plate_image():
                 px[oy + y][ox + x] = _mix(c, old, 0.35 * edge) if old != (0, 0, 0) else c
 
             def sheen(x, y):  # a broad highlight swept across each plate
-                k = 0.88 + 0.26 * math.exp(-((x - 0.6 * y - 6) / 13) ** 2) + 0.06 * (y / SIZE)
-                return shade(_mix(base, (150, 156, 186), 0.25 * (1 - y / SIZE)), k)
+                k = 0.82 + 0.55 * math.exp(-((x - 0.6 * y - 6) / 13) ** 2) + 0.06 * (y / SIZE)
+                return shade(_mix(base, (40, 42, 58), 0.3 * (1 - y / SIZE)), k)
 
             for y in range(SIZE):
                 for x in range(SIZE):
@@ -163,7 +163,7 @@ def plate_image():
 
 
 def helm_front():
-    """No face. Silver, with an oil-painted sun setting on the eye slit."""
+    """No face. Black steel, with an oil-painted sun setting on the eye slit."""
     c = Canvas(-0.20, 0.20, 1.04, 1.52, 250, BANDS[-1][1])
     rnd = random.Random("helm")
     sx, sz = 0.0, 1.292
@@ -172,7 +172,7 @@ def helm_front():
         x, z = c.x0 + (i + .5) / c.ppm, c.z0 + (j + .5) / c.ppm
         dx, dz = x - sx, z - sz
         r = math.hypot(dx, dz)
-        silver = tuple(v * (0.88 + 0.22 * math.exp(-((dx + 0.6 * dz - 0.05) / 0.07) ** 2)) for v in BANDS[-1][1])
+        silver = tuple(v * (0.82 + 0.55 * math.exp(-((dx + 0.6 * dz - 0.05) / 0.07) ** 2)) for v in BANDS[-1][1])
         if dz <= 0:
             return tuple(v * 0.92 for v in silver)
         if r < 0.085:
@@ -203,8 +203,8 @@ def helm_front():
 
 def mesh():
     steel = mat("OccasiusPlate", "ffffff", image=plate_image())
-    mail = mat("OccasiusMail", "4c505c", grain="leather")
-    boot = mat("OccasiusBoot", "4a4c5c", grain="leather")
+    mail = mat("OccasiusMail", "26262e", grain="leather")
+    boot = mat("OccasiusBoot", "2c2c34", grain="leather")
     tabard = mat("TeamPrimary", "b8452f", grain="cloth")
     trim = mat("TeamSecondary", "d6ad52", grain="cloth")
 
