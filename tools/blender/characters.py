@@ -17,6 +17,7 @@ import butterfingers
 import entity
 import log_guy
 import player as P
+import tratchuar
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
 V = Vector
@@ -407,6 +408,12 @@ def retarget(kind, p):
             h.x *= 1.15
             h.z -= 0.36
             f.x *= 1.3
+    if kind == "tratchuar":  # hold things out past the beard
+        for side in ("L", "R"):
+            if p[f"hand{side}"].y < 0.1:
+                p[f"hand{side}"].y -= 0.07
+        if p["gripR"].y < -0.9 and abs(p["gripR"].x) < 0.1:  # hands at rest: hold the wand upright
+            p["gripR"], p["fistR"] = V((-0.30, -0.40, 0.87)), V((0, -1, 0))
     if kind == "triple_t":  # keep the hands outside the trunk
         for side in ("L", "R"):
             h = p[f"hand{side}"]
@@ -481,6 +488,8 @@ def animate(arm, kind, table):
     clips = P.animations()
     if kind == "gremlin":
         clips["tongue"] = clips["catch"]
+    if kind == "tratchuar":
+        clips.update(tratchuar.clips())
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
@@ -518,7 +527,8 @@ def build(kind):
     mesh = {"hedgehog": hedgehog_mesh, "stilts": stilts_mesh, "gremlin": gremlin_mesh,
             "triple_t": log_guy.mesh,
             "entity": entity.mesh,
-            "butterfingers": butterfingers.mesh}[kind]()
+            "butterfingers": butterfingers.mesh,
+            "tratchuar": tratchuar.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -532,7 +542,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -544,6 +554,8 @@ def main():
         print("BUILT", kind)
     reset()
     export_glb(os.path.join(OUT, "triple_t_bat.glb"), [log_guy.club()])
+    reset()
+    export_glb(os.path.join(OUT, "tratchuar_wand.glb"), [tratchuar.wand()])
 
 
 if __name__ == "__main__":
