@@ -29,12 +29,14 @@ func _init() -> void:
 		fails += _check(t.positions.has(pos), "position %s filled" % pos)
 		used[t.positions.get(pos, -1)] = true
 	fails += _check(used.size() == 9, "nobody plays two positions")
-	# natural positions win
-	var t2 := RosterFactory.team_from_ids("B", "B", Color.RED, Color.WHITE, [&"gary", &"pam", &"tratchuar", &"butterfingers", &"bev", &"biff", &"dale", &"doug", &"earl"])
-	fails += _check(t2.player_at("SS").id == &"tratchuar", "Tratchuar plays short")
-	fails += _check(t2.player_at("P").id == &"butterfingers", "Butterfingers pitches")
-	var t3 := RosterFactory.team_from_ids("C", "C", Color.RED, Color.WHITE, [&"triple_t", &"stilts", &"gremlin", &"sonnet", &"entity", &"seamus", &"tratchuar", &"gary", &"pam"])
-	fails += _check(t3.player_at("1B").id == &"stilts" and t3.player_at("2B").id == &"gremlin" and t3.player_at("CF").id == &"sonnet" and t3.player_at("RF").id == &"entity" and t3.player_at("P").id == &"seamus" and t3.player_at("SS").id == &"tratchuar", "natural positions honoured")
+	# positions are dealt (randomly / by the CPU manager), never by natural
+	# position, but every team still covers the field once
+	for k in 5:
+		var tk := RosterFactory.team_from_ids("B", "B", Color.RED, Color.WHITE, picks)
+		var seen := {}
+		for pos in TeamData.POSITIONS:
+			seen[tk.positions.get(pos, -1)] = true
+		fails += _check(seen.size() == 9 and not seen.has(-1), "dealt positions cover the field")
 	# team copies are independent of the file
 	t.lineup[0].set_stat("speed", 1)
 	t.lineup[0].set_stat("speed", 10)
