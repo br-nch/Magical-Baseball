@@ -15,8 +15,8 @@ extends CanvasLayer
 const CONTROLS := {
 	"batting": [["A", "Swing"], ["hold:A", "Charge"], ["hold:B", "Bunt"], ["Y", "Star"], ["RB", "Power"]],
 	"pitching": [["S", "Move"], ["A", "Pitch"], ["hold:A", "Fastball"], ["B", "Change"], ["Y", "Special"], ["RB", "Power"]],
-	"fielding": [["S", "Run"], ["S+A", "Throw"], ["A", "Ahead"]],
-	"running": [["X", "Go"], ["B", "Back"]],
+	"fielding": [["S", "Run"], ["B", "1st"], ["Y", "2nd"], ["X", "3rd"], ["A", "Home"]],
+	"running": [["X", "Go"], ["hold:X", "Keep going"], ["B", "Back"]],
 }
 
 var center_label: Label
