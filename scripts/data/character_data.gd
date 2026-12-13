@@ -71,6 +71,9 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 
 @export_group("Fielding and running")
 @export_range(1, 10) var speed := 5           # running and fielding speed
+## Hidden multiplier on top of Speed for characters faster than the scale
+## allows (Sonnet). 1.0 for everyone else.
+@export_range(1.0, 2.0, 0.05) var speed_boost := 1.0
 @export_range(1, 10) var arm := 5             # throw speed and carry
 @export_range(1, 10) var glove := 5           # catch radius
 @export_range(1, 10) var reach := 5           # how high they can catch (on top of body height)
@@ -187,7 +190,7 @@ func fastball_mult() -> float: return scale(velocity, 0.85, 1.2)     # divides f
 func curve_mult() -> float: return scale(control, 0.55, 1.6)
 func changeup_mult() -> float: return scale(changeup, 0.9, 1.2)      # multiplies changeup flight time
 func stamina_pitches() -> int: return int(scale(stamina, 30, 120))
-func speed_mult() -> float: return scale(speed, 0.8, 1.22)
+func speed_mult() -> float: return scale(speed, 0.8, 1.22) * speed_boost
 func arm_mult() -> float: return scale(arm, 0.75, 1.25)
 func glove_mult() -> float: return scale(glove, 0.75, 1.3)
 ## Catch height: a bigger body reaches higher, plus the stat.
