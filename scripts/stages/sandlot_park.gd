@@ -18,8 +18,8 @@ var _spots := {}
 ## Game-side share of the art spots where outfielders stand. The art file places
 ## them for looks; batted-ball carry does not grow with the park, so they play
 ## in, and run faster (outfield_range) to cover the bigger grass. Tuned for the
-## 73/91/83 m slowpitch park to BABIP ~.35. The json may override either.
-var outfield_depth := 0.70
+## 73/91/83 m slowpitch park to BABIP ~.35 (re-checked after the batting camera). The json may override either.
+var outfield_depth := 0.66
 ## The rise in right-center (h = height * (1 - d*d)^2 inside an ellipse).
 var hill_height := 0.0
 var hill_center := Vector2.ZERO
