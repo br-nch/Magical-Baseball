@@ -77,6 +77,8 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `tools/icons/export.py` - redraws the 24x24 pixel icons in `assets/icons/` (one per character id; stand-ins get a grey icon with their number). Edit the pixel art in `tools/icons/draw.py`, then run `python tools/icons/export.py`.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
 - `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
+- `scripts/gameplay/batter_animator.gd` - batting animation on top of the clips: the swing goes where you aimed (stride, shoulder tilt and wrists), the clip's contact frame is moved to when the ball arrives so the bat's sweet spot is on the ball, early contact is out in front and late is deep, plus the power-swing coil, squared bunt, star/power swing trail, over-swing on big misses and the bat toss after a hit. Measures each body and bat once, so new characters need nothing extra. `tests/swing_lab.gd` replays scripted pitches at every body for checking it frame by frame (see the top of the file).
+- `scripts/gameplay/pose_mirror.gd` - left-handed batters play the right-handed clips mirrored at the bone level; the model itself is never flipped, so lettering and faces read the right way round.
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
 
 World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 48 m (lines) to 58 m (center).
