@@ -58,7 +58,7 @@ Pictures: the select screen shows a headshot rendered live from each character's
 
 Fourteen of the eighteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
 
-**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Against the CPU the home team is picked at random.
+**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. With nine picked, that side's **lineup card** opens, already filled in: pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Stick up/down picks a row, left/right changes that player's position (whoever had it swaps), A grabs the row so up/down moves them in the batting order, Y puts positions back to auto, START is ready (B to change again). A position shows gold when it's one of that character's natural spots, but anyone can play anywhere, and pitchers bat (no DH). Against the CPU the home team is picked and set at random.
 
 How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 

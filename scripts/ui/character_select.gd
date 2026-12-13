@@ -1,14 +1,20 @@
-class_name CharacterSelect
+﻿class_name CharacterSelect
 extends CanvasLayer
 ## Character select: both sides build a lineup of nine from every character
 ## file (CharacterDB), over the attract game. Unlike the draft, both teams can
-## take the same character. Pick order is the batting order; positions are
-## handed out by RosterFactory.auto_positions().
+## take the same character. Pick order is the starting batting order.
 ##
 ## Each side: stick moves its cursor, A picks, B takes back the last pick
 ## (B with nobody picked goes back to the menu), Y shows pitching stats,
 ## X shows more info, START fills the rest at random.
-## Against the CPU the home side picks at random straight away.
+##
+## With nine picked, that side's lineup card opens with positions filled in
+## by RosterFactory.auto_positions() (natural positions are only a head start;
+## anyone can play anywhere). Stick up/down picks a row, left/right changes
+## that player's position (trading with whoever had it), A grabs the row to
+## move them in the batting order, Y puts the positions back to auto, X flips
+## the stat pages, START is ready, B goes back to picking.
+## Against the CPU the home side picks at random and is ready straight away.
 
 signal done(away: TeamData, home: TeamData)
 signal back
@@ -41,9 +47,21 @@ class Picker:
 	var stick_dir := Vector2i.ZERO
 	var stick_time := 0.0
 	var deny_t := 0.0
+	# lineup card: pos_of[i] is the position of batter i (parallel to picks)
+	var pos_of: Array[String] = []
+	var row := 0
+	var grabbed := false
+	var locked := false
 
+	## All nine picked (the lineup card is open).
 	func ready() -> bool:
 		return picks.size() >= 9
+
+	func positions() -> Dictionary:
+		var d := {}
+		for i in pos_of.size():
+			d[pos_of[i]] = i
+		return d
 
 
 func _init(vs_cpu_ := false) -> void:
@@ -64,6 +82,8 @@ func _ready() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		sides[1].picks = RosterFactory.random_ids(rng)
+		_auto_positions(sides[1])
+		sides[1].locked = true
 	_view = View.new()
 	_view.sel = self
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -89,7 +109,7 @@ func _physics_process(dt: float) -> void:
 		_drive(s, f, dt)
 		if _finished:
 			return
-	if not _finished and sides[0].ready() and sides[1].ready():
+	if not _finished and sides[0].locked and sides[1].locked:
 		_finish()
 	_view.queue_redraw()
 
@@ -110,6 +130,13 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 		if s.stick_time > REPEAT_DELAY:
 			s.stick_time -= REPEAT_RATE
 			fire = true
+	if s.locked:
+		if f.just(InputFrame.B):
+			s.locked = false
+		return
+	if s.ready():
+		_drive_card(s, f, dir if fire else Vector2i.ZERO)
+		return
 	if fire:
 		_move_cursor(s, dir)
 	if f.just(InputFrame.A):
@@ -134,6 +161,75 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 				pool.append(c.id)
 		while not s.ready() and not pool.is_empty():
 			s.picks.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		if s.ready():
+			_open_card(s)
+
+
+## The lineup card: rows are the batting order.
+func _drive_card(s: Picker, f: InputFrame, dir: Vector2i) -> void:
+	var n := s.picks.size()
+	if dir.y != 0:
+		if s.grabbed:
+			var to := clampi(s.row + dir.y, 0, n - 1)
+			if to != s.row:
+				_swap_order(s, s.row, to)
+				s.row = to
+		else:
+			s.row = wrapi(s.row + dir.y, 0, n)
+	elif dir.x != 0 and not s.grabbed:
+		_cycle_position(s, s.row, dir.x)
+	if f.just(InputFrame.A):
+		s.grabbed = not s.grabbed
+	elif f.just(InputFrame.B):
+		if s.grabbed:
+			s.grabbed = false
+		else:
+			s.picks.pop_back()
+			s.pos_of.clear()
+	elif f.just(InputFrame.Y):
+		_auto_positions(s)
+	elif f.just(InputFrame.X):
+		s.view = VIEWS[(VIEWS.find(s.view) + 1) % VIEWS.size()]
+	elif f.just(InputFrame.START):
+		s.grabbed = false
+		s.locked = true
+
+
+func _open_card(s: Picker) -> void:
+	_auto_positions(s)
+	s.row = 0
+	s.grabbed = false
+	s.view = "stars"
+
+
+func _auto_positions(s: Picker) -> void:
+	var lineup: Array[CharacterData] = []
+	for id in s.picks:
+		lineup.append(CharacterDB.get_character(id))
+	var d := RosterFactory.auto_positions(lineup)
+	s.pos_of.clear()
+	s.pos_of.resize(s.picks.size())
+	for pos in d:
+		s.pos_of[d[pos]] = pos
+
+
+func _swap_order(s: Picker, a: int, b: int) -> void:
+	var t := s.picks[a]
+	s.picks[a] = s.picks[b]
+	s.picks[b] = t
+	var p := s.pos_of[a]
+	s.pos_of[a] = s.pos_of[b]
+	s.pos_of[b] = p
+
+
+## Next or previous position for one batter; whoever had it takes theirs.
+func _cycle_position(s: Picker, i: int, step: int) -> void:
+	var order: Array = TeamData.POSITIONS
+	var want: String = order[wrapi(order.find(s.pos_of[i]) + step, 0, order.size())]
+	var j := s.pos_of.find(want)
+	if j >= 0:
+		s.pos_of[j] = s.pos_of[i]
+	s.pos_of[i] = want
 
 
 func _move_cursor(s: Picker, dir: Vector2i) -> void:
@@ -152,17 +248,21 @@ func _pick(s: Picker) -> void:
 		s.deny_t = 0.4
 		return
 	s.picks.append(c.id)
+	if s.ready():
+		_open_card(s)
 
 
 func _finish() -> void:
 	_finished = true
 	var teams: Array[TeamData] = []
 	for s in sides:
-		teams.append(RosterFactory.team_from_ids(s.team.name, s.team.short, s.team.primary, s.team.secondary, s.picks))
+		teams.append(RosterFactory.team_from_ids(s.team.name, s.team.short, s.team.primary, s.team.secondary, s.picks, s.positions()))
 	done.emit(teams[0], teams[1])
 
 
 func hovered(s: Picker) -> CharacterData:
+	if s.ready() and not s.cpu:
+		return CharacterDB.get_character(s.picks[s.row])
 	return roster[s.cursor]
 
 
@@ -227,22 +327,40 @@ class View extends Control:
 		draw_rect(Rect2(pos, Vector2(sz.x, 4)), accent)
 		var who := "CPU" if s.cpu else "PLAYER %d" % (s.index + 1)
 		MenuStyle.text(self, pos + Vector2(14, 28), "%s  -  %s" % [who, s.team.name.to_upper()], 16, accent, MenuStyle.font(0.55, 2))
-		# the lineup, right column
-		var lx := pos.x + sz.x - 168
-		var ly := pos.y + 28
-		MenuStyle.text(self, Vector2(lx, ly), "LINEUP  %d / 9" % s.picks.size(), 12, MenuStyle.DIM, MenuStyle.font(0.3, 2))
+		# the lineup, right column: batting order, position, player
+		var lx := pos.x + sz.x - 198
+		var ly := pos.y + 54
+		var card := s.ready() and not s.cpu and not s.locked
+		MenuStyle.text(self, Vector2(lx, ly), "LINEUP" if s.ready() else "LINEUP  %d / 9" % s.picks.size(), 12, MenuStyle.DIM, MenuStyle.font(0.3, 2))
 		for i in 9:
 			var y := ly + 20 + i * 23
+			if card and i == s.row:
+				var band := Rect2(Vector2(lx - 6, y - 18), Vector2(198, 23))
+				if s.grabbed:
+					draw_rect(band, Color(accent, 0.35))
+				draw_rect(band, accent, false, 2.0)
 			MenuStyle.text(self, Vector2(lx, y), "%d" % (i + 1), 13, MenuStyle.DIM)
 			if i < s.picks.size():
 				var pc := CharacterDB.get_character(s.picks[i])
+				if i < s.pos_of.size():
+					var pcode := s.pos_of[i]
+					var natural := pc != null and pcode in pc.natural_positions
+					MenuStyle.text(self, Vector2(lx + 20, y), pcode, 13, MenuStyle.GOLD if natural else MenuStyle.CHALK, MenuStyle.font(0.5), HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+					if card and i == s.row and not s.grabbed:
+						MenuStyle.arrow(self, Vector2(lx + 17, y - 5), -1, accent)
+						MenuStyle.arrow(self, Vector2(lx + 51, y - 5), 1, accent)
 				var ic := Portraits.icon(pc)
 				if ic:
-					draw_texture_rect(ic, Rect2(Vector2(lx + 15, y - 18), Vector2(24, 24)), false)
-				MenuStyle.text(self, Vector2(lx + 42, y), pc.display_name if pc else str(s.picks[i]), 14, MenuStyle.CHALK, MenuStyle.font(0.3))
+					draw_texture_rect(ic, Rect2(Vector2(lx + 58, y - 18), Vector2(24, 24)), false)
+				var nm := pc.display_name if pc else str(s.picks[i])
+				var nf := MenuStyle.font(0.3)
+				var fs := 14
+				while fs > 10 and MenuStyle.text_width(nm, fs, nf) > 104:
+					fs -= 1
+				MenuStyle.text(self, Vector2(lx + 86, y), nm, fs, MenuStyle.CHALK, nf)
 			else:
-				MenuStyle.text(self, Vector2(lx + 42, y), "-", 14, MenuStyle.MUTED)
-		if s.ready():
+				MenuStyle.text(self, Vector2(lx + 86, y), "-", 14, MenuStyle.MUTED)
+		if s.locked:
 			MenuStyle.slab(self, Vector2(lx, ly + 20 + 9 * 23 - 10), Vector2(140, 26), MenuStyle.GOLD, 8)
 			MenuStyle.text(self, Vector2(lx + 20, ly + 20 + 9 * 23 + 9), "READY", 16, MenuStyle.INK, MenuStyle.font(0.6, 3))
 		# the hovered character: big headshot and name, left column
@@ -260,6 +378,8 @@ class View extends Control:
 		var sub := MenuStyle.font(0.3, 1)
 		MenuStyle.text(self, Vector2(hx, hy + hs + 46), "#%d   BATS %s" % [c.number, c.bats_text().to_upper()], 12, MenuStyle.DIM, sub)
 		MenuStyle.text(self, Vector2(hx, hy + hs + 62), "THROWS %s" % ("LEFT" if c.throws_left else "RIGHT"), 12, MenuStyle.DIM, sub)
+		if not c.natural_positions.is_empty():
+			MenuStyle.text(self, Vector2(hx, hy + hs + 78), "BEST AT  %s" % " ".join(c.natural_positions), 12, MenuStyle.GOLD, sub)
 		# the page, middle column
 		var cx := hx + hs + 18
 		var cy := pos.y + 54
@@ -304,6 +424,16 @@ class View extends Control:
 		var by := pos.y + sz.y - 20
 		if s.cpu:
 			MenuStyle.text(self, Vector2(bx - 10, by + 6), "Picked at random", 14, MenuStyle.DIM)
+			return
+		if s.locked:
+			MenuStyle.button(self, Vector2(bx, by), "B", "CHANGE")
+			return
+		if s.ready():
+			bx = MenuStyle.button(self, Vector2(bx, by), "A", "DROP" if s.grabbed else "MOVE")
+			bx = MenuStyle.button(self, Vector2(bx, by), "B", "BACK")
+			bx = MenuStyle.button(self, Vector2(bx, by), "Y", "AUTO")
+			bx = MenuStyle.button(self, Vector2(bx, by), "X", "STATS")
+			MenuStyle.button(self, Vector2(bx, by), "START", "PLAY")
 			return
 		bx = MenuStyle.button(self, Vector2(bx, by), "A", "PICK")
 		bx = MenuStyle.button(self, Vector2(bx, by), "B", "UNDO" if s.picks.size() > 0 else "BACK")
