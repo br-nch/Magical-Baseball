@@ -96,7 +96,7 @@ func set_on_mound() -> void:
 func _physics_process(dt: float) -> void:
 	if not is_inside_tree() or dt <= 0.0:
 		return
-	var pos := global_position
+	var pos: Vector3 = global_position
 	var vel := (pos - _last_pos) / dt
 	_last_pos = pos
 	if shuffle_enabled and not is_one_shot_playing():
@@ -143,26 +143,27 @@ func slide() -> void:
 	play("slide")
 
 
-## Flip left/right (left-handed batters). A mirrored skinned mesh turns
-## inside out, so cull the other side to keep the outside faces and lighting.
+## Flip left/right (left-handed batters). Godot corrects the face winding of a
+## mirrored node itself, so only lettering (materials named "...Text") needs
+## flipping back to stay readable.
 func mirror() -> void:
 	model.scale.x = -absf(model.scale.x)
-	_flip_cull(model)
+	_flip_lettering(model)
 
 
-func _flip_cull(n: Node) -> void:
+func _flip_lettering(n: Node) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var m := mi.get_surface_override_material(s)
-			if m == null:
-				m = mi.mesh.surface_get_material(s)
-			var copy := m.duplicate() as BaseMaterial3D if m else null
-			if copy:
-				copy.cull_mode = BaseMaterial3D.CULL_FRONT
-				mi.set_surface_override_material(s, copy)
+			var m := mi.mesh.surface_get_material(s)
+			if m and m.resource_name.ends_with("Text"):
+				var copy := m.duplicate() as BaseMaterial3D
+				if copy:
+					copy.uv1_scale = Vector3(-1, 1, 1)
+					copy.uv1_offset = Vector3(1, 0, 0)
+					mi.set_surface_override_material(s, copy)
 	for c in n.get_children():
-		_flip_cull(c)
+		_flip_lettering(c)
 
 
 func _attach(path: String, bone: String) -> Node3D:

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbfgioiyvggcv"
-path="res://.godot/imported/lou.png-1dfbd9506efcb616e507c589533bbb61.ctex"
+uid="uid://cmg1vb2ko3wvy"
+path="res://.godot/imported/seamus_grain_skin.png-2cfc57e0b35c811bde233bafc8457c1f.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "a4d09090da0b15b21fdd9feb5e603a3b"
 }
 
 [deps]
 
-source_file="res://assets/icons/lou.png"
-dest_files=["res://.godot/imported/lou.png-1dfbd9506efcb616e507c589533bbb61.ctex"]
+source_file="res://assets/models/characters/seamus_grain_skin.png"
+dest_files=["res://.godot/imported/seamus_grain_skin.png-2cfc57e0b35c811bde233bafc8457c1f.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
