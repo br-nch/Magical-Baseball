@@ -6,7 +6,7 @@ extends Node3D
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
 const GLOVE_SCENE := "res://assets/models/glove.glb"
-const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
 
@@ -318,3 +318,7 @@ func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
 	else:
 		play(idle_anim)
+
+
+func has_anim(name: String) -> bool:
+	return anim != null and anim.has_animation(name)

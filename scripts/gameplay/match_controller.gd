@@ -442,7 +442,12 @@ func _begin_pitch() -> void:
 	c.face_point(stage.mound_position())
 	c.position.z = 1.6
 	c.position.z = 1.8
-	c.figure.scale = Vector3(1.15, 0.5, 1.15)  # crouch so the zone stays visible
+	# crouch so the zone stays visible: a real squat if the model has one
+	if c.figure.has_anim("crouch"):
+		c.figure.play("crouch")
+		c.figure.scale = Vector3(1.05, 0.82, 1.05)
+	else:
+		c.figure.scale = Vector3(1.15, 0.5, 1.15)
 	_place_pitcher()
 	pitcher().face_point(Vector3.ZERO)
 	pitcher().figure.set_on_mound()
