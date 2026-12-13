@@ -39,6 +39,8 @@ const INFIELD_FLY_MAX_DIST := 30.0   # lands no deeper than the infielders can d
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
 const PLAY_TIME_LIMIT := 30.0
+## Fielding: the face buttons sit like the diamond. B first, Y second, X third, A home.
+const THROW_BUTTONS := {1: InputFrame.B, 2: InputFrame.Y, 3: InputFrame.X, 4: InputFrame.A}
 const BATTER_X := 1.0
 const LEAD_OFF := 1.5
 
@@ -1062,11 +1064,10 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				break
 	# 4. throws
 	transfer_time = maxf(0.0, transfer_time - dt)
-	if holder and holder == controlled and fld_in.just(InputFrame.A):
-		var b := _base_from_stick(fld_in.stick)
-		if b < 0:
-			b = default_throw_base()
-		queued_throw = b
+	if holder and holder == controlled:
+		for b in [1, 2, 3, 4]:
+			if fld_in.just(THROW_BUTTONS[b]):
+				queued_throw = b
 	if holder and queued_throw >= 0 and transfer_time <= 0.0:
 		if _flat_dist(holder.position, base_pos(queued_throw)) > 2.5:
 			if _should_run_it(queued_throw):
@@ -1448,14 +1449,6 @@ func _path_progress(r: Runner) -> float:
 	var pa := base_pos(a)
 	var seg := _flat_dist(pa, base_pos(b))
 	return a + clampf(_flat_dist(pa, r.position) / maxf(seg, 0.01), 0.0, 1.0)
-
-
-func _base_from_stick(stick: Vector2) -> int:
-	if stick.length() < 0.5:
-		return -1
-	if absf(stick.x) > absf(stick.y):
-		return 1 if stick.x > 0.0 else 3
-	return 2 if stick.y > 0.0 else 4
 
 
 ## The base the lead runner still in motion is heading for, or -1.
