@@ -17,6 +17,7 @@ import butterfingers
 import entity
 import log_guy
 import player as P
+import seamus
 import tratchuar
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
@@ -528,7 +529,8 @@ def build(kind):
             "triple_t": log_guy.mesh,
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
-            "tratchuar": tratchuar.mesh}[kind]()
+            "tratchuar": tratchuar.mesh,
+            "seamus": seamus.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -542,7 +544,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
