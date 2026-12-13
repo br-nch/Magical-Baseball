@@ -1,4 +1,4 @@
-class_name Tutorial
+﻿class_name Tutorial
 extends CanvasLayer
 ## Tutorial: one card with every control, over the game running in the park.
 ## A starts a practice game against the CPU, B goes back to the menu.
@@ -8,8 +8,7 @@ signal back
 
 const SECTIONS := [
 	["PITCHING", [
-		["STICK", "Aim. Up and down as well as side to side"],
-		["LB", "Hold + stick left/right: move along the rubber"],
+		["STICK", "Before the pitch: left/right walks the mound, up stands tall (high), down crouches (low)"],
 		["A", "Tap for a control pitch"],
 		["A", "Hold, let go when the ring is smallest: fastball"],
 		["B", "Changeup"],
@@ -23,10 +22,12 @@ const SECTIONS := [
 		["Y", "Arm a star swing (three a game)"]]],
 	["FIELDING", [
 		["STICK", "Run"],
-		["A", "With the stick: throw. Right 1B, up 2B, left 3B, down home"],
-		["A", "Alone: throw ahead of the lead runner"]]],
+		["B", "Throw to first"],
+		["Y", "Throw to second"],
+		["X", "Throw to third"],
+		["A", "Throw home"]]],
 	["RUNNING", [
-		["X", "All runners go"],
+		["X", "All runners go. Hold: they keep going base to base"],
 		["B", "All runners back"]]],
 	["ANY TIME", [
 		["RB", "Power"],
@@ -81,7 +82,7 @@ class View extends Control:
 					MenuStyle.text(self, Vector2(x + 70, y + 5), row[1], 15, MenuStyle.CHALK, MenuStyle.font(0.1))
 					y += 27.0
 				y += 14.0
-		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, Enter, Q = LB.   P2 = arrows + numpad 1 2 4 5 6, numpad Enter, numpad 3 = LB.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
+		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, Enter.   P2 = arrows + numpad 1 2 4 5 6, numpad Enter.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
 		var bx := MenuStyle.button(self, Vector2(x0 + 11, p.y + h - 34), "A", "PRACTICE GAME")
 		MenuStyle.button(self, Vector2(bx + 11, p.y + h - 34), "B", "MAIN MENU")
 

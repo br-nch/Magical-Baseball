@@ -15,7 +15,7 @@ const POSITION_WANTS := [
 	["LF", {"speed": 1.0, "reach": 1.0, "glove": 1.0}],
 	["1B", {"reach": 2.0, "glove": 1.0, "sure_hands": 1.0}],
 ]
-const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity"}
+const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity", "3B": &"seamus"}
 
 
 ## Nine ids in batting order; positions are handed out by who suits them.
@@ -41,10 +41,11 @@ static func auto_positions(lineup: Array[CharacterData]) -> Dictionary:
 	var out := {}
 	# natural positions first, in pick order
 	for i in lineup.size():
-		var np := lineup[i].natural_position
-		if np != "" and not out.has(np):
-			out[np] = i
-			free.erase(i)
+		for np in lineup[i].natural_positions:
+			if not out.has(np):
+				out[np] = i
+				free.erase(i)
+				break
 	for pw in POSITION_WANTS:
 		if free.is_empty():
 			break

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbfgioiyvggcv"
-path="res://.godot/imported/lou.png-1dfbd9506efcb616e507c589533bbb61.ctex"
+uid="uid://b3gbipiidkyd8"
+path="res://.godot/imported/ens.png-48ff9010bdb51042fbf14079293e54de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/lou.png"
-dest_files=["res://.godot/imported/lou.png-1dfbd9506efcb616e507c589533bbb61.ctex"]
+source_file="res://assets/teams/ens.png"
+dest_files=["res://.godot/imported/ens.png-48ff9010bdb51042fbf14079293e54de.ctex"]
 
 [params]
 

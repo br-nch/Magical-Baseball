@@ -9,7 +9,7 @@ var no_catch_time := 0.0
 ## Base sprint speed (m/s) before the Speed stat. Kept below big-league
 ## range on purpose: even a perfect read leaves some balls uncatchable.
 const BASE_SPEED := 4.5
-const INFIELD_SPEED_MULT := 0.91   # infielders cover less ground than outfielders
+const INFIELD_SPEED_MULT := 1.0   # infielders cover less ground than outfielders
 
 var speed := BASE_SPEED
 var figure: PlayerFigure

@@ -1,4 +1,4 @@
-class_name PlayerFigure
+﻿class_name PlayerFigure
 extends Node3D
 ## The visual body of one player: the shared player.glb with team colours,
 ## skin tone, an optional bat or glove, and simple animation helpers.
@@ -6,12 +6,15 @@ extends Node3D
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
 const GLOVE_SCENE := "res://assets/models/glove.glb"
-const LOOPING := ["idle", "run", "bat_idle"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump"]
+## Clips baked by PoseRig, shared by every figure on the same model.
+static var _baked := {}
 
 var model: Node3D
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var current := ""
+var _height_tween: Tween
 var bat_node: Node3D
 var glove_node: Node3D
 var ik: FieldingIK   # procedural reach / crouch layer (see fielding_ik.gd)
@@ -21,6 +24,15 @@ var ik: FieldingIK   # procedural reach / crouch layer (see fielding_ik.gd)
 var body_shift := Vector3.ZERO
 var body_tilt := Vector2.ZERO   # x: roll toward +X (the glove side), y: pitch forward
 var _model_base := Vector3.ZERO
+var _body_applied := false
+var model_id := ""
+## Pitcher before the pitch: moving the figure plays the mound shuffle.
+var shuffle_enabled := false
+## Runners bank into turns.
+var lean_into_turns := false
+var _last_pos := Vector3.ZERO
+var _last_yaw := 0.0
+var _lean := 0.0
 
 
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
@@ -31,6 +43,8 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	_model_base = model.position
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	self.model_id = model_id
+	_install_motion()
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -49,9 +63,9 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 ## World position of a hand bone ("L" = glove hand, "R" = throwing hand),
 ## pushed `beyond` model metres past the wrist (into the palm or glove).
 func hand_world(side := "R", beyond := 0.0) -> Vector3:
-	if skeleton == null:
+	var i := skeleton.find_bone("hand." + side) if skeleton else -1
+	if i < 0:
 		return global_position + Vector3(0, 1.3, 0)
-	var i := skeleton.find_bone("hand." + side)
 	var p := skeleton.get_bone_global_pose(i)
 	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * beyond)
 
@@ -101,24 +115,145 @@ func bat_tip_world(length := 0.45) -> Vector3:
 
 ## Flip left/right (left-handed batters). A mirrored skinned mesh turns
 ## inside out, so cull the other side to keep the outside faces and lighting.
+func _install_motion() -> void:
+	if anim == null or skeleton == null:
+		return
+	var key := model_id if model_id != "" else "player"
+	if not _baked.has(key):
+		var rig := PoseRig.new(skeleton, key, anim)
+		var made := {}
+		var clips := MotionClips.all()
+		for n in clips:
+			var c: Dictionary = clips[n]
+			made[n] = rig.bake(c.keys, c.get("loop", false), c.get("linear", false))
+		_baked[key] = made
+	var lib := anim.get_animation_library("")
+	for n in _baked[key]:
+		if not lib.has_animation(n):
+			lib.add_animation(n, _baked[key][n])
+
+
+## Pitch delivery for a pitch kind, timed so the ball leaves the hand
+## windup_time seconds from now.
+func deliver(kind: String, windup_time: float) -> void:
+	shuffle_enabled = false
+	var clip := "pitch_" + kind
+	if anim == null or not anim.has_animation(clip):
+		clip = "pitch_fastball"
+	var spd := (MotionClips.RELEASE_FRAME / PoseRig.FPS) / maxf(windup_time, 0.05)
+	current = clip
+	anim.speed_scale = 1.0
+	anim.play(clip, 0.06, spd)
+
+
+## Pitch-height cue layered over whatever clip is playing (set, shuffle and
+## the delivery itself, so the release hand really goes lower or higher):
+## +1 = full crouch (low pitch), -1 = tall on the toes (high pitch), 0 = off.
+func set_pitch_height(amount: float) -> void:
+	if skeleton == null:
+		return
+	if _height_tween:
+		_height_tween.kill()
+		_height_tween = null
+	_height_pose().amount = amount
+
+
+func ease_pitch_height_out(time: float) -> void:
+	if skeleton == null:
+		return
+	if _height_tween:
+		_height_tween.kill()
+	_height_tween = create_tween()
+	_height_tween.tween_property(_height_pose(), "amount", 0.0, time)
+
+
+func _height_pose() -> PitchSetPose:
+	var pose := skeleton.get_node_or_null("PitchSetPose") as PitchSetPose
+	if pose == null:
+		pose = PitchSetPose.new()
+		pose.name = "PitchSetPose"
+		skeleton.add_child(pose)
+	return pose
+
+
+## Pitcher set position on the mound; moving the figure from here shuffles.
+func set_on_mound() -> void:
+	play("pitch_set")
+	shuffle_enabled = true
+	_last_pos = global_position
+
+
+func _physics_process(dt: float) -> void:
+	if not is_inside_tree() or dt <= 0.0:
+		return
+	var pos: Vector3 = global_position
+	var vel := (pos - _last_pos) / dt
+	_last_pos = pos
+	if shuffle_enabled and not is_one_shot_playing():
+		_shuffle(vel)
+	if lean_into_turns and model:
+		var turn := wrapf(rotation.y - _last_yaw, -PI, PI) / dt
+		var spd := Vector2(vel.x, vel.z).length()
+		var want := clampf(-turn * spd * 0.012, -0.35, 0.35)
+		_lean = lerpf(_lean, want, clampf(dt * 8.0, 0, 1))
+		model.rotation.z = _lean
+	_last_yaw = rotation.y
+
+
+func _shuffle(vel: Vector3) -> void:
+	vel.y = 0
+	var local := global_transform.basis.inverse() * vel
+	var spd := local.length()
+	if spd < 0.08 or spd > 6.0:
+		play("pitch_set")
+		return
+	var cycle := MotionClips.SHUFFLE_FRAMES / PoseRig.FPS
+	if absf(local.x) >= absf(local.z):
+		# local +X is the figure's own left
+		var rate := clampf(absf(local.x) / (MotionClips.SHUFFLE_SIDE_STEP / cycle), 0.5, 3.2)
+		_play_signed("shuffle_side", rate * signf(local.x))
+	else:
+		var rate := clampf(absf(local.z) / (MotionClips.SHUFFLE_FWD_STEP / cycle), 0.5, 3.2)
+		_play_signed("shuffle_fwd", rate * signf(local.z))
+
+
+func _play_signed(clip: String, spd: float) -> void:
+	if not anim.has_animation(clip):
+		return
+	if current != clip:
+		current = clip
+		anim.play(clip, 0.12)
+	anim.speed_scale = spd
+
+
+## Feet-first slide into a base (Stilts can't, he just runs through).
+func slide() -> void:
+	if model_id == "stilts" or current == "slide":
+		return
+	play("slide")
+
+
+## Flip left/right (left-handed batters). Godot corrects the face winding of a
+## mirrored node itself, so only lettering (materials named "...Text") needs
+## flipping back to stay readable.
 func mirror() -> void:
 	model.scale.x = -absf(model.scale.x)
-	_flip_cull(model)
+	_flip_lettering(model)
 
 
-func _flip_cull(n: Node) -> void:
+func _flip_lettering(n: Node) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var m := mi.get_surface_override_material(s)
-			if m == null:
-				m = mi.mesh.surface_get_material(s)
-			var copy := m.duplicate() as BaseMaterial3D if m else null
-			if copy:
-				copy.cull_mode = BaseMaterial3D.CULL_FRONT
-				mi.set_surface_override_material(s, copy)
+			var m := mi.mesh.surface_get_material(s)
+			if m and m.resource_name.ends_with("Text"):
+				var copy := m.duplicate() as BaseMaterial3D
+				if copy:
+					copy.uv1_scale = Vector3(-1, 1, 1)
+					copy.uv1_offset = Vector3(1, 0, 0)
+					mi.set_surface_override_material(s, copy)
 	for c in n.get_children():
-		_flip_cull(c)
+		_flip_lettering(c)
 
 
 func _attach(path: String, bone: String) -> Node3D:
@@ -167,10 +302,12 @@ func _process(_dt: float) -> void:
 	if model == null:
 		return
 	if body_shift == Vector3.ZERO and body_tilt == Vector2.ZERO:
-		if model.position != _model_base or model.rotation.x != 0.0 or model.rotation.z != 0.0:
+		if _body_applied:
+			_body_applied = false
 			model.position = _model_base
-			model.rotation = Vector3(0, model.rotation.y, 0)
+			model.rotation = Vector3(0, model.rotation.y, _lean if lean_into_turns else 0.0)
 		return
+	_body_applied = true
 	model.position = _model_base + global_transform.basis.orthonormalized().inverse() * body_shift
 	model.rotation = Vector3(body_tilt.y, model.rotation.y, -body_tilt.x)
 
@@ -182,10 +319,10 @@ func face(dir: Vector3) -> void:
 
 
 ## Pick idle or run from how fast we're moving, unless a one-shot is playing.
-func locomotion(speed: float, idle_anim := "idle") -> void:
+func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 	if is_one_shot_playing():
 		return
 	if speed > 0.5:
-		play("run", 0.0, clampf(speed / 6.0, 0.6, 1.6))
+		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
 	else:
 		play(idle_anim)

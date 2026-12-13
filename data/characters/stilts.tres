@@ -26,3 +26,4 @@ spread = 0
 best_friend = &"gremlin"
 model_id = "stilts"
 headshot_frame = Vector2(1.42, 0.36)
+natural_positions = Array[String](["1B", "3B"])
