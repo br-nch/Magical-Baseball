@@ -76,6 +76,14 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export_range(1, 10) var reach := 5           # how high they can catch (on top of body height)
 @export_range(1, 10) var sure_hands := 5      # low = more bobbles and wild throws
 
+@export_group("Fielding style")
+@export var natural_position := ""            # "SS", "P"... auto lineups put them here first
+@export var fields_with_bat := false          # holds the bat (a wand...) in the field instead of a glove
+@export var catch_anim := "catch"             # animation played on a catch
+## Metres. Above 0, a batted ball (or a throw to him) that passes within this
+## range is pulled into his hand, like magic. The glove radius still applies.
+@export var pull_catch_range := 0.0
+
 @export_group("Profile")
 @export var bats := Bats.RIGHT
 @export var throws_left := false

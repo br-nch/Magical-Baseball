@@ -24,4 +24,5 @@ trajectory = 1
 hit_direction = 2
 spread = 1
 throws_left = true
+natural_position = "P"
 model_id = "butterfingers"

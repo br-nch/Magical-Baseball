@@ -29,6 +29,10 @@ func _init() -> void:
 		fails += _check(t.positions.has(pos), "position %s filled" % pos)
 		used[t.positions.get(pos, -1)] = true
 	fails += _check(used.size() == 9, "nobody plays two positions")
+	# natural positions win
+	var t2 := RosterFactory.team_from_ids("B", "B", Color.RED, Color.WHITE, [&"gary", &"pam", &"tratchuar", &"butterfingers", &"bev", &"biff", &"dale", &"doug", &"earl"])
+	fails += _check(t2.player_at("SS").id == &"tratchuar", "Tratchuar plays short")
+	fails += _check(t2.player_at("P").id == &"butterfingers", "Butterfingers pitches")
 	# team copies are independent of the file
 	t.lineup[0].set_stat("speed", 1)
 	t.lineup[0].set_stat("speed", 10)
