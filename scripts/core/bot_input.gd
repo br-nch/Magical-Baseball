@@ -105,11 +105,11 @@ func poll(m) -> InputFrame:
 							f.stick = d.normalized() * 0.95
 			elif batting:
 				# send runners on a hit to the deep outfield
-				var far := Vector2(m.ball.position.x, m.ball.position.z).length() > 24.0
+				var far: bool = Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 1.2
 				if not _sent and m.ball.has_bounced and not m.ball_touched and far:
 					_sent = true
 					held |= InputFrame.X
-				elif _sent and not m.ball_touched and Vector2(m.ball.position.x, m.ball.position.z).length() > 40.0 and _all_settled(m):
+				elif _sent and not m.ball_touched and Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 2.0 and _all_settled(m):
 					held |= InputFrame.X
 	# pressed-this-frame only: release on alternate frames so presses register
 	if (held & _prev) != 0:

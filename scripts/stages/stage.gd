@@ -5,8 +5,12 @@ extends Node3D
 ## World space: home at origin, outfield toward -Z, first base on +X, 1 unit = 1 m.
 
 var stage_name := "Stage"
-var base_dist := 20.0
-var mound_dist := 13.5
+var base_dist := 20.0    # home to first, metres (MLB 27.43)
+var mound_dist := 13.5   # front of the rubber to home, metres (MLB 18.44)
+## The size the game was tuned at. Distances that scale with the field are
+## written against these, so a bigger diamond needs no code changes.
+const REF_BASE_DIST := 20.0
+const REF_MOUND_DIST := 13.5
 var fence_line := 48.0
 var fence_center := 58.0
 var fence_height := 3.0
@@ -123,12 +127,26 @@ var _scenery_query: PhysicsShapeQueryParameters3D
 ## balls skip through the gaps for extra bases.
 const INFIELD_ROLL_FRICTION := 3.4
 var outfield_roll_friction := 5.5
-var outfield_grass_from := 28.0   # metres from home where the grass gets thick
+## Outfielder speed for this park, so a bigger outfield can still be covered.
+var outfield_range := 1.0
+## Ratio of this diamond to the one the game was tuned on.
+func field_scale() -> float:
+	return base_dist / REF_BASE_DIST
+
+
+## Edge of the infield (metres from home): past here a batted ball is in the outfield.
+func infield_depth() -> float:
+	return base_dist * 1.05
+
+
+## Where the outfield grass gets thick (metres from home).
+func outfield_grass_from() -> float:
+	return base_dist * 1.4
 
 
 ## How quickly a rolling ball slows (m/s^2) at (x, z).
 func roll_friction(x: float, z: float) -> float:
-	if Vector2(x, z).length() < outfield_grass_from:
+	if Vector2(x, z).length() < outfield_grass_from():
 		return INFIELD_ROLL_FRICTION
 	return outfield_roll_friction
 
