@@ -2,16 +2,17 @@ class_name LineupScreen
 extends CanvasLayer
 ## Lineups: opens once both teams have drafted their nine. Each side gets a
 ## drawn diamond with its players standing at their positions, and the
-## batting order beside it. Positions start from RosterFactory.auto_positions(),
-## so START straight away plays with the auto lineup.
+## batting order beside it. A human side's positions start dealt at random
+## (RosterFactory.random_positions); START straight away plays that.
 ##
 ## Stick jumps between spots (field positions and batting order rows alike),
 ## A picks a player up and A on another spot swaps them: drop on the field to
-## trade positions, drop on the order to trade batting slots. Y puts the
-## positions back to auto, START is ready, B puts a player down (or un-readies).
+## trade positions, drop on the order to trade batting slots. Y re-deals the
+## positions at random, START is ready, B puts a player down (or un-readies).
 ## Nothing here says who suits where (players work the meta out themselves);
 ## anyone can play anywhere, and
-## pitchers bat. Against the CPU the home side keeps its auto lineup.
+## pitchers bat. Against the CPU the home side is set by
+## RosterFactory.cpu_positions (a bit better than random).
 
 signal done(away: TeamData, home: TeamData)
 
@@ -72,6 +73,9 @@ func _init(away: TeamData, home: TeamData, vs_cpu_ := false) -> void:
 	if vs_cpu:
 		sides[1].cpu = true
 		sides[1].locked = true
+	for s in sides:
+		if not s.cpu:
+			s.team.positions = RosterFactory.random_positions(s.team.lineup.size())
 
 
 func _ready() -> void:
@@ -135,7 +139,7 @@ func _drive(s: Board, f: InputFrame, dt: float) -> void:
 	elif f.just(InputFrame.B):
 		s.held = ""
 	elif f.just(InputFrame.Y):
-		s.team.positions = RosterFactory.auto_positions(s.team.lineup)
+		s.team.positions = RosterFactory.random_positions(s.team.lineup.size())
 		s.held = ""
 	elif f.just(InputFrame.START):
 		s.held = ""
@@ -263,14 +267,14 @@ class View extends Control:
 		var bx := pos.x + 26
 		var by := pos.y + sz.y - 20
 		if s.cpu:
-			MenuStyle.text(self, Vector2(bx - 10, by + 6), "Auto lineup", 14, MenuStyle.DIM)
+			MenuStyle.text(self, Vector2(bx - 10, by + 6), "CPU lineup", 14, MenuStyle.DIM)
 		elif s.locked:
 			MenuStyle.button(self, Vector2(bx, by), "B", "CHANGE")
 		else:
 			bx = MenuStyle.button(self, Vector2(bx, by), "A", "SWAP" if s.held != "" else "PICK UP")
 			if s.held != "":
 				bx = MenuStyle.button(self, Vector2(bx, by), "B", "PUT DOWN")
-			bx = MenuStyle.button(self, Vector2(bx, by), "Y", "AUTO")
+			bx = MenuStyle.button(self, Vector2(bx, by), "Y", "SHUFFLE")
 			MenuStyle.button(self, Vector2(bx, by), "START", "PLAY")
 
 	func _draw_field(s: LineupScreen.Board) -> void:
