@@ -62,4 +62,4 @@ An Irish two-way player on the player's own skeleton, with the standard bat, glo
 
 ## Occasius (`characters/occasius.glb`)
 
-A broad knight-catcher sealed in sunset-painted plate with a faceless helm, on wider joints than the player's. Standard bat, glove, sockets and animation names, plus a looping `crouch` (the catcher's squat). The tabard and belt use `TeamPrimary` and `TeamSecondary`; rivets, plate edges and dents are painted into the armour texture. Built by `tools/blender/occasius.py`.
+A broad knight-catcher sealed in silver plate with oil-painted sunset details with a faceless helm, on wider joints than the player's. Standard bat, glove, sockets and animation names, plus a looping `crouch` (the catcher's squat). The tabard and belt use `TeamPrimary` and `TeamSecondary`; rivets, plate edges and dents are painted into the armour texture. Built by `tools/blender/occasius.py`.
