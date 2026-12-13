@@ -1,4 +1,4 @@
-extends Node3D
+﻿extends Node3D
 ## Boot: main menu over a CPU-vs-CPU attract game, then the chosen mode.
 ##
 ## Command-line options (after `--`):
@@ -6,6 +6,7 @@ extends Node3D
 ##   --p2cpu          you vs CPU, skip the menu and character select
 ##   --2p             two players, skip the menu and character select
 ##   --select=cpu|2p  straight to character select
+##   --lineups=cpu|2p straight to the lineup screen with random teams
 ##   --tutorial       straight to the tutorial (the controls card)
 ##   --menu=options   open the menu on the options page
 ##   --log            print play-by-play to stdout
@@ -18,6 +19,7 @@ var match_node: MatchController
 var menu: MainMenu
 var tutorial: Tutorial
 var select: CharacterSelect
+var lineups: LineupScreen
 var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var opts := {}
 var settings := {}
@@ -44,6 +46,14 @@ func _ready() -> void:
 		_start_game("2p")
 	elif opts.has("select"):
 		_show_select(opts["select"])
+	elif opts.has("lineups"):
+		_start_game("attract")
+		var teams: Array[TeamData] = []
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		for t in GameModes.TEAMS:
+			teams.append(RosterFactory.team_from_ids(t.name, t.short, t.primary, t.secondary, RosterFactory.random_ids(rng)))
+		_show_lineups(opts["lineups"], teams[0], teams[1])
 	elif opts.has("tutorial"):
 		_launch("tutorial")
 	else:
@@ -76,11 +86,21 @@ func _show_select(mode: String) -> void:
 	add_child(select)
 	select.done.connect(func(away: TeamData, home: TeamData) -> void:
 		_close_select()
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
-		_start_game(mode, away, home))
+		_show_lineups(mode, away, home))
 	select.back.connect(func() -> void:
 		_close_select()
 		_show_menu())
+
+
+## Positions and batting order on the diamond, then the game.
+func _show_lineups(mode: String, away: TeamData, home: TeamData) -> void:
+	lineups = LineupScreen.new(away, home, mode == "cpu")
+	add_child(lineups)
+	lineups.done.connect(func(a: TeamData, h: TeamData) -> void:
+		lineups.queue_free()
+		lineups = null
+		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_start_game(mode, a, h))
 
 
 func _close_select() -> void:
