@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpy56aas0d4n0"
-path="res://.godot/imported/wanda.png-cf3db344e1b2f0e068e8917338a3c7d3.ctex"
+uid="uid://btagkhpnmmm4u"
+path="res://.godot/imported/occasius.png-921b8b1d135b68dd6ffe2dd0a0645211.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/wanda.png"
-dest_files=["res://.godot/imported/wanda.png-cf3db344e1b2f0e068e8917338a3c7d3.ctex"]
+source_file="res://assets/icons/occasius.png"
+dest_files=["res://.godot/imported/occasius.png-921b8b1d135b68dd6ffe2dd0a0645211.ctex"]
 
 [params]
 
