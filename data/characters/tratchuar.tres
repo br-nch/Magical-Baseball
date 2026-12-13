@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"tratchuar"
+display_name = "Tratchuar"
+number = 77
+slap_power = 4
+charge_power = 4
+contact = 7
+bunting = 7
+velocity = 4
+control = 9
+stamina = 3
+changeup = 7
+speed = 2
+arm = 7
+glove = 10
+reach = 7
+sure_hands = 9
+natural_position = "SS"
+fields_with_bat = true
+catch_anim = "wand_catch"
+pull_catch_range = 3.2
+trajectory = 1
+hit_direction = 1
+spread = 2
+model_id = "tratchuar"
+bat_id = "tratchuar_wand"
+headshot_frame = Vector2(1.22, 0.3)

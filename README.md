@@ -61,7 +61,7 @@ Press **F1** (or the controller's Back / View button) in a game to open the Stat
 
 The strike zone box only shows before the pitch: it disappears the moment the pitcher lets go, so balls and strikes are judged by eye. The box is the rulebook zone stretched 15% taller, and any part of the ball touching it is a strike.
 
-Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. For games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`), **Options > Roster > Test characters** swaps Sonnet, Stilts, Gremlin and Triple T into both teams.
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. For games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`), **Options > Roster > Test characters** swaps the finished characters (Sonnet, Stilts, Gremlin, Triple T, Tratchuar, Butterfingers, The Entity) into both teams.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 

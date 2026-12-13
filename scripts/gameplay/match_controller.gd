@@ -1,4 +1,4 @@
-﻿class_name MatchController
+class_name MatchController
 extends Node3D
 ## Runs one game of 1v1 baseball: pitch, swing, field, run, score.
 ##
@@ -129,6 +129,7 @@ var arrived := false
 # ball in play
 var controlled: Fielder
 var holder: Fielder
+var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
 var throw_target := -1
 var throw_receiver: Fielder
 var fly_out := false
@@ -921,6 +922,7 @@ func _begin_play() -> void:
 	run_to_base = -1
 	fair_locked = false
 	ball_touched = false
+	pulled_by = null
 	ball.allow_exit = true
 	runs_this_play = 0
 	idle_time = 0.0
@@ -1048,8 +1050,11 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if f.no_catch_time > 0.0:
 				continue
 			var reach := CATCH_RADIUS * f.character.glove_mult() * clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
+			if _pull_toward(f, reach):
+				continue
 			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
-				if _rolls_error(f, _flat_dist(ball.position, f.position) / reach):
+				var edge := 0.0 if pulled_by == f else _flat_dist(ball.position, f.position) / reach
+				if _rolls_error(f, edge):
 					break
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
@@ -1215,6 +1220,26 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 	return true
 
 
+## Pull catches (CharacterData.pull_catch_range): a ball passing near him is
+## drawn into his hand instead of needing to reach the glove radius.
+func _pull_toward(f: Fielder, reach: float) -> bool:
+	var range := f.character.pull_catch_range
+	if range <= 0.0:
+		return false
+	if ball_touched and throw_receiver != f:
+		return false
+	var d := _flat_dist(ball.position, f.position)
+	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + 1.0:
+		return false
+	if pulled_by != f:
+		pulled_by = f
+		f.figure.play(f.character.catch_anim, 0.0)
+		_log("%s pulls the ball in" % f.pos_name)
+	var to := f.hand_pos() - ball.position
+	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
+	return true
+
+
 func _on_catch(f: Fielder) -> void:
 	var batted_in_air := not ball_touched and not ball.has_bounced
 	if not ball_touched and ball.has_bounced and not fair_locked and not stage.is_fair(ball.position):
@@ -1229,7 +1254,9 @@ func _on_catch(f: Fielder) -> void:
 	queued_throw = -1
 	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
-	f.figure.play("catch", 0.15)
+	if pulled_by != f:
+		f.figure.play(f.character.catch_anim, 0.15)
+	pulled_by = null
 	if batted_in_air:
 		fly_out = true
 		_log("fly out caught by " + f.pos_name)

@@ -1,4 +1,4 @@
-﻿class_name Fielder
+class_name Fielder
 extends Node3D
 
 var character: CharacterData
@@ -24,7 +24,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	name = "Fielder_" + pos
 	figure = PlayerFigure.new()
 	add_child(figure)
-	figure.build(team.primary, team.secondary, c.skin_color, false, true, c.model_scale, c.model_id)
+	figure.build(team.primary, team.secondary, c.skin_color, c.fields_with_bat, not c.fields_with_bat, c.model_scale, c.model_id, c.bat_id)
 	reset_position()
 
 
