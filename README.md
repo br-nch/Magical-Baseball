@@ -17,7 +17,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 |---|---|---|---|---|
 | Stick | move the swing ring | before the pitch: left/right walks the mound, up/down stands tall or crouches (sets roughly where it goes); after the release: steer the ball | run | |
 | A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
-| B | hold to bunt | changeup | throw to first | all runners back |
+| B | hold to bunt | tap: changeup. Hold: the same shrinking ring as A; let go when it's smallest for a slower changeup that fades more (the batter can't tell A from B by the ring) | throw to first | all runners back |
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
@@ -66,7 +66,7 @@ Press **F1** (or the controller's Back / View button) in a game to open the Stat
 
 The strike zone box only shows before the pitch: it disappears the moment the pitcher lets go, so balls and strikes are judged by eye. The box is the rulebook zone stretched 15% taller, and any part of the ball touching it is a strike.
 
-Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera re-frames for each batter. For games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`), **Options > Roster > Test characters** swaps the finished characters (Sonnet, Stilts, Gremlin, Triple T, Tratchuar, Butterfingers, The Entity, Seamus, Occasius) into both teams.
+Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The batting camera sits where the umpire would, just behind the catcher and shifted to the batter's side of the plate (left for a righty, right for a lefty), and re-frames for each batter; it cuts to the field the moment the ball is hit. While a pitch is in the air the ball gets a dark rim so it reads against the field. For games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`), **Options > Roster > Test characters** swaps the finished characters (Sonnet, Stilts, Gremlin, Triple T, Tratchuar, Butterfingers, The Entity, Seamus, Occasius) into both teams.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 

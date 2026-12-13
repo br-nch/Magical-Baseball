@@ -11,7 +11,7 @@ const SECTIONS := [
 		["STICK", "Before the pitch: left/right walks the mound, up stands tall (high), down crouches (low)"],
 		["A", "Tap for a control pitch"],
 		["A", "Hold, let go when the ring is smallest: fastball"],
-		["B", "Changeup"],
+		["B", "Tap for a changeup. Hold and let go on the smallest ring: nastier changeup"],
 		["Y", "Special pitch (uses a star)"],
 		["STICK", "After the release: bend the pitch"]]],
 	["BATTING", [

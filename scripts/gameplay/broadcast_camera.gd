@@ -9,6 +9,7 @@ var follow_point := Vector3.ZERO
 var _look := Vector3(0, 1, -15)
 var zone_center := 0.53
 var zone_height := 0.5
+var _cut := false
 var batter_side := -1.0   # x side of the plate the batter stands on (-1 righty, +1 lefty)
 
 ## Umpire's-eye batting view: just behind the catcher, eyes about a metre
@@ -35,6 +36,9 @@ func frame_zone(bottom: float, top: float, side := -1.0) -> void:
 
 
 func set_mode(m: Mode) -> void:
+	# cut (like TV) from the umpire's view to the play: easing out from right
+	# behind the plate would leave the batter-runner off screen for a moment
+	_cut = mode == Mode.PITCH and m == Mode.FOLLOW
 	mode = m
 
 
@@ -67,6 +71,9 @@ func _process(dt: float) -> void:
 			want_look = Vector3(0, 0, -fence_center * 0.43)
 			k = 1.5
 	var a := 1.0 - exp(-k * dt)
+	if _cut:
+		a = 1.0
+		_cut = false
 	position = position.lerp(want_pos, a)
 	fov = lerpf(fov, want_fov, a)
 	_look = _look.lerp(want_look, a)
