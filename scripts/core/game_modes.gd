@@ -21,10 +21,13 @@ const MENU := [
 		"blurb": ""},
 ]
 
-## The two sides until teams can be named: away (player 1), home.
+## The two clubs, always the same two: away (player 1), home. The short name
+## is what the score bug and the park scoreboard show, and names the logo file
+## (assets/teams/<short>.png, drawn by tools/teams/draw.py). primary and
+## secondary color the uniforms (TeamPrimary / TeamSecondary materials).
 const TEAMS := [
-	{"name": "Thunder Socks", "short": "SOX", "primary": Color(0.86, 0.22, 0.2), "secondary": Color(0.98, 0.95, 0.88)},
-	{"name": "Moon Pickles", "short": "PKL", "primary": Color(0.22, 0.5, 0.28), "secondary": Color(0.95, 0.9, 0.4)},
+	{"name": "Larch County Surveyors", "short": "LCS", "primary": Color(0.12, 0.42, 0.43), "secondary": Color(0.78, 0.64, 0.29)},
+	{"name": "Eastvale Night Shift", "short": "ENS", "primary": Color(0.15, 0.18, 0.29), "secondary": Color(0.94, 0.71, 0.29)},
 ]
 
 const PARKS := ["sandlot", "classic"]

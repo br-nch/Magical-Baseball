@@ -31,6 +31,12 @@ The swing reticle has a filled dot in the middle, the sweet spot of the bat, and
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.
 
+## The two clubs and the HUD
+
+It's always the same two clubs: **Larch County Surveyors** (LCS, teal and brass, away / player 1) and **Eastvale Night Shift** (ENS, midnight and amber, home). Names, short names and colors are in `GameModes.TEAMS` (`scripts/core/game_modes.gd`); colors feed the TeamPrimary / TeamSecondary uniform materials. The 16x16 pixel logos are drawn in `tools/teams/draw.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`.
+
+The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top left (logos, runs, stars left, inning arrow, bases, ball / strike / out dots), a batter chip and a pitcher chip before each pitch (icon, number, rating pictures with stars, which side the batter hits from, the pitcher's arm-left bar and pitch count), big call-outs in the middle, and one row of button pictures along the bottom for each human player (CPU sides get none). What the buttons say for each role is the `CONTROLS` table at the top of `hud.gd`: change a binding there and the strip follows.
+
 ## Characters
 
 Every character is one file in `data/characters/<id>.tres` (open it in the Godot Inspector). Adding a character is adding a file: the character select screen and the draft pick it up through `CharacterDB`. A file holds:
