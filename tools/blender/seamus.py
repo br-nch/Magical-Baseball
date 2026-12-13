@@ -62,10 +62,10 @@ class Canvas:
 
 
 def jersey_front():
-    c = Canvas(-0.26, 0.26, 0.70, 1.06, 300, WHITE)
-    c.stroke([(0, 0.70), (0, 1.045)], 2.2, BLUE)                      # placket piping
+    c = Canvas(-0.26, 0.26, 0.54, 1.06, 300, WHITE)
+    c.stroke([(0, 0.54), (0, 1.045)], 2.2, BLUE)                      # placket piping
     c.stroke([(-0.085, 1.050), (0, 1.000), (0.085, 1.050)], 2.6, BLUE)  # collar
-    for z in (0.745, 0.805, 0.985):
+    for z in (0.625, 0.745, 0.805, 0.985):
         c.dot(0.014, z, 2.0, (150, 150, 160))
     # "Dodgy", written by hand: letter strokes on a baseline, ten units to an x-height.
     letters = (
@@ -101,7 +101,7 @@ FONT = {  # 5 x 7 block letters for the name on his back
 
 
 def jersey_back():
-    c = Canvas(-0.26, 0.26, 0.70, 1.06, 200, WHITE)
+    c = Canvas(-0.26, 0.26, 0.54, 1.06, 200, WHITE)
     name = "O'TAWNY"
     x = (c.w - (len(name) * 12 - 2)) // 2
     for ch in name:
@@ -110,27 +110,23 @@ def jersey_back():
                 if bit == "1":
                     for j in range(3):
                         for i in range(2):
-                            c.px[58 - row * 3 - j][x + col * 2 + i] = BLUE
+                            c.px[90 - row * 3 - j][x + col * 2 + i] = BLUE
         x += 12
     return c
 
 
 def cap_front():
-    """A crooked monogram: an S and an O that have not agreed which way is up."""
+    """LA in our own slightly crooked lettering, side by side."""
     c = Canvas(-0.17, 0.17, 1.40, 1.60, 400, BLUE)
-    tilt = math.radians(15)
+    tilt = math.radians(10)
 
     def at(x, z):
         return (x * math.cos(tilt) - z * math.sin(tilt), 1.487 + x * math.sin(tilt) + z * math.cos(tilt))
 
-    s = [(x * 0.82 - 0.022, z * 0.95 + 0.006) for x, z in (
-        (0.040, 0.040), (0.016, 0.052), (-0.018, 0.042), (-0.018, 0.016), (0.016, 0.002),
-        (0.032, -0.018), (0.024, -0.040), (-0.004, -0.046), (-0.026, -0.032))]
-    o = [(0.038 + 0.032 * math.sin(a * math.tau / 12), -0.012 + 0.040 * math.cos(a * math.tau / 12))
-         for a in range(13)]
-    c.stroke([at(*p) for p in o], 4.0, WHITE)
-    c.stroke([at(*p) for p in s], 5.8, BLUE)  # an outline where the letters cross
-    c.stroke([at(*p) for p in s], 3.6, WHITE)
+    for stroke in (
+            [(-0.052, 0.042), (-0.052, -0.040), (-0.012, -0.040)],
+            [(0.004, -0.040), (0.033, 0.042), (0.062, -0.040)], [(0.016, -0.012), (0.050, -0.012)]):
+        c.stroke([at(*p) for p in stroke], 4.2, WHITE)
     return c
 
 
@@ -191,6 +187,24 @@ def face_image():
 
 
 # ---------------------------------------------------------------- mesh
+def stripe(b, faces, s, m):
+    """Split each outward-facing panel of a leg in three and colour the middle."""
+    for f in list(faces):
+        ids = b.faces[f]
+        pts = [b.verts[v] for v in ids]
+        normal = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+        if len(ids) != 4 or normal.x * s < 0.8:
+            continue
+        a, c, d, e = ids  # lower pair a, c then upper pair d, e
+        cut = []
+        for lo, hi in ((a, c), (e, d)):
+            cut.append([b.vert(b.verts[lo].lerp(b.verts[hi], t), b.weights[lo]) for t in (0.34, 0.66)])
+        (l1, l2), (u1, u2) = cut
+        b.faces[f] = [a, l1, u1, e]
+        for quad, colour in (([l1, l2, u2, u1], m), ([l2, c, d, u2], b.mats[b.face_mats[f]])):
+            b.face(quad, colour)
+
+
 def mesh():
     skin = mat("SeamusSkin", "e8b08c", grain="skin")
     skin_dark = mat("SeamusSkinDark", "cc8a6a", grain="skin")
@@ -204,18 +218,22 @@ def mesh():
 
     b = Builder()
     hw, sw, cw = {"hips": 1}, {"spine": 1}, {"chest": 1}
+    b.loft([  # seat of the pants, under the loose jersey
+        {"c": (0, 0, 0.50), "r": (0.130, 0.095), "w": hw},
+        {"c": (0, 0, 0.56), "r": (0.180, 0.130), "w": hw},
+        {"c": (0, 0, 0.66), "r": (0.170, 0.125), "w": hw},
+    ], pants, segments=18, power=0.9)
     torso = len(b.faces)
     b.loft([
-        {"c": (0, 0, 0.50), "r": (0.130, 0.095), "w": hw},
-        {"c": (0, 0, 0.56), "r": (0.182, 0.132), "w": hw},
-        {"c": (0, 0, 0.665), "r": (0.176, 0.130), "w": hw},
-        {"c": (0, -0.004, 0.71), "r": (0.180, 0.136), "w": {"hips": .5, "spine": .5}, "m": trim},
-        {"c": (0, -0.006, 0.79), "r": (0.186, 0.142), "w": sw, "m": jersey},
-        {"c": (0, -0.004, 0.945), "r": (0.240, 0.140), "w": cw, "m": jersey},
-        {"c": (0, 0, 1.020), "r": (0.200, 0.115), "w": cw, "m": jersey},
+        {"c": (0, -0.004, 0.555), "r": (0.214, 0.162), "w": hw, "m": blue},
+        {"c": (0, -0.004, 0.578), "r": (0.212, 0.160), "w": hw, "m": blue},
+        {"c": (0, -0.006, 0.71), "r": (0.192, 0.146), "w": {"hips": .5, "spine": .5}},
+        {"c": (0, -0.006, 0.79), "r": (0.190, 0.144), "w": sw},
+        {"c": (0, -0.004, 0.945), "r": (0.240, 0.140), "w": cw},
+        {"c": (0, 0, 1.020), "r": (0.200, 0.115), "w": cw},
         {"c": (0, 0, 1.045), "r": (0.092, 0.082), "w": cw, "m": blue},
         {"c": (0, 0, 1.085), "r": (0.082, 0.076), "w": {"head": .7, "chest": .3}, "m": skin},
-    ], pants, segments=18, power=0.9)
+    ], jersey, segments=18, power=0.9)
 
     def facing(faces, m, sign):
         out = []
@@ -257,16 +275,14 @@ def mesh():
 
         hp, kn, an = P.mirror(P.THIGH, s), P.mirror(P.KNEE, s), P.mirror(P.ANKLE, s)
         th, sn, ft = f"thigh.{side}", f"shin.{side}", f"foot.{side}"
-        b.loft([  # team pants to the knee, a trim band, blue socks
-            {"c": hp + V((0, 0, 0.03)), "r": 0.085, "w": {"hips": .6, th: .4}},
-            {"c": hp.lerp(kn, 0.35), "r": 0.100, "w": {th: 1}},
-            {"c": hp.lerp(kn, 0.85), "r": 0.090, "w": {th: .8, sn: .2}},
-            {"c": kn + V((0, 0, -0.01)), "r": 0.078, "w": {th: .5, sn: .5}},
-            {"c": kn + V((0, 0, -0.045)), "r": 0.076, "w": {sn: 1}, "m": trim},
-            {"c": kn + V((0, 0, -0.050)), "r": 0.058, "w": {sn: 1}, "m": trim},
-            {"c": kn.lerp(an, 0.45), "r": 0.060, "w": {sn: 1}, "m": blue},
-            {"c": an, "r": 0.043, "w": {sn: .5, ft: .5}, "m": blue},
-        ], pants, segments=12)
+        leg = len(b.faces)
+        b.loft([  # long, straight pants down over the shoes
+            {"c": hp + V((0, 0, 0.02)), "r": 0.082, "w": {"hips": .6, th: .4}},
+            {"c": hp.lerp(kn, 0.4), "r": 0.090, "w": {th: 1}},
+            {"c": kn, "r": 0.080, "w": {th: .5, sn: .5}},
+            {"c": an + V((0, 0, 0.015)), "r": 0.076, "w": {sn: 1}},
+        ], pants, segments=14, cap_start=False)
+        stripe(b, range(leg, len(b.faces)), s, trim)
         fx = s * 0.142
         b.ball((fx, -0.055, 0.068), (0.086, 0.148, 0.068), shoe, 16, 10, {ft: 1}, power=0.85)
         b.ball((fx, -0.135, 0.070), (0.090, 0.080, 0.070), shoe, 14, 9, {ft: 1})
