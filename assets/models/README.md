@@ -55,3 +55,7 @@ Butterfingers, a lanky pitcher about 2.05 m tall in purple overalls with a big d
 ## characters/tratchuar.glb and tratchuar_wand.glb
 
 Tratchuar, a wizard shortstop in robe and pointed hat. Same bones, sockets and animation names as the player, plus `wand_catch` (36 frames: wand up and out, held from frame 7 to 20, then a flick to float the ball back). His blue robe and gold trim are his own colours and do not change with the team; the stars are painted into the robe texture. `tratchuar_wand.glb` attaches to `bat_socket` and is used both for batting and fielding; he has no glove. Built by `tools/blender/tratchuar.py`.
+
+## Seamus O'Tawny (`characters/seamus.glb`)
+
+An Irish two-way player on the player's own skeleton, with the standard bat, glove, sockets and animation names. The white jersey, blue script and blue cap are fixed and painted into textures; only the pants use `TeamPrimary` and `TeamSecondary`. Built by `tools/blender/seamus.py`.
