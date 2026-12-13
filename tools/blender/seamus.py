@@ -247,9 +247,9 @@ def mesh():
     body = range(torso, len(b.faces))
     front, back = facing(body, jersey, -1), facing(body, jersey, 1)
     art = jersey_front()
-    art.apply(b, front, art.material("SeamusFront"))
+    art.apply(b, front, art.material("SeamusFrontText"))
     art = jersey_back()
-    art.apply(b, back, art.material("SeamusBack"), mirror=True)
+    art.apply(b, back, art.material("SeamusBackText"), mirror=True)
 
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = P.mirror(P.SHOULDER, s), P.mirror(P.ELBOW, s), P.mirror(P.WRIST, s)
@@ -300,7 +300,7 @@ def mesh():
     crown = [f for f in facing(range(head, len(b.faces)), blue, -1)
              if all(b.verts[v].z > 1.38 and b.verts[v].y > -0.33 for v in b.faces[f])]
     art = cap_front()
-    art.apply(b, crown, art.material("SeamusCap"))
+    art.apply(b, crown, art.material("SeamusCapText"))
 
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
