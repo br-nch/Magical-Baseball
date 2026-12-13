@@ -25,6 +25,8 @@ var body_shift := Vector3.ZERO
 var body_tilt := Vector2.ZERO   # x: roll toward +X (the glove side), y: pitch forward
 var _model_base := Vector3.ZERO
 var _body_applied := false
+var pose_mirror: PoseMirror
+var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
 ## Pitcher before the pitch: moving the figure plays the mound shuffle.
 var shuffle_enabled := false
@@ -51,6 +53,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat:
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
+		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
 	if skeleton:
@@ -233,27 +236,16 @@ func slide() -> void:
 	play("slide")
 
 
-## Flip left/right (left-handed batters). Godot corrects the face winding of a
-## mirrored node itself, so only lettering (materials named "...Text") needs
-## flipping back to stay readable.
+## Play everything as its mirror image (left-handed batters). The pose is
+## mirrored, not the model, so lettering and faces still read correctly.
 func mirror() -> void:
-	model.scale.x = -absf(model.scale.x)
-	_flip_lettering(model)
+	if pose_mirror == null and skeleton:
+		pose_mirror = PoseMirror.new()
+		skeleton.add_child(pose_mirror)
 
 
-func _flip_lettering(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi := n as MeshInstance3D
-		for s in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(s)
-			if m and m.resource_name.ends_with("Text"):
-				var copy := m.duplicate() as BaseMaterial3D
-				if copy:
-					copy.uv1_scale = Vector3(-1, 1, 1)
-					copy.uv1_offset = Vector3(1, 0, 0)
-					mi.set_surface_override_material(s, copy)
-	for c in n.get_children():
-		_flip_lettering(c)
+func is_mirrored() -> bool:
+	return pose_mirror != null
 
 
 func _attach(path: String, bone: String) -> Node3D:

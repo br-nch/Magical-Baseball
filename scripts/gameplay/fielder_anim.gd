@@ -282,8 +282,9 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 		_point_wand(reach_point, reach_w)
 		return
 	# out of reach and low with no time left: lay out for it
-	if dive_t < 0.0 and want > 0.7 and t < 0.24 and to.length() > prop.arm * 0.9 + prop.hip * 0.3 \
-			and to.length() < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
+	# (judged on how close the ball will pass him, not where the glove first touches it)
+	if dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
+			and best_d < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
 		dive_t = 0.0
 		dive_dir = to.normalized()
 		dive_len = to.length()

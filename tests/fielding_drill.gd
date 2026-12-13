@@ -9,7 +9,7 @@ const DRILLS := {
 	"backhand": [&"bev", Vector3(-7, 0, -18), Vector3(0, 0.8, 0), Vector3(-9.5, -1.0, -16.5), true, 1.0],
 	"liner": [&"bev", Vector3(-8, 0, -18), Vector3(0, 1.0, 0), Vector3(-10.0, 2.3, -22.0), false, -1.0],
 	"fly": [&"bev", Vector3(-3, 0, -33), Vector3(0, 1.0, 0), Vector3(0.0, 13.0, -11.0), true, 1.0],
-	"dive": [&"bev", Vector3(-7, 0, -18), Vector3(0, 0.8, 0), Vector3(-7.8, -0.5, -18.0), false, -1.0],
+	"dive": [&"bev", Vector3(-7, 0, -18), Vector3(0, 0.8, 0), Vector3(-7.95, -0.5, -18.0), false, -1.0],
 	"stilts": [&"stilts", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
 	"stilts_fly": [&"stilts", Vector3(-3, 0, -33), Vector3(0, 1.0, 0), Vector3(0.0, 13.0, -11.0), true, 1.0],
 	"gremlin": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 1.0, 0), Vector3(-8.0, 4.2, -17.0), false, 1.0],
