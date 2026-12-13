@@ -22,8 +22,8 @@ const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutra
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
-const BAT_CURSOR_ERR := 0.13    # metres of swing-reticle placement error
-const BAT_TIMING_ERR := 0.075   # seconds of swing timing error
+const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
+const BAT_TIMING_ERR := 0.064   # seconds of swing timing error
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
@@ -59,11 +59,9 @@ func poll(m) -> InputFrame:
 				var d: Vector2 = spot - m.mound_off[team]
 				f.stick = Vector2(d.x, -d.y) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
-					if _pitch_button == InputFrame.A:
-						if m.phase_time < _pitch_delay + _pitch_hold:
-							sustained |= InputFrame.A
-					else:
-						held |= _pitch_button
+					# A and B both: tap for the plain pitch, hold to charge
+					if m.phase_time < _pitch_delay + _pitch_hold:
+						sustained |= _pitch_button
 		MatchController.Phase.WINDUP:
 			if batting and _power and m.phase_time >= _charge_start:
 				sustained |= InputFrame.A
@@ -123,7 +121,7 @@ func _on_phase(m) -> void:
 		MatchController.Phase.PRE_PITCH:
 			_pitch_delay = rng.randf_range(0.8, 1.6)
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.A, InputFrame.B][rng.randi_range(0, 3)]
-			# two in three A pitches are charged, released near the sweet spot
+			# two in three pitches are charged, released near the sweet spot
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = _pick_location(m)
 			_curve = rng.randf_range(-0.3, 0.3)
