@@ -29,6 +29,10 @@
     "butterfingers": {
       "bottom": 0.5,
       "top": 1.27
+    },
+    "tratchuar": {
+      "bottom": 0.28,
+      "top": 0.79
     }
   }
 }

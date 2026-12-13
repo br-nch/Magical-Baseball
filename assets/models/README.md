@@ -51,3 +51,7 @@ The Entity, a preview: a pale, hunched figure about 2.25 m tall, in a tattered j
 ## characters/butterfingers.glb
 
 Butterfingers, a lanky pitcher about 2.05 m tall in purple overalls with a big droopy mustache and a purple page boy cap. Same bones, sockets and animation names as the player; the uniform under the overalls uses `TeamPrimary` and `TeamSecondary`. Built by `tools/blender/butterfingers.py`.
+
+## characters/tratchuar.glb and tratchuar_wand.glb
+
+Tratchuar, a wizard shortstop in robe and pointed hat. Same bones, sockets and animation names as the player, plus `wand_catch` (36 frames: wand up and out, held from frame 7 to 20, then a flick to float the ball back). His blue robe and gold trim are his own colours and do not change with the team; the stars are painted into the robe texture. `tratchuar_wand.glb` attaches to `bat_socket` and is used both for batting and fielding; he has no glove. Built by `tools/blender/tratchuar.py`.
