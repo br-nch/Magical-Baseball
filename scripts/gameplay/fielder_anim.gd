@@ -46,6 +46,10 @@ var throw_t := -1.0
 var throw_dir := Vector3.ZERO
 var tongue_t := -1.0
 var bob := 0.0
+## Set by the match: the pitcher before he comes set, ball shown in his bare
+## hand down by his hip (the clip tucks it into the glove, out of sight).
+var on_mound := false
+var _show_w := 0.0
 
 
 func _init(fielder: Fielder) -> void:
@@ -221,6 +225,15 @@ func _tick_arms(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r:
 		return
 	if tag_t >= 0.0:
 		_tick_tag(dt)
+		return
+	_show_w = lerpf(_show_w, 1.0 if on_mound and has_ball and hold == Hold.HAND else 0.0, clampf(dt * 10.0, 0.0, 1.0))
+	if _show_w > 0.01 and fig.ik:
+		var p := fig.proportions()
+		var fwd := fig.global_transform.basis.z.normalized()
+		var side := fig.global_transform.basis.x.normalized()   # +X is his left
+		var hip: float = p.hip
+		fig.ik.hand_target = f.position + Vector3.UP * hip * 1.15 - side * hip * 0.55 + fwd * hip * 0.25
+		fig.ik.hand_w = _show_w
 		return
 	if hold in [Hold.GLOVE, Hold.TRANSFER, Hold.TONGUE]:
 		_tick_transfer(dt)

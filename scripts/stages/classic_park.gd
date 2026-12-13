@@ -14,6 +14,10 @@ var _rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	stage_name = "Classic Park"
+	# the cylinder mound below: 0.2 tall, centred on the ground
+	mound_top = 0.1
+	mound_flat = 1.6
+	mound_edge = 2.4
 
 
 func build() -> void:

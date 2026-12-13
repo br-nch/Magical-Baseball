@@ -8,16 +8,27 @@ from kit import beam, box, flat, mesh, ngon, rock, shade, texture
 
 M = {}
 WALL_HEIGHT = 3.0     # matches the gameplay collision
-TALL_HEIGHT = 6.0     # the left-field quirk
+TALL_HEIGHT = 9.0     # the left-field quirk
 TALL_UNTIL = -5 / 45   # t along the fence, -1 is the left-field pole
 S = 1 / math.sqrt(2)
-OFF, BACK = 9.5, 8.0    # foul walls: metres outside each line, and behind home
-NEAR = OFF * math.sqrt(2) - BACK  # half width of the backstop
 
 
 # outfield corners as (degrees from dead center, metres from home); negative is left
-CORNERS = ((-45, 40.0), (-16, 52.0), (-10, 57.5), (-5, 57.75), (0, 58.0), (11, 57.5), (22, 57.0), (34, 56.0), (45, 50.0))
+# ---- field size: change these and regenerate; everything else follows ----
+# base: home to first (m), mound: home to rubber (m), lines: average of the two foul poles (m), center: dead center (m)
+SIZE = {"base": 20.0, "mound": 13.5, "lines": 78.0, "center": 91.0}    # adult slowpitch, 66 ft bases
+# SIZE = {"base": 27.43, "mound": 18.44, "lines": 100.6, "center": 122.0}  # MLB: 90 ft, 60.5 ft, ~330 / 400 ft
+K = SIZE["base"] / 20.0  # the infield and everything laid out from it scale with the bases
+# the park's character: corners as (degrees from center, metres) at the original sandlot size;
+# each is pushed out by the same amount down the lines and blends to the center's amount
+SHAPE = ((-45, 40.0), (-16, 52.0), (-10, 57.5), (-5, 57.75), (0, 58.0), (11, 57.5), (22, 57.0), (34, 56.0), (45, 50.0))
+_grow_lines, _grow_center = SIZE["lines"] - 45.0, SIZE["center"] - 58.0
+GROW = _grow_center  # how far the outfield scenery moves back
+CORNERS = tuple((deg, r + _grow_lines + (_grow_center - _grow_lines) * math.cos(math.radians(2 * deg)))
+                for deg, r in SHAPE)
 LEFT_POLE, RIGHT_POLE = CORNERS[0][1], CORNERS[-1][1]
+OFF, BACK = 9.5, 8.0 * K  # benches: metres outside each line; backstop: metres behind home
+NEAR = OFF * math.sqrt(2) - BACK  # half width of the backstop
 
 
 def polar(deg, r):
@@ -81,8 +92,8 @@ def build():
 
 # where the defence starts, (x, y) on the ground. Outfielders sit about three quarters
 # of the way to their own stretch of fence, a touch shallower under the tall wall.
-SPOTS = {"P": (0.0, 13.5), "C": (0.0, -1.3), "1B": (13.1, 17.1), "2B": (5.6, 24.7),
-         "SS": (-5.6, 24.7), "3B": (-13.1, 17.1)}
+SPOTS = {"P": (0.0, SIZE["mound"]), "C": (0.0, -1.3), "1B": (13.1 * K, 17.1 * K), "2B": (5.6 * K, 24.7 * K),
+         "SS": (-5.6 * K, 24.7 * K), "3B": (-13.1 * K, 17.1 * K)}
 OUTFIELD = {"LF": (-26, 0.75), "CF": (-2, 0.77), "RF": (25, 0.76)}  # (degrees, share of fence)
 
 
@@ -106,7 +117,8 @@ STROKES = {
 
 def sign_frame():
     """(origin on the fence under the donut, rightwards as seen from home, out toward home)."""
-    a, b = polar(22, 57.0), polar(34, 56.0)
+    i = next(i for i in range(len(CORNERS) - 1) if CORNERS[i][0] <= 27 <= CORNERS[i + 1][0])
+    a, b = polar(*CORNERS[i]), polar(*CORNERS[i + 1])
     right = (b - a).normalized()
     return Vector((*fence(27 / 45), 0)), right, Vector((right.y, -right.x, 0))
 
@@ -206,7 +218,7 @@ def walls(rng):
             co = sheet.data.vertices[sheet.data.loops[loop_index].vertex_index].co
             loop.uv = (co.x / 2.4 + offset, co.z / h + 0.5)  # one texture per sheet height
         back = Vector((c.x, c.y, 0)).normalized()
-        foot = c + back * 2.0
+        foot = c + back * 3.0
         beam("brace", (foot.x, foot.y, 0), (c.x + back.x * 0.2, c.y + back.y * 0.2, h * 0.8), 0.14, 0.14, M["trunk"])
         box("post", (c.x + back.x * 0.2, c.y + back.y * 0.2, h / 2), (0.25, 0.25, h), M["trunk"], yaw)
     # everywhere else: weathered board fence, a few boards replaced
@@ -219,13 +231,20 @@ def walls(rng):
 
 
 # out of play in foul ground: a loose, far-off edge of yard fences and hedges (x, y)
-FOUL_LEFT = ((-28.3, 28.3), (-33, 21), (-31, 9), (-24, 0), (-20, -10), (-10, -14.5))
-FOUL_RIGHT = ((35.4, 35.4), (36, 27), (33, 16), (26, 4), (22, -8), (10, -14.5))
+def beside_line(sx, along, out):
+    """(x, y) a distance along a foul line and out to the foul side of it; sx -1 is third base."""
+    return ((along + out) * S * sx, (along - out) * S)
+
+
+FOUL_LEFT = tuple(beside_line(-1, a, o) for a, o in ((LEFT_POLE, 0), (LEFT_POLE - 4.5, 8.5), (45 * K, 15.6), (17 * K, 17),
+                                                      (7.1 * K, 21.2), (-3.2 * K, 17.3)))
+FOUL_RIGHT = tuple(beside_line(1, a, o) for a, o in ((RIGHT_POLE, 0), (RIGHT_POLE - 11, 6.4), (52 * K, 12), (25.4 * K, 15.6),
+                                                      (9.9 * K, 21.2), (-3.2 * K, 17.3)))
 
 
 def foul_boundary(rng):
     for sx, pole in ((-1, LEFT_POLE * S), (1, RIGHT_POLE * S)):
-        beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, 9), 0.12, 0.1, M["rust"], 6)
+        beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, 14), 0.12, 0.1, M["rust"], 6)
     for line, kinds in ((FOUL_LEFT, ("tin", "hedge", "fence", "bushes", "hedge")),
                         (FOUL_RIGHT, ("hedge", "bushes", "fence", "hedge", "fence"))):
         for (a, b), kind in zip(zip(line, line[1:]), kinds):
@@ -287,6 +306,14 @@ def car(x, y, yaw, paint):
 
 
 def behind_home(rng):
+    import bpy
+    before = set(bpy.context.scene.collection.objects)
+    _behind_home(rng)
+    for ob in set(bpy.context.scene.collection.objects) - before:
+        ob.location.y -= BACK - 8.0
+
+
+def _behind_home(rng):
     """What the camera sees past the catcher: stands, a snack shack, the lot, the street."""
     # covered wooden grandstand, five rows, solid skirt and a painted back wall
     for row in range(5):
@@ -364,7 +391,7 @@ def behind_home(rng):
 
 
 # a gentle rise in left-center that carries on under the fence; 0 turns it off
-HILL = {"height": 1.3, "deg": 17, "r": 50.0, "half_width": 11.0, "toward_home": 13.0, "away": 18.0}
+HILL = {"height": 1.5, "deg": 17, "r": 83.0, "half_width": 15.0, "toward_home": 17.0, "away": 22.0}
 
 
 def ground_height(x, y):
@@ -398,7 +425,7 @@ def flag():
 
 
 def scoreboard():
-    cx, cy = 8.0, 62.0
+    cx, cy = polar(7.3, 62.5 + GROW).to_2d()
     for x in (-4.6, 4.6):
         beam("board_leg", (cx + x, cy + 0.4, 0), (cx + x, cy + 0.4, 8.2), 0.25, 0.22, M["trunk"])
     box("board", (cx, cy, 6.4), (11, 0.3, 4.0), M["board"])
@@ -415,7 +442,7 @@ def seating():
         along, out = Vector((sx * S, S, 0)), Vector((sx * S, -S, 0))
 
         def at(u, v, z, along=along, out=out):
-            return tuple(along * u + out * v + Vector((0, 0, z)))
+            return tuple(along * u * K + out * v + Vector((0, 0, z)))
 
         # a plank bench on worn dirt, a short screen in front, gear lying around
         flat("bench_dirt", [at(u, v, 0)[:2] for u, v in ((5.0, 8.2), (8.0, 7.4), (14.5, 7.8), (16.0, 10.4),
@@ -450,6 +477,16 @@ def seating():
         for i, u in enumerate((-2, 15, 31)):
             p = at(u, OFF + 13 + (i % 2) * 3, 0)
             tree(p[0], p[1], 1.1, "leaf", 600 + i * 4 + sx)
+        # further down the line: more backyards, set in feet from home so they keep clear of the bigger field
+        pole = LEFT_POLE if sx < 0 else RIGHT_POLE
+        for k, (share, out, w, h, wall, roof) in enumerate(((0.5, 27, 8, 3.4, "yellow", "shingle"),
+                                                             (0.74, 25, 7, 5.6, "blue", "shingle_red"))):
+            if sx > 0 and share < 0.6:
+                continue  # the driveway is there
+            x, y = beside_line(sx, pole * share, out)
+            house(x, y, yaw + (math.pi if sx < 0 else 0), w, 6, h, wall, roof)
+            tx, ty = beside_line(sx, pole * share + 7, out - 6)
+            tree(tx, ty, 1.2, "leaf_b", 640 + k * 4 + sx)
 
 
 def house(x, y, yaw, w, d, h, wall, roof, chimney=True):
@@ -512,17 +549,14 @@ def neighbourhood(rng):
             (1.6, 0.1, 1.0), M["glass"], -0.12)
 
     # driveway, garage and a parked car beyond the right-field corner
-    flat("driveway", [(40, 20), (52, 20), (52, 38), (40, 38)], 0.02, M["asphalt"])
-    house(55, 30, -math.pi / 2, 7, 6, 2.9, "white", "shingle", chimney=False)
-    box("car_body", (46, 27, 0.85), (1.9, 4.2, 0.7), M["car"], 0.1)
-    box("car_cabin", (46, 27.2, 1.5), (1.75, 2.2, 0.65), M["glass"], 0.1)
-    box("car_roof", (46, 27.2, 1.87), (1.8, 1.9, 0.12), M["car"], 0.1)
-    for dx in (-0.95, 0.95):
-        for dy in (-1.35, 1.35):
-            beam("wheel", (46 + dx - 0.15, 27 + dy, 0.4), (46 + dx + 0.15, 27 + dy, 0.4), 0.42, 0.42, M["tire"], 8)
+    flat("driveway", [beside_line(1, a, o) for a, o in ((44, 17), (60, 17), (60, 28), (44, 28))], 0.02, M["asphalt"])
+    gx, gy = beside_line(1, 52, 32)
+    house(gx, gy, -3 * math.pi / 4, 7, 6, 2.9, "white", "shingle", chimney=False)
+    cx, cy = beside_line(1, 50, 22.5)
+    car(cx, cy, -math.pi / 4 + 0.1, "car")
 
     # utility poles and sagging wires along the left side
-    poles = [(-58, -5), (-56, 20), (-54, 45), (-46, 68), (-26, 82)]
+    poles = [(-88, -5), (-86, 25), (-80, 55), (-64, 88), (-38, 114)]
     for x, y in poles:
         beam("utility_pole", (x, y, 0), (x, y, 11), 0.22, 0.17, M["trunk"], 6)
         box("crossarm", (x, y, 10.4), (2.2, 0.15, 0.15), M["trunk"])
@@ -533,7 +567,7 @@ def neighbourhood(rng):
             beam("wire", mid, (bx + dx, by, 10.55), 0.05, 0.05, M["tire"], 3)
 
     # water tower on the horizon
-    tx, ty = 46, 96
+    tx, ty = 70, 142
     for dx in (-3, 3):
         for dy in (-3, 3):
             beam("tower_leg", (tx + dx, ty + dy, 0), (tx + dx * 0.6, ty + dy * 0.6, 14), 0.25, 0.2, M["rust"])
@@ -554,8 +588,11 @@ def neighbourhood(rng):
         rock("shrub", (x, y, 0.5), (0.9, 0.9, 0.8), M["leaf"], 300 + i)
 
     # hills behind everything
-    for i, (x, y, r, h) in enumerate(((-70, 125, 45, 16), (0, 140, 60, 22), (72, 122, 40, 14))):
+    for i, (x, y, r, h) in enumerate(((-82, 165, 50, 18), (0, 182, 66, 24), (88, 160, 44, 16))):
         rock("hill", (x, y, -2), (r, r * 0.45, h), M["leaf_b"], 400 + i)
+
+
+DONUT = {}
 
 
 def donut():
@@ -565,6 +602,7 @@ def donut():
     side = Vector((-face.y, face.x, 0))
     fx, fy = fence(deg / 45)
     centre = Vector((fx, fy, 8.2)) + face * 0.7
+    DONUT.update(centre=centre.copy(), hole=3.0 - 1.15, tube=1.15)
     up = (Vector((0, 0, 1)) + face * 0.22).normalized()  # tipped forward
     front = up.cross(side).normalized()
     if front.dot(face) < 0:

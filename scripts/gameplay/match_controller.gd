@@ -439,6 +439,7 @@ func _begin_pitch() -> void:
 	pending_throw = -1
 	for f in fielders:
 		f.reset_position()
+		f.position.y = stage.stand_height(f.position.x, f.position.z)
 		f.figure.play("idle")
 	var c := fielder_by_pos["C"] as Fielder
 	c.face_point(stage.mound_position())
@@ -627,6 +628,7 @@ func _place_pitcher() -> void:
 	var p := pitcher()
 	var o: Vector2 = mound_off[fld_team()]
 	p.position = stage.mound_position() + Vector3(o.x, 0.0, 0.0)
+	p.position.y = stage.stand_height(p.position.x, p.position.z)
 	p.face_point(Vector3.ZERO)
 	# low pitch: crouch; high: stand tall on the toes
 	p.figure.set_pitch_height(clampf(o.y / MOUND_FWD, -1.0, 1.0))
@@ -834,7 +836,7 @@ func _release_pitch() -> void:
 	var p := pitcher()
 	# the ball leaves from the throwing hand, wherever the delivery (and the
 	# crouch or stretch for the pitch height) put it
-	pitch_start = p.figure.hand_world("R") if p.figure.skeleton else p.position + Vector3(-0.35, 1.9, 0.8)
+	pitch_start = p.hand_pos()   # where the ball is drawn in his hand right now
 	aim = _pitch_target()
 	p.figure.ease_pitch_height_out(0.35)
 	p.has_ball = false
@@ -1184,7 +1186,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		else:
 			f.move_to(_ai_target(f), dt)
 		f.position = stage.clamp_in_play(f.position)
-		f.position.y = stage.ground_height(f.position.x, f.position.z)
+		f.position.y = stage.stand_height(f.position.x, f.position.z)
 	# 3. catches
 	if holder == null and ball.state == Ball.State.LIVE:
 		for f in fielders:
@@ -1699,7 +1701,7 @@ func _move_runner(r: Runner, dt: float) -> void:
 	var target := base_pos(r.heading)
 	var to := target - r.position
 	to.y = 0
-	var spd := r.speed
+	var spd := r.current_speed()
 	var pw := AbilityDB.create_power(r.character.power_id)
 	if pw:
 		spd = pw.modify_run_speed(spd)
@@ -1963,6 +1965,8 @@ func _animate_fielders(dt: float) -> void:
 		if f.character.pull_catch_range > 0.0:
 			r = maxf(r, f.character.pull_catch_range)
 		var may := live and f.no_catch_time <= 0.0
+		# the pitcher shows the ball in his bare hand until he comes set
+		f.anim.on_mound = f == pitcher() and phase == Phase.PRE_PITCH and not pitch_charging
 		f.anim.tick(dt, ball if may else null, f == holder, may, r, f.character.catch_height(CATCH_HEIGHT))
 
 
