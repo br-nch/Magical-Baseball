@@ -22,12 +22,12 @@ const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
 ## No aiming reticle: before the release the stick sets roughly where the
 ## pitch goes, and the pitcher's body shows it. Left/right walks him along
-## the mound (in and out); up/down makes him rear back and release high, or
-## lean in and release low. After the release the stick steers the ball.
+## the mound (in and out); up makes him stand tall on his toes and release
+## high, down makes him crouch and release low. After the release the stick
+## steers the ball.
 const MOUND_HALF_X := 0.6
 const MOUND_FWD := 0.8          # "low" end of the height range (stick down)
 const MOUND_BACK := 0.8         # "high" end (stick up)
-const LEAN_MAX := 0.22          # radians of body lean at the ends
 const RELEASE_DROP := 0.45      # metres the release point drops from high to centre
 const MOUND_MOVE_SPEED := 1.4
 const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centre
@@ -600,8 +600,18 @@ func _place_pitcher() -> void:
 	var o: Vector2 = mound_off[fld_team()]
 	p.position = stage.mound_position() + Vector3(o.x, 0.0, 0.0)
 	p.face_point(Vector3.ZERO)
-	# low pitch: lean in toward the plate; high: rear back
-	p.figure.rotation.x = o.y / MOUND_FWD * LEAN_MAX
+	# low pitch: crouch; high: stand tall on the toes
+	_pitch_pose(p).amount = clampf(o.y / MOUND_FWD, -1.0, 1.0)
+
+
+func _pitch_pose(p: Fielder) -> PitchSetPose:
+	var sk := p.figure.skeleton
+	var pose := sk.get_node_or_null("PitchSetPose") as PitchSetPose
+	if pose == null:
+		pose = PitchSetPose.new()
+		pose.name = "PitchSetPose"
+		sk.add_child(pose)
+	return pose
 
 
 ## Where the pitch is headed before any steering: set by where the pitcher
@@ -737,7 +747,7 @@ func _release_pitch() -> void:
 	var p := pitcher()
 	pitch_start = p.position + Vector3(-0.35, 1.9 - float(mound_off[fld_team()].y) / MOUND_FWD * RELEASE_DROP, 0.8)
 	aim = _pitch_target()
-	p.figure.rotation.x = 0.0
+	_pitch_pose(p).amount = 0.0
 	p.has_ball = false
 	holder = null
 	ball.state = Ball.State.PITCHED
@@ -1853,7 +1863,7 @@ func _update_hud() -> void:
 					hint = "Stick: move swing ring   A after the throw: swing   Hold A before the throw, let go: power swing\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
-					hint = "Stick: left/right walks the mound, up/down rears back (high) or leans in (low); then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
+					hint = "Stick: left/right walks the mound, up = stand tall (high), down = crouch (low); then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
 			Phase.IN_PLAY:
 				if batting:
 					role = "RUNNING"
