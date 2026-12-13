@@ -28,6 +28,7 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, false, false, c.model_scale, c.model_id)
+	figure.lean_into_turns = true
 
 
 func live() -> bool:
