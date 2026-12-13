@@ -58,7 +58,7 @@ Pictures: the select screen shows a headshot rendered live from each character's
 
 Fourteen of the eighteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
 
-**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. With nine picked, that side's **lineup card** opens, already filled in: pick order is the batting order and positions are handed out by who suits them (`RosterFactory.auto_positions`). Stick up/down picks a row, left/right changes that player's position (whoever had it swaps), A grabs the row so up/down moves them in the batting order, Y puts positions back to auto, START is ready (B to change again). A position shows gold when it's one of that character's natural spots, but anyone can play anywhere, and pitchers bat (no DH). Against the CPU the home team is picked and set at random.
+**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, already filled in by `RosterFactory.auto_positions` (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y puts positions back to auto, START is ready (B to change). Gold marks a character's natural positions, and while you hold someone their natural spots glow, but anyone can play anywhere and pitchers bat (no DH). Against the CPU the home team keeps its auto lineup.
 
 How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 
@@ -80,6 +80,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
 - `scripts/ui/character_select.gd` - the character select screen.
+- `scripts/ui/lineup_screen.gd` - positions and batting order on a drawn diamond, after character select.
 - `tests/character_test.gd` - checks the character files and team building: `godot --headless -s tests/character_test.gd`.
 - `tools/icons/export.py` - redraws the 24x24 pixel icons in `assets/icons/` (one per character id; stand-ins get a grey icon with their number). Edit the pixel art in `tools/icons/draw.py`, then run `python tools/icons/export.py`.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
