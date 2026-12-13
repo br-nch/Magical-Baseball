@@ -13,6 +13,7 @@ const INFIELD_SPEED_MULT := 0.91   # infielders cover less ground than outfielde
 
 var speed := BASE_SPEED
 var figure: PlayerFigure
+var anim: FielderAnim   # glove, hands and body on top of the clips
 var last_speed := 0.0
 
 
@@ -25,6 +26,7 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, c.fields_with_bat, not c.fields_with_bat, c.model_scale, c.model_id, c.bat_id)
+	anim = FielderAnim.new(self)
 	reset_position()
 
 
@@ -33,6 +35,8 @@ func reset_position() -> void:
 	position = home_spot
 	has_ball = false
 	no_catch_time = 0.0
+	if anim:
+		anim.reset()
 	face_point(Vector3.ZERO)
 
 
@@ -77,8 +81,11 @@ func speed_toward(dir: Vector3) -> float:
 	return speed * lerpf(1.0, back_mult, away)
 
 
+## Where the ball is when he has it: in the glove on the catch, in the
+## throwing hand after the transfer (and where throws leave from). When he
+## doesn't have it, where a pull-catch draws the ball to.
 func hand_pos() -> Vector3:
-	return position + Vector3(0, 1.3, 0)
+	return anim.ball_anchor() if anim else position + Vector3(0, 1.3, 0)
 
 
 func _pos_mult() -> float:
