@@ -18,8 +18,9 @@ const POSITION_WANTS := [
 const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity", "3B": &"seamus"}
 
 
-## Nine ids in batting order; positions are handed out by who suits them.
-static func team_from_ids(team_name: String, short: String, primary: Color, secondary: Color, ids: Array) -> TeamData:
+## Nine ids in batting order. positions (code -> batting index) comes from the
+## lineup card; left empty, they are handed out by who suits them.
+static func team_from_ids(team_name: String, short: String, primary: Color, secondary: Color, ids: Array, positions := {}) -> TeamData:
 	var t := TeamData.new()
 	t.team_name = team_name
 	t.short_name = short
@@ -29,11 +30,12 @@ static func team_from_ids(team_name: String, short: String, primary: Color, seco
 		var c := CharacterDB.instance(id)
 		if c:
 			t.lineup.append(c)
-	t.positions = auto_positions(t.lineup)
+	t.positions = positions.duplicate() if positions.size() == t.lineup.size() else auto_positions(t.lineup)
 	return t
 
 
 ## Greedy: each position in POSITION_WANTS order takes the best player left.
+## Natural positions are only a head start here; anyone can play anywhere.
 static func auto_positions(lineup: Array[CharacterData]) -> Dictionary:
 	var free: Array[int] = []
 	for i in lineup.size():
