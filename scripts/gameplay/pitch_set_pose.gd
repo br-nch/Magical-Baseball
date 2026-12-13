@@ -9,9 +9,9 @@ extends SkeletonModifier3D
 
 const CROUCH_KNEE := 0.75      # radians of thigh swing at full crouch
 const CROUCH_LEAN := 0.3       # chest tips forward
-const TALL_RISE := 0.07        # metres the hips rise on tiptoe
-const TALL_TOE := 0.55         # radians the feet point down on tiptoe
-const TALL_LEAN := -0.08       # chest leans back a touch
+const TALL_RISE := 0.07        # metres the hips rise on tiptoe (toes stay on the ground)
+const TALL_TOE := 0.45        # radians the feet point down on tiptoe
+const TALL_LEAN := -0.12       # chest leans back, stretching up
 
 var _ids := {}
 
