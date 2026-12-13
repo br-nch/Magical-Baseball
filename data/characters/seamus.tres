@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"seamus"
+display_name = "Seamus O'Tawny"
+number = 17
+slap_power = 6
+charge_power = 6
+contact = 6
+bunting = 5
+velocity = 6
+control = 6
+stamina = 6
+changeup = 6
+speed = 6
+arm = 7
+glove = 5
+reach = 5
+sure_hands = 5
+bats = 1
+trajectory = 1
+hit_direction = 0
+spread = 1
+star_swing_id = &"luck_o_the_irish"
+special_pitch_id = &"four_leaf_clover"
+model_id = "seamus"

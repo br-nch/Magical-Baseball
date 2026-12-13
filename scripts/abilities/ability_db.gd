@@ -7,6 +7,7 @@ extends RefCounted
 static func star_swing_name(id: StringName) -> String:
 	match id:
 		&"moonshot": return "MOONSHOT"
+		&"luck_o_the_irish": return "LUCK O' THE IRISH"
 	return "STAR SWING"
 
 
@@ -23,6 +24,9 @@ static func apply_star_swing(id: StringName, hit: Dictionary) -> void:
 ## Returns a pitch profile, same shape as PitchTypes.TABLE entries.
 static func special_pitch(id: StringName) -> Dictionary:
 	match id:
+		&"four_leaf_clover":
+			# placeholder until it's designed: a gentle looping wobble
+			return {"name": "FOUR LEAF CLOVER", "duration": 0.75, "break_accel": 2.4, "arc": 0.25, "wobble_amp": 0.3, "wobble_freq": 4.0}
 		&"wobbler":
 			return {"name": "WOBBLER", "duration": 0.8, "break_accel": 2.0, "arc": 0.2, "wobble_amp": 0.45, "wobble_freq": 2.5}
 	return {"name": "SPECIAL", "duration": 0.6, "break_accel": 3.0, "arc": 0.1, "wobble_amp": 0.0, "wobble_freq": 0.0}

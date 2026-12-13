@@ -199,7 +199,11 @@ class View extends Control:
 			# name band along the bottom
 			draw_rect(Rect2(p + Vector2(0, tile.y - 22), Vector2(tile.x, 22)), Color(MenuStyle.INK, 0.85))
 			var name_col := MenuStyle.DIM if c.placeholder else MenuStyle.CHALK
-			MenuStyle.text(self, p + Vector2(0, tile.y - 6), c.display_name.to_upper(), 13, name_col, nf, HORIZONTAL_ALIGNMENT_CENTER, tile.x)
+			var label := c.display_name.to_upper()
+			var fs := 13
+			while fs > 9 and MenuStyle.text_width(label, fs, nf) > tile.x - 8:
+				fs -= 1
+			MenuStyle.text(self, p + Vector2(0, tile.y - 6), label, fs, name_col, nf, HORIZONTAL_ALIGNMENT_CENTER, tile.x)
 			MenuStyle.text(self, p + Vector2(6, 15), "#%d" % c.number, 11, MenuStyle.DIM)
 			# picked markers: a team-coloured pip per side that has them
 			for s in sel.sides:
