@@ -113,6 +113,7 @@ var coverage := {}
 var ball_path := PackedVector3Array()
 var transfer_time := 0.0
 var queued_throw := -1
+var hold_go := false     # X held: runners keep taking the next base
 var run_to_base := -1   # the ball holder is carrying it to this base himself
 var throw_bases := {}   # Runner -> last base touched when the latest throw left the hand
 
@@ -947,6 +948,7 @@ func _begin_play() -> void:
 	_show_markers(false)
 	fly_out = false
 	throw_bases.clear()
+	hold_go = false
 	run_to_base = -1
 	fair_locked = false
 	ball_touched = false
@@ -1106,7 +1108,14 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	if fld_in.just(InputFrame.RB) and controlled:
 		_use_power(controlled.character)
 	# 5. runners
+	# X sends everyone to the next base; held, it's a standing go-ahead: each
+	# runner keeps going as soon as he touches a base, until you let go or
+	# send them back with B
 	if bat_in.just(InputFrame.X):
+		hold_go = true
+	if bat_in.let_go(InputFrame.X) or bat_in.just(InputFrame.B):
+		hold_go = false
+	if hold_go:
 		for r in runners:
 			r.advance()
 	if bat_in.just(InputFrame.B):
