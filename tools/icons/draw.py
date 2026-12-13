@@ -170,6 +170,27 @@ def seamus():
     i.r(12,4,12,7,W); i.r(15,4,15,7,W); i.r(13,3,14,3,W); i.r(13,5,14,5,W)  # A
     return i.done()
 
+def occasius():
+    """Blackened great helm: setting sun over the visor slit, breathing holes, rivets."""
+    i = Ic()
+    i.p([(3,4),(6,1),(17,1),(20,4),(20,21),(17,23),(6,23),(3,21)], '3a3c4a')   # helm
+    i.p([(12,1),(17,1),(20,4),(20,21),(17,23),(12,23)], '2a2c38')
+    i.r(4,4,6,20,'4a4c5c'); i.r(7,2,11,3,'4e4a62')                             # sheen
+    i.r(6,3,9,3,'5a5272')
+    i.r(12,1,12,23,'22232e')                                                   # centre ridge
+    # setting sun glowing above the slit, with a faint horizon
+    i.e(8,6,15,14,'f0a030'); i.e(9,8,14,14,'ffd060'); i.r(11,10,12,11,'fff0b0')
+    i.r(5,11,18,11,'c8642a')
+    i.r(4,12,19,13,'0e0e14')                                                   # visor slit
+    i.r(4,12,19,12,'1a1a24')
+    for y in (16, 18):                                                         # breathing holes
+        for x in (6, 8, 15, 17):
+            i.px(x, y, '101018')
+    i.px(7,20,'101018'); i.px(16,20,'101018')
+    for x, y in ((4,6),(19,6),(4,19),(19,19)):                                 # rivets
+        i.px(x, y, '8a8c9c')
+    return i.done()
+
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
 '3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
 '6':['111','100','111','101','111'],'7':['111','001','001','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']}
@@ -190,4 +211,4 @@ def placeholder(num=None):
     return i.done()
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
-        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus}
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius}
