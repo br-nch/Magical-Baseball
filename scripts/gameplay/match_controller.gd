@@ -51,6 +51,7 @@ const PLAY_TIME_LIMIT := 30.0
 const THROW_BUTTONS := {1: InputFrame.B, 2: InputFrame.Y, 3: InputFrame.X, 4: InputFrame.A}
 const BATTER_X := 1.0
 const LEAD_OFF := 1.5
+const SLIDE_DIST := 2.6   # runners start a slide this far from the base
 
 var state := GameState.new()
 var teams: Array[TeamData] = []
@@ -439,6 +440,7 @@ func _begin_pitch() -> void:
 	c.figure.scale = Vector3(1.15, 0.5, 1.15)  # crouch so the zone stays visible
 	_place_pitcher()
 	pitcher().face_point(Vector3.ZERO)
+	pitcher().figure.set_on_mound()
 	_clear_runners()
 	for b in 3:
 		if state.bases[b] >= 0:
@@ -446,6 +448,7 @@ func _begin_pitch() -> void:
 			var lead_dir := (base_pos(b + 2) - r.position).normalized()
 			r.position += lead_dir * LEAD_OFF
 			r.figure.face(lead_dir)
+			r.figure.play("lead")
 	holder = pitcher()
 	holder.has_ball = true
 	ball.hold()
@@ -798,7 +801,7 @@ func _start_windup(kind: String, quality := 0.0) -> void:
 	var pw := AbilityDB.create_power(p.character.power_id)
 	if pw:
 		pw.modify_pitch(pitch)
-	p.figure.play("pitch", PITCH_RELEASE_AT - WINDUP_TIME)
+	p.figure.deliver(kind, WINDUP_TIME)
 	aim_ring.visible = false
 	_set_phase(Phase.WINDUP)
 	_log("pitch: " + pitch.name)
@@ -812,7 +815,8 @@ func _tick_windup(dt: float, bat_in: InputFrame, _fld_in: InputFrame) -> void:
 
 func _release_pitch() -> void:
 	var p := pitcher()
-	pitch_start = p.position + Vector3(-0.35, 1.9, 0.8)
+	# the ball leaves from the throwing hand, wherever the delivery put it
+	pitch_start = p.figure.hand_world("R") if p.figure.skeleton else p.position + Vector3(-0.35, 1.9, 0.8)
 	aim = _pitch_target()
 	# closer to the plate = shorter flight, further back = longer
 	var plate_dist := -stage.mound_position().z
@@ -1671,7 +1675,16 @@ func _move_runner(r: Runner, dt: float) -> void:
 	else:
 		r.position += to.normalized() * step
 		r.figure.face(to)
-		r.figure.locomotion(spd)
+		if r.heading >= 2 and r.heading != r.base_from and to.length() < SLIDE_DIST and _close_play_at(r.heading):
+			r.figure.slide()
+		r.figure.locomotion(spd, "idle", "sprint")
+
+
+## Is the ball coming to (or already near) base b? Runners slide into close plays.
+func _close_play_at(b: int) -> bool:
+	if holder:
+		return _flat_dist(holder.position, base_pos(b)) < 9.0
+	return throw_target == b and ball.state == Ball.State.LIVE
 
 
 func _check_outs() -> void:
@@ -1871,8 +1884,21 @@ func _game_over() -> void:
 	_show_markers(false)
 	control_ring.visible = false
 	_set_phase(Phase.GAME_OVER)
+	_celebrate(w)
 	_log("GAME OVER %d-%d" % [state.score[0], state.score[1]])
 	game_finished.emit()
+
+
+## The winners celebrate, the losers slump.
+func _celebrate(winner: int) -> void:
+	for f in fielders:
+		f.figure.play("celebrate" if fld_team() == winner else "slump")
+	var bat_clip := "celebrate" if bat_team() == winner else "slump"
+	if batter_fig:
+		batter_fig.play(bat_clip)
+	for r in runners:
+		if r.visible:
+			r.figure.play(bat_clip)
 
 
 # ---------------------------------------------------------------- visuals & HUD
