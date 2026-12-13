@@ -191,6 +191,32 @@ func _run() -> void:
 	_check("receiver catches the throw on his own", m.holder == f1, "holder=%s after %d ticks" % [m.holder.pos_name if m.holder else "none", ticks])
 	_check("you get the receiver once he has it", m.controlled == f1)
 
+	# holding X: runners keep going base to base; B sends them back
+	_set_situation([-1, -1, -1], 0)
+	_hit(20.0, 12.0, -30.0)
+	var batter_r: Runner
+	for r in m.runners:
+		if r.is_batter:
+			batter_r = r
+	var go := InputFrame.new()
+	go.held = InputFrame.X
+	go.pressed = InputFrame.X
+	m.hold_go = false
+	m._tick_in_play(1.0 / 60.0, go, InputFrame.new())
+	go.pressed = 0
+	for i in 600:
+		if batter_r.base_from >= 2 or m.phase != MatchController.Phase.IN_PLAY:
+			break
+		m._tick_in_play(1.0 / 60.0, go, InputFrame.new())
+	_check("holding X: batter keeps going past first", batter_r.base_from >= 2 or batter_r.heading >= 2, "base %d heading %d" % [batter_r.base_from, batter_r.heading])
+	var back := InputFrame.new()
+	back.held = InputFrame.X | InputFrame.B
+	back.pressed = InputFrame.B
+	m._tick_in_play(1.0 / 60.0, back, InputFrame.new())
+	back.pressed = 0
+	m._tick_in_play(1.0 / 60.0, back, InputFrame.new())
+	_check("B cancels the held go-ahead", not m.hold_go and batter_r.heading == batter_r.base_from)
+
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))
 	_check("fielder clamped inside the foul boundary", Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), m.stage.play_area), str(p))

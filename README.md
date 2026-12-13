@@ -18,7 +18,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | Stick | move the swing ring | before the pitch: left/right walks the mound, up/down stands tall or crouches (sets roughly where it goes); after the release: steer the ball | run | |
 | A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
 | B | hold to bunt | changeup | throw to first | all runners back |
-| X | | | throw to third | all runners go one base |
+| X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
 
@@ -30,6 +30,12 @@ How hitting works: the timing of your swing sets where the ball goes (early pull
 The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.
+
+## The two clubs and the HUD
+
+It's always the same two clubs: **Larch County Surveyors** (LCS, teal and brass, away / player 1) and **Eastvale Night Shift** (ENS, midnight and amber, home). Names, short names and colors are in `GameModes.TEAMS` (`scripts/core/game_modes.gd`); colors feed the TeamPrimary / TeamSecondary uniform materials. The 16x16 pixel logos are drawn in `tools/teams/draw.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`.
+
+The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top left (logos, runs, stars left, inning arrow, bases, ball / strike / out dots), a batter chip and a pitcher chip before each pitch (icon, number, rating pictures with stars, which side the batter hits from, the pitcher's arm-left bar and pitch count), big call-outs in the middle, and one row of button pictures along the bottom for each human player (CPU sides get none). What the buttons say for each role is the `CONTROLS` table at the top of `hud.gd`: change a binding there and the strip follows.
 
 ## Characters
 
