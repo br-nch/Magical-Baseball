@@ -14,7 +14,7 @@ extends CanvasLayer
 ## "S+A" (stick and A together). Keep captions to one short word.
 const CONTROLS := {
 	"batting": [["A", "Swing"], ["hold:A", "Charge"], ["hold:B", "Bunt"], ["Y", "Star"], ["RB", "Power"]],
-	"pitching": [["A", "Pitch"], ["hold:A", "Fastball"], ["B", "Change"], ["Y", "Special"], ["RB", "Power"]],
+	"pitching": [["S", "Move"], ["A", "Pitch"], ["hold:A", "Fastball"], ["B", "Change"], ["Y", "Special"], ["RB", "Power"]],
 	"fielding": [["S", "Run"], ["S+A", "Throw"], ["A", "Ahead"]],
 	"running": [["X", "Go"], ["B", "Back"]],
 }
