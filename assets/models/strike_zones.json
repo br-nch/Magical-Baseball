@@ -37,6 +37,10 @@
     "seamus": {
       "bottom": 0.28,
       "top": 0.78
+    },
+    "occasius": {
+      "bottom": 0.28,
+      "top": 0.8
     }
   }
 }
