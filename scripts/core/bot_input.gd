@@ -14,7 +14,8 @@ var _pitch_button := InputFrame.A
 var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
 var _aim_goal := Vector2.ZERO
 var _curve := 0.0
-var _rubber_goal := 0.0
+var _decided := false
+const DECIDE_AT := 0.4          # fraction of the flight before the batter commits
 
 ## CPU tuning (aimed at roughly MLB-like K% and BB%)
 const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutral count
@@ -52,13 +53,12 @@ func poll(m) -> InputFrame:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
 			else:
-				var rx: float = m.rubber_x[team]
-				if m.phase_time < 0.7 and absf(rx - _rubber_goal) > 0.05:
-					# slide along the rubber first
-					sustained |= InputFrame.LB
-					f.stick = Vector2(signf(_rubber_goal - rx), 0)
-					return finish(f, held | sustained)
-				f.stick = _steer(m.aim, _aim_goal)
+				# walk to the spot on the mound that sends it toward the target
+				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
+						clampf((m.zone_center().y - _aim_goal.y) / MatchController.AIM_FROM_Y, -MatchController.MOUND_BACK, MatchController.MOUND_FWD))
+				var d: Vector2 = spot - m.mound_off[team]
+				var fwd_sign := 1.0 if m._flip_aim else -1.0
+				f.stick = Vector2(d.x, d.y * fwd_sign) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
 					if _pitch_button == InputFrame.A:
 						if m.phase_time < _pitch_delay + _pitch_hold:
@@ -69,6 +69,8 @@ func poll(m) -> InputFrame:
 			if batting and _power and m.phase_time >= _charge_start:
 				sustained |= InputFrame.A
 		MatchController.Phase.PITCH_FLIGHT:
+			if batting and not _decided and m.pitch_t >= float(m.pitch.duration) * DECIDE_AT:
+				_decide(m)
 			if batting:
 				var goal := Vector2(m.aim.x + m.break_off.x, m.aim.y + m.break_off.y) + _cursor_err
 				f.stick = _steer(m.cursor, goal)
@@ -79,7 +81,9 @@ func poll(m) -> InputFrame:
 				elif not _take and m.swing_time < 0.0 and m.pitch_t >= _swing_at:
 					held |= InputFrame.A
 			else:
-				f.stick = Vector2(_curve, 0)
+				# steer toward the target, plus a bit of deliberate bend
+				var now := Vector2(m.aim.x + m.break_off.x, m.aim.y + m.break_off.y)
+				f.stick = ((_aim_goal - now) * 4.0 - Vector2(m.break_vel.x, m.break_vel.y) * 0.5 + Vector2(_curve, 0)).limit_length(1.0)
 		MatchController.Phase.IN_PLAY:
 			if not batting and m.controlled:
 				var c: Fielder = m.controlled
@@ -125,9 +129,6 @@ func _on_phase(m) -> void:
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
 			_aim_goal = _pick_location(m)
 			_curve = rng.randf_range(-0.3, 0.3)
-			# now and then, move to another spot on the rubber
-			if rng.randf() < 0.25:
-				_rubber_goal = rng.randf_range(-MatchController.RUBBER_HALF, MatchController.RUBBER_HALF)
 			# one in three swings is a power swing, started during the windup
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)
@@ -135,23 +136,33 @@ func _on_phase(m) -> void:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 		MatchController.Phase.PITCH_FLIGHT:
-			var dur: float = m.pitch.duration
-			# the batter reads the pitch imperfectly
-			var seen: Vector2 = m.aim + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
-			var looks_strike: bool = m.in_zone(seen)
-			var strikes: int = m.state.strikes
-			var balls: int = m.state.balls
-			var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE
-			if strikes == 2:
-				p_swing = minf(1.0, p_swing + 0.15)   # protect the plate
-			elif balls == 3 and strikes < 2:
-				p_swing *= 0.6                         # make him throw a strike
-			_take = rng.randf() > p_swing
-			# chasing a pitch off the plate is harder to square up
-			var off := _distance_off_zone(m, m.aim)
-			var miss := BAT_CURSOR_ERR + off * 0.6
-			_cursor_err = Vector2(rng.randfn(0.0, miss), rng.randfn(0.0, miss))
-			_swing_at = dur - MatchController.SWING_LAG + rng.randfn(0.0, BAT_TIMING_ERR)
+			# hold off until the pitch has been read (see _decide)
+			_decided = false
+			_take = true
+
+
+## Partway through the flight the batter reads where the pitch is heading
+## (imperfectly) and decides whether to swing.
+func _decide(m) -> void:
+	_decided = true
+	var dur: float = m.pitch.duration
+	var t_rem: float = maxf(0.0, dur - m.pitch_t)
+	var heading := Vector2(m.aim.x + m.break_off.x + m.break_vel.x * t_rem, m.aim.y + m.break_off.y + m.break_vel.y * t_rem)
+	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
+	var looks_strike: bool = m.in_zone(seen)
+	var strikes: int = m.state.strikes
+	var balls: int = m.state.balls
+	var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE
+	if strikes == 2:
+		p_swing = minf(1.0, p_swing + 0.15)   # protect the plate
+	elif balls == 3 and strikes < 2:
+		p_swing *= 0.6                         # make him throw a strike
+	_take = rng.randf() > p_swing
+	# chasing a pitch off the plate is harder to square up
+	var off := _distance_off_zone(m, heading)
+	var miss := BAT_CURSOR_ERR + off * 0.6
+	_cursor_err = Vector2(rng.randfn(0.0, miss), rng.randfn(0.0, miss))
+	_swing_at = dur - MatchController.SWING_LAG + rng.randfn(0.0, BAT_TIMING_ERR)
 
 
 ## Count-aware target: mostly the edges and just off the zone, rarely the middle.

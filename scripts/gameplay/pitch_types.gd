@@ -35,4 +35,5 @@ static func make(kind: String, pitcher: CharacterData, fatigue := 0, quality := 
 	var tired := minf(fatigue * 0.006, 0.3)
 	p.duration = p.duration * (1.0 + tired)
 	p.break_accel = p.break_accel * (1.0 - tired)
+	p.tired = tired
 	return p

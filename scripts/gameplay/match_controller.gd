@@ -20,10 +20,18 @@ const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
 const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
-## Before the pitch, hold LB and push the stick left/right to slide along the
-## rubber, which moves the release point (and so the angle into the plate).
-const RUBBER_HALF := 0.6
-const RUBBER_SPEED := 1.4
+## No aiming reticle: before the release the stick walks the pitcher around
+## the mound, and where he stands sets roughly where the pitch goes, the way
+## the stick points on screen: side to side moves it in and out, back (up the
+## screen) raises it, forward lowers it. Forward also shortens the flight a
+## little. After the release the stick steers the ball.
+const MOUND_HALF_X := 0.6
+const MOUND_FWD := 0.8          # metres toward the plate
+const MOUND_BACK := 0.8
+const MOUND_MOVE_SPEED := 1.4
+const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centre
+const AIM_FROM_Y := 0.6         # plate height per metre back from the rubber
+const PITCH_SCATTER := 0.07     # metres: pitches only go roughly where you mean
 const WINDUP_TIME := 0.6
 const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
 const SWING_CONTACT_AT := 0.30   # in the "swing" animation
@@ -63,7 +71,7 @@ var _flip_aim := false
 ## Per-player pitch cameras are shelved until online play: off = one shared TV camera.
 var pitch_cams_enabled := false
 var pitch_charging := false
-var rubber_x := [0.0, 0.0]   # each fielding team's spot on the rubber (kept between pitches)
+var mound_off := [Vector2.ZERO, Vector2.ZERO]   # each fielding team's spot on the mound (x, forward); kept between pitches
 var pitch_hold := 0.0
 var charge_ring: MeshInstance3D
 var swing_charge_ring: MeshInstance3D
@@ -374,7 +382,7 @@ func _start_half_inning() -> void:
 func _show_markers(on: bool) -> void:
 	zone_node.visible = on
 	cursor_ring.visible = on
-	aim_ring.visible = on
+	aim_ring.visible = false   # no aiming reticle: the pitcher's spot on the mound sets the location
 
 
 func _clear_runners() -> void:
@@ -420,7 +428,7 @@ func _begin_pitch() -> void:
 	c.position.z = 1.6
 	c.position.z = 1.8
 	c.figure.scale = Vector3(1.15, 0.5, 1.15)  # crouch so the zone stays visible
-	pitcher().position.x = stage.mound_position().x + rubber_x[fld_team()]
+	_place_pitcher()
 	pitcher().face_point(Vector3.ZERO)
 	_clear_runners()
 	for b in 3:
@@ -547,15 +555,13 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
-	if fld_in.is_held(InputFrame.LB) and not pitch_charging:
-		var p := pitcher()
-		var rx := clampf(rubber_x[fld_team()] + fld_in.stick.x * RUBBER_SPEED * dt, -RUBBER_HALF, RUBBER_HALF)
-		rubber_x[fld_team()] = rx
-		p.position.x = stage.mound_position().x + rx
-		p.face_point(Vector3.ZERO)
-		return
-	# aiming slows down while you charge
-	aim = (aim + fld_in.stick * AIM_SPEED * (0.5 if pitch_charging else 1.0) * dt).clamp(Vector2(-0.65, zone_min.y - 0.35), Vector2(0.65, zone_max.y + 0.35))
+	# the stick walks the pitcher around the mound (slower while charging);
+	# screen-relative: from behind the plate, up is away from the plate
+	var fwd_sign := 1.0 if _flip_aim else -1.0
+	var mv := Vector2(fld_in.stick.x, fld_in.stick.y * fwd_sign) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
+	var o: Vector2 = mound_off[fld_team()] + mv
+	mound_off[fld_team()] = Vector2(clampf(o.x, -MOUND_HALF_X, MOUND_HALF_X), clampf(o.y, -MOUND_BACK, MOUND_FWD))
+	_place_pitcher()
 	if fld_in.just(InputFrame.RB):
 		_use_power(pitcher().character)
 	if phase_time < 0.4:
@@ -585,6 +591,21 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
 	if kind != "":
 		_start_windup(kind)
+
+
+func _place_pitcher() -> void:
+	var p := pitcher()
+	var o: Vector2 = mound_off[fld_team()]
+	p.position = stage.mound_position() + Vector3(o.x, 0.0, o.y)
+	p.face_point(Vector3.ZERO)
+
+
+## Where the pitch is headed before any steering: set by where the pitcher
+## stands, plus a little scatter (more when tired).
+func _pitch_target() -> Vector2:
+	var o: Vector2 = mound_off[fld_team()]
+	var spread := PITCH_SCATTER * (1.0 + float(pitch.get("tired", 0.0)) * 3.0)
+	return Vector2(o.x * AIM_FROM_X + rng.randfn(0.0, spread), zone_center().y - o.y * AIM_FROM_Y + rng.randfn(0.0, spread))
 
 
 func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
@@ -666,11 +687,11 @@ func _update_swing_charge_ring(show: bool, base_r: float) -> void:
 
 
 func _update_charge_ring() -> void:
-	# shrinks onto the aim point, then opens up again if you hold too long
+	# shrinks onto the pitcher's throwing hand, then opens up again if you hold too long
 	var off := absf(pitch_hold - PITCH_PERFECT_AT)
 	var r := 0.11 + off * 1.1
 	charge_ring.visible = true
-	charge_ring.position = Vector3(aim.x, aim.y, 0.0)
+	charge_ring.position = pitcher().position + Vector3(-0.35, 1.9, 0.8)
 	var tm := charge_ring.mesh as TorusMesh
 	tm.outer_radius = r
 	tm.inner_radius = r - 0.03
@@ -711,6 +732,10 @@ func _tick_windup(dt: float, bat_in: InputFrame, _fld_in: InputFrame) -> void:
 func _release_pitch() -> void:
 	var p := pitcher()
 	pitch_start = p.position + Vector3(-0.35, 1.9, 0.8)
+	aim = _pitch_target()
+	# closer to the plate = shorter flight, further back = longer
+	var plate_dist := -stage.mound_position().z
+	pitch.duration = float(pitch.duration) * (plate_dist - float(mound_off[fld_team()].y) * 0.5) / plate_dist
 	p.has_ball = false
 	holder = null
 	ball.state = Ball.State.PITCHED
@@ -751,6 +776,7 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 func _resolve_pitch() -> void:
 	var b2 := Vector2(plate_pos.x, plate_pos.y)
 	var strike_zone := in_zone(b2)
+	_log("PLATE x=%.2f y=%.2f zone=%s aim=%.2f,%.2f" % [b2.x, b2.y, "in" if strike_zone else "out", aim.x, aim.y])
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
 	if swing_time < 0.0 and bunting:
@@ -1834,7 +1860,7 @@ func _update_hud() -> void:
 					hint = "Stick: move swing ring   A after the throw: swing   Hold A before the throw, let go: power swing\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
-					hint = "Stick: aim, then curve in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power   LB + stick: move on the rubber"
+					hint = "Stick: walk the pitcher on the mound to pick roughly where it goes, then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
 			Phase.IN_PLAY:
 				if batting:
 					role = "RUNNING"
