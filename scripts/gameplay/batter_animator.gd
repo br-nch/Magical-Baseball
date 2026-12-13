@@ -148,6 +148,8 @@ func stance() -> void:
 	_contact_done = false
 	charge = 0.0
 	bunt_amount = 0.0
+	if fig.anim:
+		fig.anim.speed_scale = 1.0
 	fig.play("bat_idle")
 	if trail:
 		trail.stop()
@@ -158,7 +160,8 @@ func start_charge() -> void:
 		return
 	mode = Mode.CHARGE
 	fig.current = "swing"
-	fig.anim.play("swing", 0.1)
+	fig.anim.speed_scale = 1.0
+	fig.anim.play("swing")
 	fig.anim.pause()
 
 
@@ -173,7 +176,9 @@ func set_bunt(on: bool) -> void:
 	if on and mode != Mode.BUNT:
 		mode = Mode.BUNT
 		fig.current = "swing"
-		fig.anim.play("swing", 0.12)
+		# square around into the held contact frame
+		fig.anim.speed_scale = 1.0
+		fig.anim.play("swing")
 		fig.anim.pause()
 	elif not on and mode == Mode.BUNT:
 		stance()
@@ -200,6 +205,7 @@ func swing(time_to_contact: float, kind: String, power := 0.0) -> void:
 		var start := LOAD_AT if _coil0 > 0.0 else CONTACT_AT - _tt
 		_a0 = clampf(start, 0.0, CONTACT_AT - 0.02)
 	fig.current = "swing"
+	fig.anim.speed_scale = 1.0
 	if fig.anim.current_animation != "swing":
 		fig.anim.play("swing")
 	fig.anim.pause()
@@ -439,3 +445,59 @@ class SwingTrail extends MeshInstance3D:
 			_im.surface_set_color(c)
 			_im.surface_add_vertex(_pts[i][1])
 		_im.surface_end()
+
+
+# ---------------------------------------------------------------- bat toss
+
+## After a hit the batter drops the bat on the way to first. Returns the loose
+## bat (free it when the play is over), or null for props that are kept, like
+## Tratchuar's wand.
+func toss_bat(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
+	var bat := fig.bat_node
+	if bat == null or not is_instance_valid(bat) or fig.bat_kept:
+		return null
+	var xf := bat.global_transform
+	bat.get_parent().remove_child(bat)
+	var toss := LooseBat.new()
+	parent.add_child(toss)
+	toss.global_transform = xf
+	toss.add_child(bat)
+	bat.transform = Transform3D.IDENTITY
+	fig.bat_node = null
+	# back toward the catcher's side, low, tumbling end over end
+	var side := -1.0 if fig.is_mirrored() else 1.0
+	var out := (parent.global_transform.basis * Vector3(-side * 1.2, 0, 1.0)).normalized()
+	toss.vel = out * rng.randf_range(2.2, 3.2) + Vector3.UP * rng.randf_range(2.0, 2.8)
+	toss.spin = Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.3), rng.randf_range(-1, 1)).normalized() * rng.randf_range(9.0, 13.0)
+	return toss
+
+
+class LooseBat extends Node3D:
+	var vel := Vector3.ZERO
+	var spin := Vector3.ZERO
+	var resting := false
+
+	func _physics_process(dt: float) -> void:
+		if resting:
+			return
+		vel.y -= 9.8 * dt
+		global_position += vel * dt
+		if spin.length() > 0.01:
+			global_basis = Basis(spin.normalized(), spin.length() * dt) * global_basis
+		if global_position.y < 0.05 and vel.y < 0.0:
+			global_position.y = 0.05
+			if absf(vel.y) < 1.2:
+				# settle flat on the dirt, lying along its length
+				resting = true
+				var along := global_basis.y
+				along.y = 0.0
+				if along.length() < 0.01:
+					along = Vector3.RIGHT
+				along = along.normalized()
+				var side := along.cross(Vector3.UP).normalized()
+				global_basis = Basis(side, along, side.cross(along)).orthonormalized()
+				return
+			vel.y = -vel.y * 0.3
+			vel.x *= 0.5
+			vel.z *= 0.5
+			spin *= 0.4

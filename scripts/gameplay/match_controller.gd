@@ -101,6 +101,7 @@ var batter_fig: PlayerFigure
 var batter_anim: BatterAnimator   # aims the swing and puts the bat on the ball
 var contact_t := -1.0             # pitch time the ball meets the bat (a timed swing or a bunt)
 var ball_on_bat := false
+var loose_bat: Node3D             # the bat dropped on the way to first
 var zone_node: Node3D
 var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
@@ -408,6 +409,9 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 
 func _begin_pitch() -> void:
 	_set_phase(Phase.PRE_PITCH)
+	if loose_bat:
+		loose_bat.queue_free()
+		loose_bat = null
 	_setup_batter()
 	aim = zone_center()
 	cursor = zone_center()
@@ -664,7 +668,7 @@ func _swing(charged: bool) -> void:
 		var err := swing_time + SWING_LAG - float(pitch.duration)
 		contact_t = -1.0
 		if absf(err) <= _swing_window(charged, star_armed):
-			contact_t = float(pitch.duration) + clampf(-err * 4.0, -0.35, 0.2) / _pitch_speed()
+			contact_t = float(pitch.duration) + clampf(err * 4.0, -0.35, 0.2) / _pitch_speed()
 		var meet := contact_t if contact_t >= 0.0 else pitch_t + SWING_LAG
 		batter_anim.swing(meet - pitch_t, "star" if star_armed else ("power" if charged else "contact"), swing_power)
 	else:
@@ -1043,6 +1047,8 @@ func _begin_play() -> void:
 	holder = null
 	throw_receiver = null
 	throw_target = -1
+	if batter_anim:
+		loose_bat = batter_anim.toss_bat(self, rng)
 	batter_fig.visible = false
 	(fielder_by_pos["C"] as Fielder).figure.scale = Vector3.ONE
 	var br := _spawn_runner(state.batter_idx[bat_team()], 0)

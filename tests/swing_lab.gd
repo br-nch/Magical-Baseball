@@ -200,6 +200,8 @@ func _tick() -> void:
 		anim.charge = clampf(t / 0.9, 0.0, 1.0)
 	if kind == "bunt" and not swung:
 		anim.set_bunt(true)
+		var sd := 1.0 if bool(c[1]) else -1.0
+		fig.face(Vector3(-sd * 0.6, 0, -1.0))
 	if not swung:
 		anim.aim_world = reticle
 		anim.aim_weight = 0.15
@@ -210,7 +212,7 @@ func _tick() -> void:
 		if not swung and pitch_t >= press_at:
 			swung = true
 			# contact point in front of / behind the plate from the timing
-			contact_z = clampf(-err * 4.0, -0.35, 0.2) if will_hit else 0.0
+			contact_z = clampf(err * 4.0, -0.35, 0.2) if will_hit else 0.0
 			contact_t = DUR + contact_z / 30.0
 			var k := "bunt" if kind == "bunt" else kind
 			anim.swing(contact_t - pitch_t, k, 1.0 if kind == "power" else 0.0)

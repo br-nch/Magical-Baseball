@@ -15,6 +15,7 @@ var current := ""
 var bat_node: Node3D
 var glove_node: Node3D
 var pose_mirror: PoseMirror
+var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 
 
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
@@ -30,6 +31,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat:
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
+		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
 	play("idle")
