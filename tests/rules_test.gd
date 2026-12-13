@@ -52,6 +52,7 @@ func _process(_dt: float) -> bool:
 
 
 func _run() -> void:
+	m.rng.seed = 7   # no surprise wild throws
 	# infield fly: pop-up with runners on 1st and 2nd, nobody out
 	_set_situation([0, 1, -1], 0)
 	_hit(17.0, 72.0, 8.0)
@@ -177,6 +178,18 @@ func _run() -> void:
 	f1.position = m.base_pos(1) + Vector3(-6, 0, -4)   # pulled off the bag
 	m._throw_to(1)
 	_check("throw goes to the closest cover man", m.throw_receiver == f1, m.throw_receiver.pos_name)
+
+	# while a throw is in the air nobody is controlled; the receiver takes it himself
+	var no_control_in_flight := true
+	var ticks := 0
+	while m.holder == null and m.phase == MatchController.Phase.IN_PLAY and ticks < 240:
+		m._physics_process(1.0 / 60.0)
+		if m.holder == null and m.controlled != null:
+			no_control_in_flight = false
+		ticks += 1
+	_check("no fielder under your control while the throw is in the air", no_control_in_flight)
+	_check("receiver catches the throw on his own", m.holder == f1, "holder=%s after %d ticks" % [m.holder.pos_name if m.holder else "none", ticks])
+	_check("you get the receiver once he has it", m.controlled == f1)
 
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))

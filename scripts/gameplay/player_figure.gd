@@ -120,10 +120,10 @@ func _shuffle(vel: Vector3) -> void:
 	var cycle := MotionClips.SHUFFLE_FRAMES / PoseRig.FPS
 	if absf(local.x) >= absf(local.z):
 		# local +X is the figure's own left
-		var rate := clampf(absf(local.x) / (MotionClips.SHUFFLE_SIDE_STEP / cycle), 0.5, 2.5)
+		var rate := clampf(absf(local.x) / (MotionClips.SHUFFLE_SIDE_STEP / cycle), 0.5, 3.2)
 		_play_signed("shuffle_side", rate * signf(local.x))
 	else:
-		var rate := clampf(absf(local.z) / (MotionClips.SHUFFLE_FWD_STEP / cycle), 0.5, 2.5)
+		var rate := clampf(absf(local.z) / (MotionClips.SHUFFLE_FWD_STEP / cycle), 0.5, 3.2)
 		_play_signed("shuffle_fwd", rate * signf(local.z))
 
 
