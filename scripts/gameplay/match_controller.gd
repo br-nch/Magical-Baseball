@@ -20,14 +20,15 @@ const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
 const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
-## No aiming reticle: before the release the stick walks the pitcher around
-## the mound, and where he stands sets roughly where the pitch goes, the way
-## the stick points on screen: side to side moves it in and out, back (up the
-## screen) raises it, forward lowers it. Forward also shortens the flight a
-## little. After the release the stick steers the ball.
+## No aiming reticle: before the release the stick sets roughly where the
+## pitch goes, and the pitcher's body shows it. Left/right walks him along
+## the mound (in and out); up/down makes him rear back and release high, or
+## lean in and release low. After the release the stick steers the ball.
 const MOUND_HALF_X := 0.6
-const MOUND_FWD := 0.8          # metres toward the plate
-const MOUND_BACK := 0.8
+const MOUND_FWD := 0.8          # "low" end of the height range (stick down)
+const MOUND_BACK := 0.8         # "high" end (stick up)
+const LEAN_MAX := 0.22          # radians of body lean at the ends
+const RELEASE_DROP := 0.45      # metres the release point drops from high to centre
 const MOUND_MOVE_SPEED := 1.4
 const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centre
 const AIM_FROM_Y := 0.6         # plate height per metre back from the rubber
@@ -557,10 +558,9 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
-	# the stick walks the pitcher around the mound (slower while charging);
-	# screen-relative: from behind the plate, up is away from the plate
-	var fwd_sign := 1.0 if _flip_aim else -1.0
-	var mv := Vector2(fld_in.stick.x, fld_in.stick.y * fwd_sign) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
+	# left/right walks the pitcher along the mound, up/down sets the height
+	# (slower while charging); up is always high
+	var mv := Vector2(fld_in.stick.x, -fld_in.stick.y) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
 	var o: Vector2 = mound_off[fld_team()] + mv
 	mound_off[fld_team()] = Vector2(clampf(o.x, -MOUND_HALF_X, MOUND_HALF_X), clampf(o.y, -MOUND_BACK, MOUND_FWD))
 	_place_pitcher()
@@ -598,8 +598,10 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 func _place_pitcher() -> void:
 	var p := pitcher()
 	var o: Vector2 = mound_off[fld_team()]
-	p.position = stage.mound_position() + Vector3(o.x, 0.0, o.y)
+	p.position = stage.mound_position() + Vector3(o.x, 0.0, 0.0)
 	p.face_point(Vector3.ZERO)
+	# low pitch: lean in toward the plate; high: rear back
+	p.figure.rotation.x = o.y / MOUND_FWD * LEAN_MAX
 
 
 ## Where the pitch is headed before any steering: set by where the pitcher
@@ -733,11 +735,9 @@ func _tick_windup(dt: float, bat_in: InputFrame, _fld_in: InputFrame) -> void:
 
 func _release_pitch() -> void:
 	var p := pitcher()
-	pitch_start = p.position + Vector3(-0.35, 1.9, 0.8)
+	pitch_start = p.position + Vector3(-0.35, 1.9 - float(mound_off[fld_team()].y) / MOUND_FWD * RELEASE_DROP, 0.8)
 	aim = _pitch_target()
-	# closer to the plate = shorter flight, further back = longer
-	var plate_dist := -stage.mound_position().z
-	pitch.duration = float(pitch.duration) * (plate_dist - float(mound_off[fld_team()].y) * 0.5) / plate_dist
+	p.figure.rotation.x = 0.0
 	p.has_ball = false
 	holder = null
 	ball.state = Ball.State.PITCHED
@@ -1853,7 +1853,7 @@ func _update_hud() -> void:
 					hint = "Stick: move swing ring   A after the throw: swing   Hold A before the throw, let go: power swing\nB (hold): bunt   Y: star swing   RB: power"
 				else:
 					role = "PITCHING"
-					hint = "Stick: walk the pitcher on the mound to pick roughly where it goes, then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
+					hint = "Stick: left/right walks the mound, up/down rears back (high) or leans in (low); then steer the ball in flight\nA: tap = control pitch, hold + release on the small ring = fastball\nB: Changeup   Y: Special   RB: power"
 			Phase.IN_PLAY:
 				if batting:
 					role = "RUNNING"
