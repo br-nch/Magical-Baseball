@@ -142,6 +142,7 @@ func _run() -> void:
 	m.transfer_time = 0.0
 	m.coverage = m._compute_coverage()
 	m._throw_to(2)
+	m._tick_pending_throw(1.0)
 	m.ball.position = Vector3(45, 0.12, 10)   # into the right-side yards
 	m.ball.on_ground = true
 	m.ball.has_bounced = true
@@ -177,6 +178,7 @@ func _run() -> void:
 	f1 = m.fielder_by_pos["1B"]
 	f1.position = m.base_pos(1) + Vector3(-6, 0, -4)   # pulled off the bag
 	m._throw_to(1)
+	m._tick_pending_throw(1.0)   # the ball leaves the hand at the release
 	_check("throw goes to the closest cover man", m.throw_receiver == f1, m.throw_receiver.pos_name)
 
 	# while a throw is in the air nobody is controlled; the receiver takes it himself

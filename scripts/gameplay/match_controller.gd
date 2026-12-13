@@ -148,6 +148,8 @@ var holder: Fielder
 var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
 var throw_target := -1
 var throw_receiver: Fielder
+var pending_throw := -1        # base the holder is winding up to throw to
+var pending_throw_time := 0.0  # s until the ball leaves his hand
 var fly_out := false
 var infield_fly := false     # declared on this play: batter is out, runners aren't forced
 var play_was_bunt := false
@@ -432,6 +434,7 @@ func _begin_pitch() -> void:
 	controlled = null
 	throw_receiver = null
 	throw_target = -1
+	pending_throw = -1
 	for f in fielders:
 		f.reset_position()
 		f.figure.play("idle")
@@ -564,6 +567,7 @@ func _physics_process(dt: float) -> void:
 		Phase.GAME_OVER:
 			if phase_time > 2.0 and ((frames[0].pressed | frames[1].pressed) & (InputFrame.START | InputFrame.A)) != 0:
 				restart_requested.emit()
+	_animate_fielders(dt)
 	_update_visuals()
 	_update_hud()
 
@@ -1054,6 +1058,7 @@ func _begin_play() -> void:
 	holder = null
 	throw_receiver = null
 	throw_target = -1
+	pending_throw = -1
 	if batter_anim:
 		loose_bat = batter_anim.toss_bat(self, rng)
 	batter_fig.visible = false
@@ -1192,7 +1197,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		for b in [1, 2, 3, 4]:
 			if fld_in.just(THROW_BUTTONS[b]):
 				queued_throw = b
-	if holder and queued_throw >= 0 and transfer_time <= 0.0:
+	if holder and queued_throw >= 0 and transfer_time <= FielderAnim.THROW_WIND:
 		if _flat_dist(holder.position, base_pos(queued_throw)) > 2.5:
 			if _should_run_it(queued_throw):
 				if run_to_base != queued_throw:
@@ -1418,8 +1423,7 @@ func _on_catch(f: Fielder) -> void:
 	queued_throw = -1
 	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
-	if pulled_by != f:
-		f.figure.play(f.character.catch_anim, 0.15)
+	f.anim.on_catch(ball.position, transfer_time, f.last_speed > 2.0)
 	pulled_by = null
 	if batted_in_air:
 		fly_out = true
@@ -1614,9 +1618,32 @@ func _should_run_it(b: int) -> bool:
 	return _cover_man(b) == holder
 
 
+## Starts the throw: the fielder winds up and the ball leaves his hand at the
+## release (FielderAnim.THROW_WIND later), from wherever his hand is then.
+func _throw_to(b: int) -> void:
+	run_to_base = -1
+	if pending_throw >= 0:
+		return
+	pending_throw = b
+	pending_throw_time = holder.anim.start_throw(base_pos(b))
+
+
+func _tick_pending_throw(dt: float) -> void:
+	if pending_throw < 0:
+		return
+	if holder == null or phase != Phase.IN_PLAY:
+		pending_throw = -1
+		return
+	pending_throw_time -= dt
+	if pending_throw_time <= 0.0:
+		var b := pending_throw
+		pending_throw = -1
+		_launch_throw(b)
+
+
 ## Throws to the fielder closest to covering base b, leading him to where he
 ## will be on his way to the bag when the ball gets there.
-func _throw_to(b: int) -> void:
+func _launch_throw(b: int) -> void:
 	run_to_base = -1
 	var from := holder.hand_pos()
 	var spd := THROW_SPEED * holder.character.arm_mult()
@@ -1648,7 +1675,7 @@ func _throw_to(b: int) -> void:
 	holder.has_ball = false
 	holder.no_catch_time = 0.4
 	holder.figure.face(flat)
-	holder.figure.play("throw", 0.2)
+	holder.anim.released()
 	holder = null
 	throw_bases.clear()
 	for r in runners:
@@ -1719,6 +1746,7 @@ func _check_outs() -> void:
 			continue
 		var on_base := _flat_dist(r.position, base_pos(r.base_from)) < ON_BASE and not r.must_retag
 		if not on_base and _flat_dist(hp, r.position) < TAG_RADIUS:
+			holder.anim.start_tag(r.position)
 			_make_out(r, "TAGGED OUT!", false)
 			if phase != Phase.IN_PLAY:
 				return
@@ -1913,6 +1941,20 @@ func _celebrate(winner: int) -> void:
 
 
 # ---------------------------------------------------------------- visuals & HUD
+
+## Gloves, hands and bodies (FielderAnim), after the rules have moved everyone.
+func _animate_fielders(dt: float) -> void:
+	if phase == Phase.IN_PLAY:
+		_tick_pending_throw(dt)
+	var live := phase == Phase.IN_PLAY and holder == null and ball.state == Ball.State.LIVE
+	var speed_k := clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
+	for f in fielders:
+		var r := CATCH_RADIUS * f.character.glove_mult() * speed_k
+		if f.character.pull_catch_range > 0.0:
+			r = maxf(r, f.character.pull_catch_range)
+		var may := live and f.no_catch_time <= 0.0
+		f.anim.tick(dt, ball if may else null, f == holder, may, r, f.character.catch_height(CATCH_HEIGHT))
+
 
 func _update_visuals() -> void:
 	if phase in [Phase.PRE_PITCH, Phase.WINDUP]:

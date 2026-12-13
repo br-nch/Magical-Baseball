@@ -17,6 +17,14 @@ var current := ""
 var _height_tween: Tween
 var bat_node: Node3D
 var glove_node: Node3D
+var ik: FieldingIK   # procedural reach / crouch layer (see fielding_ik.gd)
+## Whole-body moves on top of the clip (world space): a lunge or hop toward a
+## ball, and a tilt (radians about the figure's own forward and side axes) for
+## dives. Applied to the model every frame.
+var body_shift := Vector3.ZERO
+var body_tilt := Vector2.ZERO   # x: roll toward +X (the glove side), y: pitch forward
+var _model_base := Vector3.ZERO
+var _body_applied := false
 var pose_mirror: PoseMirror
 var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
@@ -34,6 +42,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	model = scene.instantiate()
 	model.scale = Vector3.ONE * scale_factor
 	add_child(model)
+	_model_base = model.position
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	self.model_id = model_id
@@ -47,9 +56,68 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
+	if skeleton:
+		ik = FieldingIK.new()
+		ik.name = "FieldingIK"
+		skeleton.add_child(ik)
 	play("idle")
 
 
+## World position of a hand bone ("L" = glove hand, "R" = throwing hand),
+## pushed `beyond` model metres past the wrist (into the palm or glove).
+func hand_world(side := "R", beyond := 0.0) -> Vector3:
+	var i := skeleton.find_bone("hand." + side) if skeleton else -1
+	if i < 0:
+		return global_position + Vector3(0, 1.3, 0)
+	var p := skeleton.get_bone_global_pose(i)
+	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * beyond)
+
+
+var _proportions := {}
+
+
+## Body measurements in world metres from the rest pose: shoulder height,
+## arm length (to the glove pocket), hip height.
+func proportions() -> Dictionary:
+	if not _proportions.is_empty():
+		return _proportions
+	var sc := absf(model.scale.y) if model else 1.0
+	if skeleton == null:
+		_proportions = {"shoulder": 1.0 * sc, "arm": 0.5 * sc, "hip": 0.6 * sc}
+		return _proportions
+	var g := func(b: String) -> Vector3: return skeleton.get_bone_global_rest(skeleton.find_bone(b)).origin
+	var sh: Vector3 = g.call("upper_arm.L")
+	var el: Vector3 = g.call("forearm.L")
+	var wr: Vector3 = g.call("hand.L")
+	var hp: Vector3 = g.call("thigh.L")
+	_proportions = {
+		"shoulder": sh.y * sc,
+		"arm": (sh.distance_to(el) + el.distance_to(wr) + 0.12) * sc,
+		"hip": hp.y * sc,
+	}
+	return _proportions
+
+
+## The middle of the glove's pocket, where a caught ball sits.
+func glove_world() -> Vector3:
+	if ik:
+		return ik.pocket_world()
+	return hand_world("L", 0.12)
+
+
+## Tip of whatever is on the bat socket (Tratchuar's wand), else the hand.
+func bat_tip_world(length := 0.45) -> Vector3:
+	if skeleton == null:
+		return hand_world("R")
+	var i := skeleton.find_bone("bat_socket")
+	if i < 0:
+		return hand_world("R")
+	var p := skeleton.get_bone_global_pose(i)
+	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * length)
+
+
+## Flip left/right (left-handed batters). A mirrored skinned mesh turns
+## inside out, so cull the other side to keep the outside faces and lighting.
 func _install_motion() -> void:
 	if anim == null or skeleton == null:
 		return
@@ -66,15 +134,6 @@ func _install_motion() -> void:
 	for n in _baked[key]:
 		if not lib.has_animation(n):
 			lib.add_animation(n, _baked[key][n])
-
-
-## World position of a hand bone ("L" or "R"), or a rough guess without a skeleton.
-func hand_world(side := "R") -> Vector3:
-	if skeleton:
-		var i := skeleton.find_bone("hand." + side)
-		if i >= 0:
-			return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
-	return global_position + Vector3(0, 1.3, 0)
 
 
 ## Pitch delivery for a pitch kind, timed so the ball leaves the hand
@@ -229,6 +288,20 @@ func play(name: String, from := 0.0, speed := 1.0) -> void:
 
 func is_one_shot_playing() -> bool:
 	return anim != null and anim.is_playing() and not LOOPING.has(current)
+
+
+func _process(_dt: float) -> void:
+	if model == null:
+		return
+	if body_shift == Vector3.ZERO and body_tilt == Vector2.ZERO:
+		if _body_applied:
+			_body_applied = false
+			model.position = _model_base
+			model.rotation = Vector3(0, model.rotation.y, _lean if lean_into_turns else 0.0)
+		return
+	_body_applied = true
+	model.position = _model_base + global_transform.basis.orthonormalized().inverse() * body_shift
+	model.rotation = Vector3(body_tilt.y, model.rotation.y, -body_tilt.x)
 
 
 ## Turn to face a horizontal direction.
