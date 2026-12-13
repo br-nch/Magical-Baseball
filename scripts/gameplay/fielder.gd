@@ -12,6 +12,8 @@ const BASE_SPEED := 4.5
 const INFIELD_SPEED_MULT := 1.0   # infielders cover less ground than outfielders
 
 var speed := BASE_SPEED
+## Set by the park: how much ground its outfielders cover (1 = the tuning park).
+var outfield_range := 1.0
 var figure: PlayerFigure
 var anim: FielderAnim   # glove, hands and body on top of the clips
 var last_speed := 0.0
@@ -89,4 +91,4 @@ func hand_pos() -> Vector3:
 
 
 func _pos_mult() -> float:
-	return 1.0 if pos_name in ["LF", "CF", "RF"] else INFIELD_SPEED_MULT
+	return outfield_range if pos_name in ["LF", "CF", "RF"] else INFIELD_SPEED_MULT
