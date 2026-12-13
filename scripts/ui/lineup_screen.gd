@@ -9,7 +9,8 @@ extends CanvasLayer
 ## A picks a player up and A on another spot swaps them: drop on the field to
 ## trade positions, drop on the order to trade batting slots. Y puts the
 ## positions back to auto, START is ready, B puts a player down (or un-readies).
-## Natural positions are only hints (gold): anyone can play anywhere, and
+## Nothing here says who suits where (players work the meta out themselves);
+## anyone can play anywhere, and
 ## pitchers bat. Against the CPU the home side keeps its auto lineup.
 
 signal done(away: TeamData, home: TeamData)
@@ -228,18 +229,14 @@ class View extends Control:
 		MenuStyle.text(self, pos + Vector2(14, 28), "%s  -  %s" % [who, s.team.team_name.to_upper()], 16, accent, MenuStyle.font(0.55, 2))
 		_draw_field(s)
 		var held_idx := s.player_idx(s.held) if s.held != "" else -1
-		var held_c: CharacterData = s.team.lineup[held_idx] if held_idx >= 0 else null
 		var active := not s.cpu and not s.locked
 		# players on the field
 		for p in TeamData.POSITIONS:
 			var idx := int(s.team.positions[p])
 			var c := s.team.lineup[idx]
 			var at := scr.spot_point(s, p)
-			var natural: bool = p in c.natural_positions
-			var hint: bool = held_c != null and p in held_c.natural_positions
-			_token(at, c, 22.0, accent, active and s.cursor == p, idx == held_idx, hint)
-			var tag_col := MenuStyle.GOLD if natural else MenuStyle.CHALK
-			MenuStyle.text(self, at + Vector2(-40, 36), p, 12, tag_col, MenuStyle.font(0.6), HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+			_token(at, c, 22.0, accent, active and s.cursor == p, idx == held_idx)
+			MenuStyle.text(self, at + Vector2(-40, 36), p, 12, MenuStyle.CHALK, MenuStyle.font(0.6), HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 			_name(at + Vector2(-50, 50), c.display_name, 100.0, 11)
 		# batting order
 		var ox := s.origin.x + LineupScreen.FIELD_W + 16
@@ -258,10 +255,6 @@ class View extends Control:
 				draw_texture_rect(ic, Rect2(at + Vector2(-7, -13), Vector2(26, 26)), false)
 			MenuStyle.text(self, Vector2(at.x + 24, at.y - 2), s.pos_of(i), 11, MenuStyle.DIM, MenuStyle.font(0.5))
 			_name(Vector2(at.x + 24, at.y + 12), c.display_name, 90.0, 13, HORIZONTAL_ALIGNMENT_LEFT)
-		# the player under the cursor (or in hand): where they're best
-		var focus: CharacterData = held_c if held_c else s.team.lineup[s.player_idx(s.cursor)]
-		if active and not focus.natural_positions.is_empty():
-			MenuStyle.text(self, Vector2(ox, s.origin.y + 96 + 9 * LineupScreen.ORDER_ROW + 10), "BEST AT  %s" % " ".join(focus.natural_positions), 12, MenuStyle.GOLD, MenuStyle.font(0.3, 1))
 		if s.locked:
 			var ry := s.origin.y + 96 + 9 * LineupScreen.ORDER_ROW + 4
 			MenuStyle.slab(self, Vector2(ox, ry), Vector2(130, 26), MenuStyle.GOLD, 8)
@@ -330,9 +323,9 @@ class View extends Control:
 		draw_colored_polygon(PackedVector2Array([home + Vector2(-5, -5), home + Vector2(5, -5), home + Vector2(5, 1), home + Vector2(0, 5), home + Vector2(-5, 1)]), MenuStyle.CHALK)
 
 	## A player's icon in a round plate.
-	func _token(at: Vector2, c: CharacterData, r: float, accent: Color, cursor: bool, held: bool, hint: bool) -> void:
+	func _token(at: Vector2, c: CharacterData, r: float, accent: Color, cursor: bool, held: bool) -> void:
 		draw_circle(at + Vector2(0, 3), r + 2, Color(0, 0, 0, 0.35))
-		draw_circle(at, r + 2, MenuStyle.GOLD if held else (Color(MenuStyle.GOLD, 0.8) if hint else accent))
+		draw_circle(at, r + 2, MenuStyle.GOLD if held else accent)
 		draw_circle(at, r, MenuStyle.INK)
 		var ic := Portraits.icon(c)
 		if ic:
