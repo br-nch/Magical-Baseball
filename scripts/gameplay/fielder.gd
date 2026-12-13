@@ -13,6 +13,7 @@ const INFIELD_SPEED_MULT := 1.0   # infielders cover less ground than outfielder
 
 var speed := BASE_SPEED
 var figure: PlayerFigure
+var gimmick: NeverSeenMoving
 var anim: FielderAnim   # glove, hands and body on top of the clips
 var last_speed := 0.0
 
@@ -26,6 +27,9 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, c.fields_with_bat, not c.fields_with_bat, c.model_scale, c.model_id, c.bat_id)
+	if c.never_seen_moving:
+		gimmick = NeverSeenMoving.new(self, figure)
+		add_child(gimmick)
 	anim = FielderAnim.new(self)
 	reset_position()
 
@@ -73,12 +77,13 @@ func move_to(p: Vector3, dt: float) -> void:
 
 ## Running back (away from home plate) is slower than running in, like Statcast shows.
 func speed_toward(dir: Vector3) -> float:
+	var spd := speed * (gimmick.speed_scale() if gimmick else 1.0)
 	var out := Vector3(position.x, 0, position.z)
 	if out.length() < 1.0 or dir.length() < 0.01:
-		return speed
+		return spd
 	var away := maxf(0.0, dir.normalized().dot(out.normalized()))
 	var back_mult := 0.8 if pos_name in ["LF", "CF", "RF"] else 0.6
-	return speed * lerpf(1.0, back_mult, away)
+	return spd * lerpf(1.0, back_mult, away)
 
 
 ## Where the ball is when he has it: in the glove on the catch, in the

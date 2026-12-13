@@ -1,4 +1,4 @@
-﻿class_name Runner
+class_name Runner
 extends Node3D
 ## A baserunner. base_from is the last base legally touched (0 home .. 4 scored),
 ## heading is where it is running now. Runners never stop between bases.
@@ -15,6 +15,7 @@ var out := false
 var scored := false
 var speed := 6.2
 var figure: PlayerFigure
+var gimmick: NeverSeenMoving
 
 
 func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) -> void:
@@ -29,6 +30,14 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, false, false, c.model_scale, c.model_id)
 	figure.lean_into_turns = true
+	if c.never_seen_moving:
+		gimmick = NeverSeenMoving.new(self, figure)
+		add_child(gimmick)
+
+
+## Speed right now (the Entity's depends on whether it's on camera).
+func current_speed() -> float:
+	return speed * (gimmick.speed_scale() if gimmick else 1.0)
 
 
 func live() -> bool:

@@ -1696,7 +1696,7 @@ func _move_runner(r: Runner, dt: float) -> void:
 	var target := base_pos(r.heading)
 	var to := target - r.position
 	to.y = 0
-	var spd := r.speed
+	var spd := r.current_speed()
 	var pw := AbilityDB.create_power(r.character.power_id)
 	if pw:
 		spd = pw.modify_run_speed(spd)
