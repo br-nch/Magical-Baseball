@@ -315,7 +315,7 @@ def mesh():
     for f, ids in enumerate(b.faces):
         if b.face_mats[f] != si:
             continue
-        tile = rnd.choices((0, 1, 2), (16, 3, 1))[0]
+        tile = rnd.choices((0, 1), (16, 3))[0]
         if len(ids) == 4:
             z = [b.verts[v].z for v in ids]
             uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
