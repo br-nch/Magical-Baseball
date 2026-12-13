@@ -7,6 +7,7 @@ center field is Blender +Y, which the glTF export turns into Godot -Z.
 This file holds the playing field. kit.py has the mesh and texture helpers and
 sandlot.py has the walls, the gimmicks and everything beyond them.
 """
+import json
 import math
 import os
 import sys
@@ -31,15 +32,37 @@ GLB = os.path.join(ROOT, "assets", "models", "fields", "sandlot.glb")
 
 scene = bpy.context.scene
 S = 1 / math.sqrt(2)
-D = 20.0 * S
-MOUND = 13.5
+D = sandlot.SIZE["base"] * S
+MOUND = sandlot.SIZE["mound"]
+K = sandlot.K
 M = sandlot.materials()
 
 # ground, mown in uneven stripes
-flat("ground", [(-170, -170), (170, -170), (170, 130), (-170, 130)], -0.02, M["rough"])
-for i in range(-9, 9):
-    x0, x1 = i * 4.5, (i + 1) * 4.5
-    flat("grass", [(x0, -18), (x1, -18), (x1, 68), (x0, 68)], -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
+flat("ground", [(-240, -170), (240, -170), (240, 240), (-240, 240)], -0.02, M["rough"])
+# mown inside the field of play only: fence (plus a little) and the loose foul boundary
+lawn = ([tuple(p) for p in reversed(sandlot.FOUL_LEFT)] + [sandlot.fence(t / 30 - 1, -2.0) for t in range(61)]
+        + [tuple(p) for p in sandlot.FOUL_RIGHT] + [(0, -sandlot.BACK - 1.0)])
+
+
+def clip(poly, lo, hi):
+    """Cut a polygon to the strip lo <= x <= hi."""
+    for keep, edge in ((lambda p: p[0] >= lo, lo), (lambda p: p[0] <= hi, hi)):
+        out = []
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            if keep(a):
+                out.append(a)
+            if keep(a) != keep(b):
+                t = (edge - a[0]) / (b[0] - a[0])
+                out.append((edge, a[1] + t * (b[1] - a[1])))
+        poly = out
+    return poly
+
+
+reach = int(max(abs(x) for x, _ in lawn) / 4.5) + 1
+for i in range(-reach, reach):
+    strip = clip(lawn, i * 4.5, (i + 1) * 4.5)
+    if len(strip) >= 3:
+        flat("grass", strip, -0.01 - 0.002 * (i % 2), M["grass" if i % 2 else "grass_b"])
 
 arc = sorted({i / 30 * 2 - 1 for i in range(31)} | {deg / 45 for deg, _ in sandlot.CORNERS})
 flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) for t in reversed(arc)], 0.03, M["track"])
@@ -47,12 +70,12 @@ flat("warning_track", [sandlot.fence(t) for t in arc] + [sandlot.fence(t, 3.0) f
 # infield skin, hand-raked and a bit lopsided
 skin = [(0, -2.3), (15.6, 13.2), (14.6, 21.5), (9.5, 28.6), (3.5, 32.8), (-4.0, 33.4), (-10.5, 29.0),
         (-15.0, 22.0), (-15.8, 13.4)]
-flat("infield_dirt", skin, 0.005, M["dirt"])
+flat("infield_dirt", [(x * K, y * K) for x, y in skin], 0.005, M["dirt"])
 flat("infield_grass", [(0, 2.9), (D - 1.8, D), (0, 2 * D - 1.8), (-D + 1.8, D)], 0.01, M["grass"])
 flat("home_circle", ngon(0, 0, 3.8, 10), 0.015, M["dirt"])
 for sx in (-1, 1):
     flat("on_deck", ngon(sx * 7.5, -3.0, 1.1, 8), 0.016, M["dirt"])
-    u, v = 19.0, 3.2  # coach's box beside first and third
+    u, v = 19.0 * K, 3.2  # coach's box beside first and third
     for du, dv, lu, lv in ((0, -0.8, 3.0, 0.08), (0, 0.8, 3.0, 0.08), (-1.5, 0, 0.08, 1.6), (1.5, 0, 0.08, 1.6)):
         box("coach_box", (sx * (u + du + v + dv) * S, (u + du - v - dv) * S, 0.026), (lu, lv, 0.01), M["chalk"],
             math.atan2(1, sx))
@@ -83,12 +106,40 @@ mesh("home_plate", [(x, y, 0.035) for x, y in ((-0.3, 0.2), (-0.3, 0), (0, -0.3)
 sandlot.build()
 for ob in scene.collection.objects:  # painted contact shadow where the track meets the wall
     if ob.name.startswith("warning_track"):
-        kit.shade(ob, lambda co: 0.68 if math.hypot(co.x, co.y) > 46 and any(
+        kit.shade(ob, lambda co: 0.68 if math.hypot(co.x, co.y) > sandlot.LEFT_POLE - 6 and any(
             (Vector((*sandlot.fence(t), 0)) - Vector((co.x, co.y, 0))).length < 0.5 for t in arc) else 1.0)
 hx, hy = sandlot.polar(sandlot.HILL["deg"], sandlot.HILL["r"]).to_2d()
 dx, dy = sandlot.fence(27 / 45)
-kit.drape(sandlot.ground_height, (hx - 22, hx + 22), (hy - 22, hy + 22), rigid={"donut": (dx, dy), "hr_sign": sandlot.fence(27 / 45)})
+kit.drape(sandlot.ground_height, (hx - 28, hx + 28), (hy - 28, hy + 28), rigid={"donut": (dx, dy), "hr_sign": sandlot.fence(27 / 45)})
 kit.merge_by_material(keep=("base_", "home_plate", "flagpole", "left_wall", "rubber"))
+
+# collision and layout data for the game, written from the same numbers as the model
+JSON = os.path.join(ROOT, "assets", "models", "fields", "sandlot.json")
+data = json.load(open(JSON)) if os.path.exists(JSON) else {}
+godot = lambda x, y: [round(x, 2), round(-y, 2)]
+tall_to = next(i for i, (deg, _) in enumerate(sandlot.CORNERS) if abs(deg - sandlot.TALL_UNTIL * 45) < 0.01)
+c = sandlot.DONUT["centre"]
+hc = sandlot.polar(sandlot.HILL["deg"], sandlot.HILL["r"])
+data.update({
+    "units": "metres, Godot axes: +X first base, -Z center field",
+    "fence_corners_xz": [godot(*sandlot.polar(deg, r).to_2d()) for deg, r in sandlot.CORNERS],
+    "base_distance": sandlot.SIZE["base"], "mound_distance": sandlot.SIZE["mound"],
+    "wall_height": sandlot.WALL_HEIGHT,
+    "tall_wall": {"height": sandlot.TALL_HEIGHT, "from_corner": 0, "to_corner": tall_to,
+                  "continues_past_left_pole_xz": [godot(*sandlot.FOUL_LEFT[1]), godot(*sandlot.FOUL_LEFT[0])]},
+    "hill": {"height": sandlot.HILL["height"], "center_xz": godot(hc.x, hc.y), "deg_from_center": sandlot.HILL["deg"],
+             "half_width": sandlot.HILL["half_width"], "toward_home": sandlot.HILL["toward_home"],
+             "away": sandlot.HILL["away"],
+             "formula": "h=height*(1-d*d)^2 for d<1; d=hypot(across/half_width, out/(away if out>0 else toward_home))"},
+    "fielder_spots_xz": {k: godot(x, y) for k, (x, y) in sandlot.fielder_spots().items()},
+})
+data["donut"].update({"hole_center_xyz": [round(c.x, 2), round(c.z, 2), round(-c.y, 2)],
+                      "hole_radius": round(sandlot.DONUT["hole"], 2), "tube_radius": sandlot.DONUT["tube"]})
+data["foul_boundary"]["backstop"].update({"behind_home": round(sandlot.BACK, 2), "half_width": round(sandlot.NEAR, 2)})
+data["foul_boundary"].update({"left_xz": [godot(x, y) for x, y in sandlot.FOUL_LEFT],
+                              "right_xz": [godot(x, y) for x, y in sandlot.FOUL_RIGHT]})
+with open(JSON, "w") as f:
+    json.dump(data, f, indent=1)
 
 os.makedirs(PREVIEWS, exist_ok=True)
 os.makedirs(os.path.dirname(GLB), exist_ok=True)
@@ -142,11 +193,11 @@ for name, pos, look, lens in (("game_pitch", (0, -5.4, 3.0), (0, 12, 0.8), None)
                               ("game_overview", (0, -22, 22), (0, 25, 0), None),
                               ("facing_backstop", (0, 19, 4.6), (0, -6, 1.6), 30),
                               ("foul_third", (6, 2, 5.5), (-24, 8, 0.5), 24),
-                              ("hill", (0, 14, 4.0), (18, 48, 1.5), 28),
-                              ("sign", (10, 30, 4.0), (25, 53, 4.6), 45),
+                              ("hill", (0, 14, 4.0), (27, 80, 1.5), 28),
+                              ("sign", (20, 60, 4.0), (40.9, 80.3, 4.6), 45),
                               ("batter_view", (0, -7, 3.4), (0, 16, 2.0), 26),
-                              ("overview", (0, -52, 44), (0, 24, 0), 32),
-                              ("shape", (0, 31, 205), (0, 31.01, 0), 50)):
+                              ("overview", (0, -70, 62), (0, 38, 0), 32),
+                              ("shape", (0, 45, 290), (0, 45.01, 0), 50)):
     if name == "shape":  # plan view, with the old round fence drawn in white for comparison
         old = []
         for i in range(41):
