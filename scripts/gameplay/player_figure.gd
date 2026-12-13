@@ -6,7 +6,9 @@ extends Node3D
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
 const GLOVE_SCENE := "res://assets/models/glove.glb"
-const LOOPING := ["idle", "run", "bat_idle"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump"]
+## Clips baked by PoseRig, shared by every figure on the same model.
+static var _baked := {}
 
 var model: Node3D
 var anim: AnimationPlayer
@@ -14,6 +16,14 @@ var skeleton: Skeleton3D
 var current := ""
 var bat_node: Node3D
 var glove_node: Node3D
+var model_id := ""
+## Pitcher before the pitch: moving the figure plays the mound shuffle.
+var shuffle_enabled := false
+## Runners bank into turns.
+var lean_into_turns := false
+var _last_pos := Vector3.ZERO
+var _last_yaw := 0.0
+var _lean := 0.0
 
 
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
@@ -23,6 +33,8 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	add_child(model)
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	self.model_id = model_id
+	_install_motion()
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -32,6 +44,103 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	if with_glove:
 		glove_node = _attach(GLOVE_SCENE, "glove_socket")
 	play("idle")
+
+
+func _install_motion() -> void:
+	if anim == null or skeleton == null:
+		return
+	var key := model_id if model_id != "" else "player"
+	if not _baked.has(key):
+		var rig := PoseRig.new(skeleton, key, anim)
+		var made := {}
+		var clips := MotionClips.all()
+		for n in clips:
+			var c: Dictionary = clips[n]
+			made[n] = rig.bake(c.keys, c.get("loop", false), c.get("linear", false))
+		_baked[key] = made
+	var lib := anim.get_animation_library("")
+	for n in _baked[key]:
+		if not lib.has_animation(n):
+			lib.add_animation(n, _baked[key][n])
+
+
+## World position of a hand bone ("L" or "R"), or a rough guess without a skeleton.
+func hand_world(side := "R") -> Vector3:
+	if skeleton:
+		var i := skeleton.find_bone("hand." + side)
+		if i >= 0:
+			return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
+	return global_position + Vector3(0, 1.3, 0)
+
+
+## Pitch delivery for a pitch kind, timed so the ball leaves the hand
+## windup_time seconds from now.
+func deliver(kind: String, windup_time: float) -> void:
+	shuffle_enabled = false
+	var clip := "pitch_" + kind
+	if anim == null or not anim.has_animation(clip):
+		clip = "pitch_fastball"
+	var spd := (MotionClips.RELEASE_FRAME / PoseRig.FPS) / maxf(windup_time, 0.05)
+	current = clip
+	anim.speed_scale = 1.0
+	anim.play(clip, 0.06, spd)
+
+
+## Pitcher set position on the mound; moving the figure from here shuffles.
+func set_on_mound() -> void:
+	play("pitch_set")
+	shuffle_enabled = true
+	_last_pos = global_position
+
+
+func _physics_process(dt: float) -> void:
+	if not is_inside_tree() or dt <= 0.0:
+		return
+	var pos: Vector3 = global_position
+	var vel := (pos - _last_pos) / dt
+	_last_pos = pos
+	if shuffle_enabled and not is_one_shot_playing():
+		_shuffle(vel)
+	if lean_into_turns and model:
+		var turn := wrapf(rotation.y - _last_yaw, -PI, PI) / dt
+		var spd := Vector2(vel.x, vel.z).length()
+		var want := clampf(-turn * spd * 0.012, -0.35, 0.35)
+		_lean = lerpf(_lean, want, clampf(dt * 8.0, 0, 1))
+		model.rotation.z = _lean
+	_last_yaw = rotation.y
+
+
+func _shuffle(vel: Vector3) -> void:
+	vel.y = 0
+	var local := global_transform.basis.inverse() * vel
+	var spd := local.length()
+	if spd < 0.08 or spd > 6.0:
+		play("pitch_set")
+		return
+	var cycle := MotionClips.SHUFFLE_FRAMES / PoseRig.FPS
+	if absf(local.x) >= absf(local.z):
+		# local +X is the figure's own left
+		var rate := clampf(absf(local.x) / (MotionClips.SHUFFLE_SIDE_STEP / cycle), 0.5, 3.2)
+		_play_signed("shuffle_side", rate * signf(local.x))
+	else:
+		var rate := clampf(absf(local.z) / (MotionClips.SHUFFLE_FWD_STEP / cycle), 0.5, 3.2)
+		_play_signed("shuffle_fwd", rate * signf(local.z))
+
+
+func _play_signed(clip: String, spd: float) -> void:
+	if not anim.has_animation(clip):
+		return
+	if current != clip:
+		current = clip
+		anim.play(clip, 0.12)
+	anim.speed_scale = spd
+
+
+## Feet-first slide into a base (Stilts can't, he just runs through).
+func slide() -> void:
+	if model_id == "stilts" or current == "slide":
+		return
+	play("slide")
 
 
 ## Flip left/right (left-handed batters). Godot corrects the face winding of a
@@ -106,10 +215,10 @@ func face(dir: Vector3) -> void:
 
 
 ## Pick idle or run from how fast we're moving, unless a one-shot is playing.
-func locomotion(speed: float, idle_anim := "idle") -> void:
+func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 	if is_one_shot_playing():
 		return
 	if speed > 0.5:
-		play("run", 0.0, clampf(speed / 6.0, 0.6, 1.6))
+		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
 	else:
 		play(idle_anim)
