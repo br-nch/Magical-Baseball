@@ -42,8 +42,6 @@ const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const ON_BASE := 0.35
 const THROW_SPEED := 20.5
-const INFIELD_DEPTH := 21.0
-const INFIELD_FLY_MAX_DIST := 30.0   # lands no deeper than the infielders can drift
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
 const PLAY_TIME_LIMIT := 30.0
@@ -177,6 +175,8 @@ func _ready() -> void:
 	ball = Ball.new()
 	add_child(ball)
 	camera = BroadcastCamera.new()
+	camera.mound_dist = stage.mound_dist
+	camera.fence_center = stage.fence_center
 	add_child(camera)
 	camera.make_current()
 	var split_layer := CanvasLayer.new()
@@ -372,6 +372,7 @@ func _start_half_inning() -> void:
 	var spots := stage.fielder_spots()
 	for pos in TeamData.POSITIONS:
 		var f := Fielder.new()
+		f.outfield_range = stage.outfield_range
 		add_child(f)
 		f.setup(team.player_at(pos), pos, spots[pos], team)
 		fielders.append(f)
@@ -809,6 +810,8 @@ func _start_windup(kind: String, quality := 0.0) -> void:
 	state.pitch_count[fld_team()] += cost
 	var over: int = state.pitch_count[fld_team()] - p.character.stamina_pitches()
 	pitch = PitchTypes.make(kind, p.character, maxi(0, over), quality)
+	# same pitch speed on any size diamond: a longer throw takes longer
+	pitch.duration *= stage.mound_dist / Stage.REF_MOUND_DIST
 	if quality >= 1.0:   # same for both charged pitches: the flash doesn't give the type away
 		hud.flash("PERFECT PITCH!", Color(1.0, 0.85, 0.2), 0.7)
 	_log("PITCH %s q=%.2f dur=%.2f" % [kind, quality, pitch.duration])
@@ -1107,7 +1110,8 @@ func _check_infield_fly(batter_runner: Runner) -> void:
 	if play_was_bunt or state.outs >= 2 or state.bases[0] == -1 or state.bases[1] == -1:
 		return
 	var land := ball.predict_landing()
-	if ball.time_to_landing() < INFIELD_FLY_MIN_HANG or Vector2(land.x, land.z).length() > INFIELD_FLY_MAX_DIST:
+	# lands no deeper than the infielders can drift (1.5 base paths)
+	if ball.time_to_landing() < INFIELD_FLY_MIN_HANG or Vector2(land.x, land.z).length() > stage.base_dist * 1.5:
 		return
 	if not stage.is_fair(land):
 		return
@@ -1157,9 +1161,9 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		if not ball_touched and ball.has_bounced and not fair_locked:
 			var d := Vector2(ball.position.x, ball.position.z).length()
 			var fair := stage.is_fair(ball.position)
-			if fair and d > INFIELD_DEPTH:
+			if fair and d > stage.infield_depth():
 				fair_locked = true
-			elif not fair and (d > INFIELD_DEPTH or (ball.on_ground and ball.vel.length() < 0.4)):
+			elif not fair and (d > stage.infield_depth() or (ball.on_ground and ball.vel.length() < 0.4)):
 				_foul_ball()
 				return
 	elif holder:
@@ -1474,7 +1478,7 @@ func _on_catch(f: Fielder) -> void:
 func _check_runner_hit() -> bool:
 	if ball_touched or ball.position.y > 1.9:
 		return false
-	if Vector2(ball.position.x, ball.position.z).length() > INFIELD_DEPTH + 4.0 or not stage.is_fair(ball.position):
+	if Vector2(ball.position.x, ball.position.z).length() > stage.infield_depth() + 4.0 or not stage.is_fair(ball.position):
 		return false
 	for r in runners:
 		if not r.live() or r.is_batter:

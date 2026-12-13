@@ -22,8 +22,8 @@ const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutra
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
-const BAT_CURSOR_ERR := 0.105   # metres of swing-reticle placement error
-const BAT_TIMING_ERR := 0.058   # seconds of swing timing error
+const BAT_CURSOR_ERR := 0.13    # metres of swing-reticle placement error
+const BAT_TIMING_ERR := 0.075   # seconds of swing timing error
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
@@ -103,11 +103,11 @@ func poll(m) -> InputFrame:
 							f.stick = d.normalized() * 0.95
 			elif batting:
 				# send runners on a hit to the deep outfield
-				var far := Vector2(m.ball.position.x, m.ball.position.z).length() > 24.0
+				var far: bool = Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 1.2
 				if not _sent and m.ball.has_bounced and not m.ball_touched and far:
 					_sent = true
 					held |= InputFrame.X
-				elif _sent and not m.ball_touched and Vector2(m.ball.position.x, m.ball.position.z).length() > 40.0 and _all_settled(m):
+				elif _sent and not m.ball_touched and Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 2.0 and _all_settled(m):
 					held |= InputFrame.X
 	# pressed-this-frame only: release on alternate frames so presses register
 	if (held & _prev) != 0:
