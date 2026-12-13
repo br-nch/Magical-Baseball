@@ -1,4 +1,4 @@
-# Magical Baseball
+﻿# Magical Baseball
 
 A 1v1 arcade baseball game with absurd characters, built in Godot 4.8 (GDScript).
 This is the first gameplay prototype: plain players, one park, 3 innings, local 2 players (or vs CPU).
@@ -16,10 +16,10 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | | Batting | Pitching | Fielding | Running |
 |---|---|---|---|---|
 | Stick | move the swing ring | before the pitch: walk on the mound (sets roughly where it goes); after the release: steer the ball | run | |
-| A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | with stick: throw (right 1B, up 2B, left 3B, down home); alone: throw ahead of the lead runner | |
-| B | hold to bunt | changeup | | all runners back |
-| X | | | | all runners go one base |
-| Y | arm star swing (uses a star) | special pitch (uses a star) | | |
+| A | press once the ball is thrown: contact swing. Hold from before the throw, let go to swing: power swing (a ring closes in as it charges, gold at full power) | tap: control pitch (slower, bends a lot). Hold: a ring shrinks onto your aim; let go when it's smallest for a full-speed fastball (it flashes gold) | throw home | |
+| B | hold to bunt | changeup | throw to first | all runners back |
+| X | | | throw to third | all runners go one base |
+| Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
 
 Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.

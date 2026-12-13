@@ -93,8 +93,7 @@ func poll(m) -> InputFrame:
 					if b >= 0 and _throw_delay <= 0.0:
 						var bp: Vector3 = m.base_pos(b)
 						if Vector2(bp.x - c.position.x, bp.z - c.position.z).length() > 2.5:
-							f.stick = [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)][b]
-							held |= InputFrame.A
+							held |= MatchController.THROW_BUTTONS[b]
 						else:
 							f.stick = Vector2(bp.x - c.position.x, -(bp.z - c.position.z)).normalized()
 				else:

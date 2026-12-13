@@ -1,4 +1,4 @@
-class_name Tutorial
+﻿class_name Tutorial
 extends CanvasLayer
 ## Tutorial: one card with every control, over the game running in the park.
 ## A starts a practice game against the CPU, B goes back to the menu.
@@ -22,8 +22,10 @@ const SECTIONS := [
 		["Y", "Arm a star swing (three a game)"]]],
 	["FIELDING", [
 		["STICK", "Run"],
-		["A", "With the stick: throw. Right 1B, up 2B, left 3B, down home"],
-		["A", "Alone: throw ahead of the lead runner"]]],
+		["B", "Throw to first"],
+		["Y", "Throw to second"],
+		["X", "Throw to third"],
+		["A", "Throw home"]]],
 	["RUNNING", [
 		["X", "All runners go"],
 		["B", "All runners back"]]],
