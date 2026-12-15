@@ -27,6 +27,8 @@ var _body_applied := false
 var pose_mirror: PoseMirror
 var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
+## Metres past the right wrist where a held ball is drawn (ModelDB.hold_reach).
+var hold_reach := 0.07
 ## Pitcher before the pitch: moving the figure plays the mound shuffle.
 var shuffle_enabled := false
 ## Runners bank into turns.
@@ -45,6 +47,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	self.model_id = model_id
+	hold_reach = ModelDB.hold_reach(model_id)
 	_install_motion()
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
@@ -160,7 +163,7 @@ func _install_motion() -> void:
 	if not _baked.has(key):
 		var rig := PoseRig.new(skeleton, key, anim)
 		var made := {}
-		var clips := MotionClips.all()
+		var clips := MotionClips.for_model(key)
 		for n in clips:
 			var c: Dictionary = clips[n]
 			made[n] = rig.bake(c.keys, c.get("loop", false), c.get("linear", false))

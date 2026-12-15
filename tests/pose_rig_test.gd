@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the runtime pose solver against the clips the art pipeline baked:
 ## godot --headless --path . -s res://tests/pose_rig_test.gd
 
-const MODELS := ["player", "butterfingers", "stilts", "gremlin", "entity", "triple_t", "tratchuar", "hedgehog"]
+const MODELS := ["player", "butterfingers", "stilts", "gremlin", "entity", "triple_t", "tratchuar", "hedgehog", "grok"]
 
 
 func _init() -> void:

@@ -44,6 +44,15 @@ static func glove_scene_path(model_id: String) -> String:
 	return "res://assets/models/glove.glb"
 
 
+## How far past the right wrist a held ball sits (and throws leave from):
+## a palm for everyone, the mouth of Grok's launcher for him.
+const HOLD_REACH := {"grok": 0.21}
+
+
+static func hold_reach(model_id: String) -> float:
+	return HOLD_REACH.get(model_id, 0.07)
+
+
 ## Bodies that are see-through spirits: they flicker and animate a little
 ## choppily, like an old newsreel (see Spectral).
 const SPECTRAL := ["ghost"]
