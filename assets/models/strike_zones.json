@@ -45,6 +45,10 @@
     "ghost": {
       "bottom": 0.28,
       "top": 0.78
+    },
+    "blobber": {
+      "bottom": 0.12,
+      "top": 0.44
     }
   }
 }

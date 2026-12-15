@@ -67,3 +67,13 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 ## "Deadball" Dooley (the Ghost)
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
+
+## Blobber (`characters/blobber.glb`)
+
+An all-consuming green ooze from a pulp horror paperback, about 1 m tall (Gremlin size). A deliberate style break: one smooth, glossy, alpha-blended skin of goo (`BlobberGoo`, alpha 0.7, faint glow) with opaque things he has eaten floating inside: two mismatched eyeballs, two baseballs, a bone and a red cap. Never takes team colours. Same bones, sockets and animation names as the player, on gremlin-sized joints, plus:
+
+- `pseudopod` (child of `bat_socket`, +Y along the club): his bat is part of his body. Its scale is keyed `1` in `bat_idle` and `swing` and tucked to a nub `(0.55, 0.06, 0.55)` in every other clip, so don't attach `bat.glb`. To grow the club on its own, multiply the bone's Y scale after the AnimationPlayer has run (a `SkeletonModifier3D` is simplest); the club is 0.72 m from the palm at scale 1.
+- `pseudopod_tip` at the end of the club, for contact and ball effects.
+- `belly_socket` (on the spine), the middle of the goo, for a swallowed pitch.
+
+Scale the whole model uniformly for his growth; the strike zone in `strike_zones.json` scales with it, and the club's extra stretch goes on top. He uses the standard glove. Built by `tools/blender/blobber.py`; review renders by `tools/blender/blobber_preview.py` (`art/previews/blobber.png`, `blobber_growth.png`).
