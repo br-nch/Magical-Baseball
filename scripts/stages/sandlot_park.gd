@@ -16,10 +16,11 @@ var donut_hole := 0.0
 var donut_bonus := 0
 var _spots := {}
 ## Game-side share of the art spots where outfielders stand. The art file places
-## them for looks; batted-ball carry does not grow with the park, so they play
-## in, and run faster (outfield_range) to cover the bigger grass. Tuned for the
-## 73/91/83 m slowpitch park to BABIP ~.35 (re-checked after the batting camera). The json may override either.
-var outfield_depth := 0.66
+## them for looks. Fly balls carry (match_controller AIR_CARRY) to a 50-80 m
+## median, so they play there (CF ~56 m) and run faster (outfield_range) to
+## cover the bigger grass. Bot games: BABIP ~.43, ~2 HR and ~6 runs a game.
+## The json may override either.
+var outfield_depth := 0.80
 ## The rise in right-center (h = height * (1 - d*d)^2 inside an ellipse).
 var hill_height := 0.0
 var hill_center := Vector2.ZERO
@@ -89,7 +90,7 @@ func _load_data() -> void:
 		left.reverse()
 		for q in left:
 			play_area.append(Vector2(q[0], q[1]))
-	outfield_range = 1.35
+	outfield_range = 1.8
 	outfield_depth = float(d.get("outfield_depth", outfield_depth))
 	outfield_range = float(d.get("outfield_range", outfield_range))
 	var sp: Dictionary = d.get("fielder_spots_xz", {})
