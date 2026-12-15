@@ -41,6 +41,10 @@
     "occasius": {
       "bottom": 0.28,
       "top": 0.8
+    },
+    "ghost": {
+      "bottom": 0.28,
+      "top": 0.78
     }
   }
 }
