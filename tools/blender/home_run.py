@@ -75,9 +75,9 @@ def face_image():
 def head(b, skin, skin_dark, hair, ink, white, stubble, mouth):
     """The house head, rounder and balder, with a big jaw and a sagging chin."""
     w = {"head": 1}
-    rings = ((1.000, 0.100, -0.190, 0.090), (1.090, 0.185, -0.236, 0.170),
-             (1.240, 0.226, -0.244, 0.214), (1.380, 0.222, -0.240, 0.220),
-             (1.455, 0.165, -0.172, 0.168), (1.500, 0.080, -0.080, 0.095))
+    rings = ((1.000, 0.120, -0.190, 0.100), (1.090, 0.190, -0.236, 0.180),
+             (1.240, 0.200, -0.244, 0.196), (1.380, 0.200, -0.240, 0.198),
+             (1.455, 0.170, -0.172, 0.168), (1.500, 0.090, -0.080, 0.095))
     loops = []
     for z, half, front, back in rings:
         ridge = 0.026 * min(half / 0.235, 1)
@@ -101,13 +101,13 @@ def head(b, skin, skin_dark, hair, ink, white, stubble, mouth):
     P.FACE_X, P.FACE_Z, P.face_image = saved
     bpy.data.materials["Face"].name = "HomeRunFace"
     for s in (1, -1):
-        b.ball((s * 0.226, 0.012, 1.230), (0.018, 0.030, 0.040), skin, 10, 7, w)      # small ears
+        b.ball((s * 0.200, 0.012, 1.230), (0.018, 0.030, 0.040), skin, 10, 7, w)      # small ears
         # Big bulging eyeballs with small pupils.
-        b.ball((s * 0.086, -0.232, 1.282), (0.066, 0.058, 0.070), white, 14, 10, w)
-        b.ball((s * 0.074, -0.284, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
+        b.ball((s * 0.058, -0.232, 1.282), (0.056, 0.056, 0.066), white, 14, 10, w)
+        b.ball((s * 0.050, -0.280, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
     # A big, round nose, sticking out.
-    b.ball((0, -0.268, 1.222), (0.046, 0.050, 0.052), skin_dark, 10, 7, w)
-    b.ball((0, -0.288, 1.200), (0.032, 0.028, 0.030), skin, 8, 6, w)
+    b.ball((0, -0.262, 1.215), (0.030, 0.034, 0.034), skin_dark, 10, 7, w)
+    b.ball((0, -0.276, 1.198), (0.021, 0.019, 0.020), skin, 8, 6, w)
     # A bulging, stubbly muzzle with a big mouth stuck on the front.
     b.ball((0, -0.215, 1.112), (0.135, 0.075, 0.090), stubble, 14, 9, w)
     b.ball((0, -0.270, 1.108), (0.100, 0.024, 0.022), mouth, 12, 7, w)
@@ -127,8 +127,8 @@ def mesh():
     skin = mat("HomeRunSkin", "f4ce24", grain="skin")
     skin_dark = mat("HomeRunSkinDark", "d6aa12", grain="skin")
     hair = mat("HomeRunHair", "4a3220", grain="wood")
-    jersey = mat("TeamPrimary", "3a64a8", grain="cloth")
-    trim = mat("TeamSecondary", "f0efe6", grain="cloth")
+    jersey = mat("TeamSecondary", "f0efe6", grain="cloth")
+    trim = mat("TeamPrimary", "3a64a8", grain="cloth")
     shoe = mat("HomeRunShoes", "2a2830", grain="leather")
     belt = mat("HomeRunBelt", "3a2a1c", grain="leather")
     ink = mat("HomeRunInk", "281e16", grain="cloth")
@@ -196,5 +196,5 @@ def mesh():
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
             v = b.verts[i] - pivot
-            b.verts[i] = pivot + V((v.x * 0.76, v.y * 0.86, v.z * 1.0))
+            b.verts[i] = pivot + V((v.x * 0.74, v.y * 0.86, v.z * 1.0))
     return b.make("HomeRun", smooth=False)
