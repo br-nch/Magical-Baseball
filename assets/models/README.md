@@ -67,3 +67,7 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 ## "Deadball" Dooley (the Ghost)
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
+
+## Wilbur (`characters/wilbur.glb`)
+
+A goat-faced farm boy who is only about half a man, an homage to Wilbur Whateley from The Dunwich Horror (original design). His right arm has swollen into a ribbed, fleshy cannon with eyes in the hide, feelers round the muzzle and a clutch of tentacles underneath for a hand; the barrel sits on the outside of the wrist so the bat stays clear of it. Below the knee his legs bend back like a goat's and end in three long clawed toes, and more tentacles hang out from under his untucked jersey. Player's skeleton, standard bat, glove, sockets and animation names. The jersey and cap use `TeamPrimary` and `TeamSecondary`; flesh and leg scales are painted tiles. Built by `tools/blender/wilbur.py`.
