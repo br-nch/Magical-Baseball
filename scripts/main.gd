@@ -51,8 +51,11 @@ func _ready() -> void:
 		var teams: Array[TeamData] = []
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
+		var taken: Array[StringName] = []  # nobody on both teams, as in the draft
 		for t in GameModes.TEAMS:
-			teams.append(RosterFactory.team_from_ids(t.name, t.short, t.primary, t.secondary, RosterFactory.random_ids(rng)))
+			var ids := RosterFactory.random_ids(rng, 9, taken)
+			taken.append_array(ids)
+			teams.append(RosterFactory.team_from_ids(t.name, t.short, t.primary, t.secondary, ids))
 		_show_lineups(opts["lineups"], teams[0], teams[1])
 	elif opts.has("tutorial"):
 		_launch("tutorial")

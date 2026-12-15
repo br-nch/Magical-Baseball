@@ -6,7 +6,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select), Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
+- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select, a one-by-one draft: player 1 picks, then player 2 or the CPU, and so on; a picked character is gone for the other side), Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
 - Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
