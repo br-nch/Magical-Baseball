@@ -113,6 +113,16 @@ const SWING_REACH := 0.21
 const SWING_WINDOW := 0.08        # seconds either side of perfect, before Contact and swing type
 const CARRY := 0.05              # extra exit speed for a perfect fly ball
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
+## Bunting: hold B and the dashed circle becomes the bunt's reach (bigger than
+## a swing's, there's no timing). Where the ball meets it decides the bunt:
+## left / right of centre steers it down the third / first base line (the
+## outer edge goes foul), under the ball pops it up, over the ball chops it
+## into the dirt, and dead centre is a soft roller that stays near the plate.
+const BUNT_REACH := 0.32
+const BUNT_POP := 0.45             # this far above centre (fraction of the reach) pops it up
+const BUNT_CHOP := 0.5             # this far below centre chops it
+const BUNT_SPRAY := 52.0           # degrees off centre at the ring's edge (fair is 45)
+const BUNT_CHARGE_TO := 0.5        # third baseman charges to this far from home (fraction of a base path)
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
@@ -350,12 +360,16 @@ func _disc(radius: float, c: Color) -> MeshInstance3D:
 	return mi
 
 
+func bunt_reach() -> float:
+	return BUNT_REACH * batter_char().bunt_mult()
+
+
 ## How far from the reticle's center the ball can be and still be hit,
 ## for the swing that's coming (charging shrinks it, a star swing grows it).
 func swing_reach() -> float:
 	var c := batter_char()
 	if bunting:
-		return 0.45 * c.bunt_mult()
+		return bunt_reach()
 	var reach := SWING_REACH * c.contact_mult()
 	if swing_charged or charging:
 		reach *= 0.82
@@ -750,8 +764,20 @@ func _drive_batter_anim() -> void:
 	if contact_t < 0.0:
 		ball_on_bat = false
 		return
-	var reach := 0.45 * batter_char().bunt_mult() if bunt_hit else swing_reach()
+	var reach := bunt_reach() if bunt_hit else swing_reach()
 	var will_hit := cursor.distance_to(_predicted_crossing()) <= reach
+	if bunt_hit:
+		# the bat stays level across the plate at the ring and meets the ball
+		# where it is along the barrel, so the bunt's direction is visible;
+		# it only comes up or down to the ball's height
+		var meet := _pitch_position(contact_t)
+		var y := meet.y if will_hit else cursor.y
+		batter_anim.aim_world = to_global(Vector3(cursor.x, y, meet.z))
+		ball_on_bat = will_hit and pitch_t >= contact_t
+		if ball_on_bat:
+			ball.position = meet
+		batter_anim.hold(null)
+		return
 	if will_hit:
 		batter_anim.aim_world = to_global(_pitch_position(contact_t))
 	elif batter_anim.swinging() or bunt_hit:
@@ -890,7 +916,7 @@ func _resolve_pitch() -> void:
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
 	if swing_time < 0.0 and bunting:
-		if dist <= 0.45 * c.bunt_mult():
+		if dist <= bunt_reach():
 			_contact_bunt(b2)
 		else:
 			_strike("BUNT MISSED")
@@ -970,15 +996,44 @@ func _contact_bunt(b2: Vector2) -> void:
 		batter_anim.contact()
 	else:
 		batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
-	var hit := {
-		"speed": rng.randf_range(3.8, 5.7),
-		"launch": rng.randf_range(-8.0, 6.0),
-		"spray": clampf(cursor.x * 40.0 + rng.randf_range(-8.0, 8.0), -42.0, 42.0),
-		"quality": 0.3,
-	}
-	_log("bunt")
+	var hit := bunt_result(b2 - cursor, bunt_reach(), batter_char().bunt_mult(), _pitch_speed(), rng)
+	if hit.kind == "pop":
+		hud.flash("POPPED IT UP", Color(1, 0.7, 0.5), 0.8)
+	elif hit.kind == "chop":
+		hud.flash("CHOPPED IT", Color(1, 0.8, 0.5), 0.8)
+	_log("bunt %s off=%.2f,%.2f speed=%.1f launch=%.0f spray=%.0f" % [hit.kind, (b2.x - cursor.x) / bunt_reach(), (b2.y - cursor.y) / bunt_reach(), hit.speed, hit.launch, hit.spray])
 	play_was_bunt = true
 	_launch_hit(hit)
+
+
+## How a bunt comes off the bat. off = where the ball met the bunt ring,
+## relative to its centre (metres); skill = CharacterData.bunt_mult();
+## pace = pitch speed in m/s (harder pitches deaden less).
+static func bunt_result(off: Vector2, reach: float, skill: float, pace: float, r: RandomNumberGenerator) -> Dictionary:
+	var o := off / reach
+	var good := clampf((skill - 0.65) / 0.7, 0.0, 1.0)   # 0 = worst bunter, 1 = best
+	var hard := clampf(pace / 22.0, 0.8, 1.25)
+	var spray := o.x * BUNT_SPRAY + r.randfn(0.0, lerpf(7.0, 3.0, good))
+	var kind := "bunt"
+	var speed: float
+	var launch: float
+	if o.y > BUNT_POP:
+		# bat under the ball: up it goes, an easy catch
+		kind = "pop"
+		var u := (o.y - BUNT_POP) / (1.0 - BUNT_POP)
+		launch = lerpf(45.0, 72.0, u) + r.randf_range(-5.0, 5.0)
+		speed = lerpf(7.5, 10.5, u)
+	elif o.y < -BUNT_CHOP:
+		# bat on top of the ball: chopped down hard, gets to the infield quick
+		kind = "chop"
+		var u := (-o.y - BUNT_CHOP) / (1.0 - BUNT_CHOP)
+		launch = lerpf(-14.0, -32.0, u)
+		speed = lerpf(6.5, 9.5, u) * hard
+	else:
+		# a real bunt: soft off the centre of the ring, firmer off the edges
+		launch = -3.0 + o.y * 10.0 + r.randf_range(-3.0, 3.0)
+		speed = (6.0 + 2.6 * o.length_squared()) * hard * lerpf(1.08, 0.92, good) + r.randf_range(-0.4, 0.4)
+	return {"speed": speed, "launch": launch, "spray": spray, "quality": 0.3, "kind": kind}
 
 
 func _launch_hit(hit: Dictionary) -> void:
@@ -988,7 +1043,10 @@ func _launch_hit(hit: Dictionary) -> void:
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
 	# off the bat where they met (out front when pulled), else just in front of the plate
 	var from := plate_pos + Vector3(0, 0, -0.2)
-	if ball_on_bat and batter_anim:
+	if play_was_bunt and ball_on_bat:
+		from = ball.position
+		from.z = minf(from.z, -0.05)
+	elif ball_on_bat and batter_anim:
 		batter_anim.hold(null)
 		from = to_local(batter_anim.sweet_spot_world())
 		from.z = minf(from.z, -0.05)
@@ -1966,6 +2024,8 @@ func _celebrate(winner: int) -> void:
 func _animate_fielders(dt: float) -> void:
 	if phase == Phase.IN_PLAY:
 		_tick_pending_throw(dt)
+	elif bunting and phase in [Phase.WINDUP, Phase.PITCH_FLIGHT]:
+		_charge_bunt(dt)
 	var live := phase == Phase.IN_PLAY and holder == null and ball.state == Ball.State.LIVE
 	var speed_k := clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
 	for f in fielders:
@@ -1976,6 +2036,18 @@ func _animate_fielders(dt: float) -> void:
 		# the pitcher shows the ball in his bare hand until he comes set
 		f.anim.on_mound = f == pitcher() and phase == Phase.PRE_PITCH and not pitch_charging
 		f.anim.tick(dt, ball if may else null, f == holder, may, r, f.character.catch_height(CATCH_HEIGHT))
+
+
+## The batter is showing bunt: once the pitcher commits, the third baseman
+## charges in toward the plate (and stays there if the bat is pulled back,
+## until the next pitch). The first baseman stays home to cover the bag.
+func _charge_bunt(dt: float) -> void:
+	var f: Fielder = fielder_by_pos["3B"]
+	var spot := f.home_spot
+	spot.y = 0.0
+	var p := spot.normalized() * minf(spot.length(), stage.base_dist * BUNT_CHARGE_TO)
+	p.y = stage.stand_height(p.x, p.z)
+	f.move_to(p, dt)
 
 
 func _update_visuals() -> void:
@@ -1998,7 +2070,8 @@ func _update_visuals() -> void:
 		for f in fielders:
 			if f.has_ball and f != controlled:
 				f.face_point(Vector3.ZERO)
-	if batter_fig and phase in [Phase.PRE_PITCH, Phase.WINDUP]:
+	if batter_fig and batter_anim == null and phase in [Phase.PRE_PITCH, Phase.WINDUP]:
+		# no bunt pose on this body: turn the whole figure instead
 		var side := 1.0 if batter_char().bats_left else -1.0
 		if bunting:
 			batter_fig.face(Vector3(-side * 0.6, 0, -1.0))
