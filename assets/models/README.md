@@ -67,3 +67,7 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 ## "Deadball" Dooley (the Ghost)
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
+
+## Goose (`characters/goose.glb`)
+
+One hostile Canada goose in a ballcap, about 0.8 m to the top of the cap. Standard sockets and animation names: the wings are the arms, so the wingtips grip the standard bat and wear `goose_glove.glb` (the standard glove at 60%). The long neck rides on the `head` bone from its base, so turning the head swings the whole neck. A `jaw` bone opens the lower bill: it honks during `pitch` (open from about 0.17 to 0.67 s) and in its own `honk` clip (1.33 s, neck thrust out, wings spread, bill open from 0.17 to 1.27 s). Only the cap uses `TeamPrimary` and `TeamSecondary`; feather scallops, the chinstrap and the furious eye are painted on. Its strike zone is the smallest on the roster. Built by `tools/blender/goose.py`.
