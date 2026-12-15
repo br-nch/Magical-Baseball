@@ -45,14 +45,6 @@ def face_image():
             top = max(0, (8 - y) / 8)
             px[y][x] = mix(px[y][x], (178, 134, 22), min(0.5 * side + 0.25 * top, 0.6))
     rect(22, 13, 25, 24, (252, 224, 80), 0.5)                    # lit nose bridge
-    rect(9, 23, 15, 28, (232, 150, 50), 0.35, True)              # ruddy cheeks
-    # Five o'clock shadow over the jaw and upper lip.
-    for y in range(26, 40):
-        rect(8, y, 39, y, (96, 76, 30), 0.22 + 0.020 * (y - 26))
-    rect(9, 32, 38, 39, (84, 66, 28), 0.40)
-    for yy in range(24, 40, 2):
-        for xx in range(8 + (yy % 4) // 2, 40, 3):
-            rect(xx, yy, xx, yy, (60, 48, 24), 0.7)
     # Bags under the eyes; brows lifted at the outer ends for a friendly look.
     rect(11, 22, 20, 22, (190, 140, 24), 0.7, True)
     for x in range(10, 21):
@@ -103,7 +95,7 @@ def head(b, skin, skin_dark, hair, ink, white, stubble, mouth):
     for s in (1, -1):
         b.ball((s * 0.200, 0.012, 1.230), (0.018, 0.030, 0.040), skin, 10, 7, w)      # small ears
         # Big bulging eyeballs with small pupils.
-        b.ball((s * 0.058, -0.232, 1.282), (0.056, 0.056, 0.066), white, 14, 10, w)
+        b.ball((s * 0.058, -0.232, 1.282), (0.060, 0.056, 0.066), white, 14, 10, w)
         b.ball((s * 0.050, -0.280, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
     # A big, round nose, sticking out.
     b.ball((0, -0.262, 1.215), (0.030, 0.034, 0.034), skin_dark, 10, 7, w)
@@ -132,7 +124,7 @@ def mesh():
     shoe = mat("HomeRunShoes", "2a2830", grain="leather")
     belt = mat("HomeRunBelt", "3a2a1c", grain="leather")
     ink = mat("HomeRunInk", "281e16", grain="cloth")
-    stubble = mat("HomeRunStubble", "b89c1c", grain="wood")
+    stubble = mat("HomeRunStubble", "c8a05a")
     mouth = mat("HomeRunMouth", "5c221e", grain="skin")
     white = mat("HomeRunWhite", "f6f4ea", grain="cloth")
 
@@ -145,10 +137,10 @@ def mesh():
         {"c": (0, 0, 0.64), "r": (0.198, 0.150), "w": hw, "m": belt},
     ], trim, segments=18, power=0.9)
     b.loft([  # an untucked jersey over a big round belly
-        {"c": (0, -0.030, 0.560), "r": (0.230, 0.230), "w": hw, "m": trim},
-        {"c": (0, -0.070, 0.610), "r": (0.255, 0.290), "w": hw, "m": trim},
-        {"c": (0, -0.085, 0.700), "r": (0.270, 0.320), "w": {"hips": .5, "spine": .5}},
-        {"c": (0, -0.060, 0.790), "r": (0.230, 0.250), "w": sw},
+        {"c": (0, -0.030, 0.560), "r": (0.205, 0.205), "w": hw},
+        {"c": (0, -0.075, 0.610), "r": (0.215, 0.265), "w": hw},
+        {"c": (0, -0.100, 0.700), "r": (0.225, 0.300), "w": {"hips": .5, "spine": .5}},
+        {"c": (0, -0.060, 0.790), "r": (0.205, 0.225), "w": sw},
         {"c": (0, -0.010, 0.930), "r": (0.205, 0.140), "w": cw},
         {"c": (0, 0, 1.015), "r": (0.175, 0.105), "w": cw},
         {"c": (0, 0, 1.042), "r": (0.098, 0.086), "w": cw, "m": trim},
