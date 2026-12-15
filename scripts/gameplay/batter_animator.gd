@@ -13,6 +13,11 @@ extends SkeletonModifier3D
 ## It also drives the swing clip's clock, so the contact frame lands exactly
 ## when the ball reaches the bat, and adds the power-swing coil, the squared
 ## bunt, the follow-through and a swing trail.
+##
+## Bunting plays its own pose ("bunt" in MotionClips): squared to the pitcher,
+## bat level across the plate. The clip runs from standing taller (top of the
+## zone) to knees bent (bottom), and is held at the frame that puts the bat at
+## the reticle's height, so the legs do the work and the solver only trims.
 
 const CONTACT_AT := 0.30        # "swing": bat crosses the plate
 const LOAD_AT := 0.15           # "swing": hands loaded, just before the bat starts forward
@@ -25,6 +30,7 @@ const SPINE_SHARE := 0.65       # how much of the aim the torso takes; the wrist
 const MAX_WRIST_DEG := 38.0
 const COIL_DEG := 24.0          # torso turned away from the pitcher at full charge
 const MAX_REACH_OFF := 0.55     # misses still aim for the reticle, within what a body can reach
+const SQUARE_TIME := 0.16       # seconds to square around to bunt (and to pull back)
 
 enum Mode { STANCE, CHARGE, SWING, BUNT }
 
@@ -48,7 +54,13 @@ var _toward_pitcher := 1.0     # sign of the pitcher side along skeleton x
 var aim_world := Vector3.ZERO  # reticle / ball target, world space
 var aim_weight := 0.0          # stance: a little lean toward the reticle
 var charge := 0.0              # 0..1 power-swing load
-var bunt_amount := 0.0
+var bunt_height := 0.0         # bunt clip: 0 = top of its range, 1 = bottom
+var _bunt_lo := {}             # bunt pose measured at each end of its range
+var _bunt_hi := {}
+var _swing_ref := {}           # the swing's contact frame (what the solver bends)
+var _blend_from: Array = []    # local bone poses to ease out of (squaring around / pulling back)
+var _blend_t := 1.0
+var _last_pose: Array = []
 
 # swing clock
 var _t := 0.0                  # seconds since the swing started
@@ -118,12 +130,18 @@ func _calibrate() -> void:
 	fig.anim.play("swing")
 	fig.anim.seek(CONTACT_AT, true)
 	fig.anim.pause()
-	sk.force_update_all_bone_transforms()
-	var g := sk.get_bone_global_pose(_bat)
-	_hands = g.origin
-	_bat_basis = g.basis.orthonormalized()
-	_sweet = g * _sweet_local
-	_pivot = sk.get_bone_global_pose(_spine).origin
+	_swing_ref = _measure()
+	_use_ref(_swing_ref)
+	if fig.anim.has_animation("bunt"):
+		fig.anim.play("bunt")
+		fig.anim.pause()
+		fig.anim.seek(0.0, true)
+		_bunt_hi = _measure()
+		fig.anim.seek(MotionClips.BUNT_LOW_FRAME / PoseRig.FPS, true)
+		_bunt_lo = _measure()
+		fig.anim.play("swing")
+		fig.anim.pause()
+		fig.anim.seek(CONTACT_AT, true)
 	var flat := Vector3(_sweet.x - _pivot.x, 0, _sweet.z - _pivot.z)
 	if flat.length() > 0.01:
 		_fwd = flat.normalized()
@@ -140,6 +158,41 @@ func _calibrate() -> void:
 	stance()
 
 
+## Where the solver's reference points sit in the pose the clip shows now.
+func _measure() -> Dictionary:
+	var sk := fig.skeleton
+	sk.force_update_all_bone_transforms()
+	var g := sk.get_bone_global_pose(_bat)
+	return {"hands": g.origin, "basis": g.basis.orthonormalized(), "sweet": g * _sweet_local,
+			"pivot": sk.get_bone_global_pose(_spine).origin}
+
+
+func _use_ref(r: Dictionary) -> void:
+	_hands = r.hands
+	_bat_basis = r.basis
+	_sweet = r.sweet
+	_pivot = r.pivot
+
+
+func _bunt_ref(h: float) -> Dictionary:
+	return {"hands": (_bunt_hi.hands as Vector3).lerp(_bunt_lo.hands, h),
+			"basis": Basis((_bunt_hi.basis as Basis).get_rotation_quaternion().slerp((_bunt_lo.basis as Basis).get_rotation_quaternion(), h)),
+			"sweet": (_bunt_hi.sweet as Vector3).lerp(_bunt_lo.sweet, h),
+			"pivot": (_bunt_hi.pivot as Vector3).lerp(_bunt_lo.pivot, h)}
+
+
+func can_bunt() -> bool:
+	return not _bunt_lo.is_empty()
+
+
+## Ease from the pose as drawn right now into whatever the clip shows next.
+func _start_blend() -> void:
+	if _last_pose.is_empty():
+		return
+	_blend_from = _last_pose.duplicate()
+	_blend_t = 0.0
+
+
 ## Batting stance, idling. A light lean toward the reticle reads as "tracking".
 func stance() -> void:
 	mode = Mode.STANCE
@@ -147,7 +200,6 @@ func stance() -> void:
 	_missed = false
 	_contact_done = false
 	charge = 0.0
-	bunt_amount = 0.0
 	if fig.anim:
 		fig.anim.speed_scale = 1.0
 	fig.play("bat_idle")
@@ -173,20 +225,44 @@ func cancel_charge() -> void:
 func set_bunt(on: bool) -> void:
 	if mode == Mode.SWING:
 		return
-	if on and mode != Mode.BUNT:
+	if on and mode != Mode.BUNT and can_bunt():
 		mode = Mode.BUNT
-		fig.current = "swing"
-		# square around into the held contact frame
+		_start_blend()
+		fig.current = "bunt"
 		fig.anim.speed_scale = 1.0
-		fig.anim.play("swing")
+		fig.anim.play("bunt")
 		fig.anim.pause()
+		bunt_height = _height_for(aim_world)
+		_seek_bunt()
 	elif not on and mode == Mode.BUNT:
+		# pull the bat back
+		_start_blend()
 		stance()
+		_use_ref(_swing_ref)
+
+
+## Bunt clip position (0 top, 1 bottom) that puts the bat at this height.
+func _height_for(world: Vector3) -> float:
+	var sk := fig.skeleton
+	var y := (sk.global_transform.affine_inverse() * world).y
+	return clampf(inverse_lerp(float(_bunt_hi.sweet.y), float(_bunt_lo.sweet.y), y), 0.0, 1.0)
+
+
+func _seek_bunt() -> void:
+	fig.anim.seek(bunt_height * MotionClips.BUNT_LOW_FRAME / PoseRig.FPS, true)
+	_use_ref(_bunt_ref(bunt_height))
 
 
 ## Start a swing. time_to_contact is when the ball reaches the bat (the clip's
 ## contact frame is moved there); kind is "contact", "power", "star" or "bunt".
 func swing(time_to_contact: float, kind: String, power := 0.0) -> void:
+	if kind == "bunt" and mode == Mode.BUNT:
+		# the ball comes to the bat: stay squared, the clock just runs
+		_kind = "bunt"
+		_t = 0.0
+		_tt = maxf(time_to_contact, 0.03)
+		return
+	_use_ref(_swing_ref)
 	_coil0 = charge if mode == Mode.CHARGE else 0.0
 	var from_bunt := mode == Mode.BUNT
 	mode = Mode.SWING
@@ -286,8 +362,9 @@ func _process(dt: float) -> void:
 			fig.anim.seek(lerpf(0.0, LOAD_AT, charge), true)
 			_w = move_toward(_w, aim_weight, dt * 3.0)
 		Mode.BUNT:
-			bunt_amount = move_toward(bunt_amount, 1.0, dt * 6.0)
-			fig.anim.seek(CONTACT_AT, true)
+			# the legs follow the reticle up and down
+			bunt_height = move_toward(bunt_height, _height_for(aim_world), dt * 4.0)
+			_seek_bunt()
 			_w = move_toward(_w, 1.0, dt * 6.0)
 		_:
 			_w = move_toward(_w, aim_weight, dt * 3.0)
@@ -338,15 +415,21 @@ static func _arc(from: Vector3, to: Vector3, max_deg: float, share: float) -> Qu
 	return Quaternion(axis.normalized(), ang)
 
 
-## Bunt: square around, bat level across the plate at the reticle, held out front.
-func _bunt_target(target: Vector3) -> Vector3:
-	return target
-
-
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	if _blend_t < 1.0:
+		_blend_t = minf(_blend_t + delta / SQUARE_TIME, 1.0)
+		var e := _blend_t * _blend_t * (3.0 - 2.0 * _blend_t)
+		for i in mini(_blend_from.size(), sk.get_bone_count()):
+			var b: Array = _blend_from[i]
+			sk.set_bone_pose_position(i, (b[0] as Vector3).lerp(sk.get_bone_pose_position(i), e))
+			sk.set_bone_pose_rotation(i, (b[1] as Quaternion).slerp(sk.get_bone_pose_rotation(i), e))
+	# the clip's pose before our own bending (and before mirroring), to blend out of later
+	_last_pose.resize(sk.get_bone_count())
+	for i in sk.get_bone_count():
+		_last_pose[i] = [sk.get_bone_pose_position(i), sk.get_bone_pose_rotation(i)]
 	var target := sk.global_transform.affine_inverse() * aim_world
 	if fig.pose_mirror:
 		# everything is solved right-handed, then mirrored
@@ -381,17 +464,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		sk.set_bone_global_pose(_spine, g)
 	# wrists
 	var wq := Quaternion.IDENTITY.slerp(_wrist_rot, w)
-	if mode == Mode.BUNT or (mode == Mode.SWING and _kind == "bunt"):
-		wq = wq * _bunt_wrist()
 	if _bat >= 0 and not wq.is_equal_approx(Quaternion.IDENTITY):
 		var g := sk.get_bone_global_pose(_bat)
 		g.basis = g.basis * Basis(wq)
 		sk.set_bone_global_pose(_bat, g)
 	_record_bat(sk)
-
-
-func _bunt_wrist() -> Quaternion:
-	return Quaternion.IDENTITY
 
 
 # ---------------------------------------------------------------- trail
