@@ -48,18 +48,17 @@ def face_image():
     rect(9, 23, 15, 28, (232, 150, 50), 0.35, True)              # ruddy cheeks
     # Five o'clock shadow over the jaw and upper lip.
     for y in range(26, 40):
-        rect(8, y, 39, y, (120, 96, 40), 0.10 + 0.012 * (y - 26))
-    rect(10, 33, 37, 39, (110, 88, 40), 0.25)
+        rect(8, y, 39, y, (96, 76, 30), 0.22 + 0.020 * (y - 26))
+    rect(9, 32, 38, 39, (84, 66, 28), 0.40)
+    for yy in range(24, 40, 2):
+        for xx in range(8 + (yy % 4) // 2, 40, 3):
+            rect(xx, yy, xx, yy, (60, 48, 24), 0.7)
     # Bags under the eyes; brows lifted at the outer ends for a friendly look.
     rect(11, 22, 20, 22, (190, 140, 24), 0.7, True)
     for x in range(10, 21):
         y = 7 + abs(x - 15) // 3
         rect(x, y, x, y + 1, ink, 0.95, True)
-    # Big round eyes with small pupils, set close.
-    ellipse(15.3, 15.0, 5.6, 5.2, ink, 1.0, True)
-    ellipse(15.3, 15.0, 4.7, 4.3, white, 1.0, True)
-    ellipse(17.2, 15.6, 1.7, 1.8, ink, 1.0, True)
-    rect(17, 14, 17, 14, white, 1.0, True)
+    ellipse(15.3, 15.0, 6.2, 5.8, (200, 150, 24), 0.8, True)  # socket shadow under the 3D eyeballs
     # A wide, easy smile: a curved lip line with a lighter lower lip.
     for x in range(12, 36):
         t = (x - 23.5) / 11.5
@@ -111,12 +110,10 @@ def head(b, skin, skin_dark, hair, ink, white):
     P.FACE_X, P.FACE_Z, P.face_image = saved
     bpy.data.materials["Face"].name = "HomeRunFace"
     for s in (1, -1):
-        b.ball((s * 0.266, 0.012, 1.240), (0.034, 0.056, 0.076), skin, 12, 8, w)      # ears
-        b.ball((s * 0.292, 0.006, 1.240), (0.012, 0.030, 0.042), skin_dark, 10, 6, w)
-        # The fringe: a thin horseshoe of hair above the ears and round the back.
-        b.ball((s * 0.236, 0.040, 1.300), (0.026, 0.070, 0.070), hair, 10, 7, w)
-    b.loft([{"c": (0.0, 0.215, z), "r": (r, 0.026), "w": w} for z, r in
-            ((1.330, 0.190), (1.280, 0.215), (1.220, 0.205))], hair, segments=10)
+        b.ball((s * 0.258, 0.012, 1.230), (0.018, 0.030, 0.040), skin, 10, 7, w)      # small ears
+        # Big bulging eyeballs with small pupils.
+        b.ball((s * 0.086, -0.232, 1.282), (0.066, 0.058, 0.070), white, 14, 10, w)
+        b.ball((s * 0.074, -0.284, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
     # A big, round nose, sticking out.
     b.ball((0, -0.268, 1.222), (0.046, 0.050, 0.052), skin_dark, 10, 7, w)
     b.ball((0, -0.288, 1.200), (0.032, 0.028, 0.030), skin, 8, 6, w)
@@ -198,5 +195,6 @@ def mesh():
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
-            b.verts[i] = pivot + (b.verts[i] - pivot) * 0.86
+            v = b.verts[i] - pivot
+            b.verts[i] = pivot + V((v.x * 0.80, v.y * 0.86, v.z * 1.0))
     return b.make("HomeRun", smooth=False)
