@@ -90,6 +90,8 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 ## try these before anything else; never a restriction.
 @export var natural_positions: Array[String] = []
 @export var fields_with_bat := false          # holds the bat (a wand...) in the field instead of a glove
+## No glove: catches with the bare left hand (Grok).
+@export var barehanded := false
 @export var catch_anim := "catch"             # animation played on a catch
 ## Metres. Above 0, a batted ball (or a throw to him) that passes within this
 ## range is pulled into his hand, like magic. The glove radius still applies.

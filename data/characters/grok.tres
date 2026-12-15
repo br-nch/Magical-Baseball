@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"grok"
+display_name = "Grok"
+number = 0
+slap_power = 7
+charge_power = 8
+contact = 7
+bunting = 2
+velocity = 6
+control = 7
+stamina = 10
+changeup = 2
+speed = 3
+arm = 8
+glove = 4
+reach = 5
+sure_hands = 5
+natural_positions = Array[String](["P", "1B", "LF"])
+barehanded = true
+trajectory = 1
+hit_direction = 1
+spread = 0
+skin_color = Color(0.84, 0.8, 0.7, 1)
+model_id = "grok"
+model_scale = 1.08

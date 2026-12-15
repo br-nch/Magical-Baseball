@@ -21,6 +21,9 @@ const CASES := [
 	["triple_t", false, "power", Vector2(-0.05, 0.5), Vector2(-0.05, 0.5), 0.0],
 	["tratchuar", false, "contact", Vector2(0.1, 0.6), Vector2(0.1, 0.6), 0.0],
 	["hedgehog", true, "contact", Vector2(0.0, 0.3), Vector2(0.0, 0.3), 0.0],
+	["grok", false, "contact", Vector2(0.1, 0.5), Vector2(0.1, 0.5), 0.0],
+	["grok", false, "power", Vector2(-0.12, 0.2), Vector2(-0.12, 0.2), 0.0],
+	["grok", false, "bunt", Vector2(0.05, 0.5), Vector2(0.0, 0.55), 0.0],
 ]
 const DUR := 0.6
 const LAB_FPS := 60

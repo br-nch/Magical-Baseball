@@ -45,7 +45,7 @@ func _init(sk: Skeleton3D, model_kind: String, anim: AnimationPlayer) -> void:
 		var p := sk.get_bone_parent(i)
 		parent[n] = sk.get_bone_name(p) if p >= 0 else ""
 	tail_hand["L"] = head.get("glove_socket", head["hand.L"])
-	tail_hand["R"] = head.get("bat_socket", head["hand.R"])
+	tail_hand["R"] = head["bat_socket"] if parent.get("bat_socket", "") == "hand.R" else _palm(head, "R")
 	track_prefix = String(anim.get_parent().get_path_to(sk)) if anim else "Armature/Skeleton3D"
 	if anim and anim.has_animation("idle"):
 		var idle := anim.get_animation("idle")
@@ -57,6 +57,12 @@ func _init(sk: Skeleton3D, model_kind: String, anim: AnimationPlayer) -> void:
 			if not _idle_tracks.has(bone):
 				_idle_tracks[bone] = {}
 			_idle_tracks[bone][idle.track_get_type(t)] = idle.track_get_key_value(t, 0)
+
+
+## The palm (6.5 cm past the wrist along the forearm), as player.py palm().
+static func _palm(h: Dictionary, side: String) -> Vector3:
+	var wr: Vector3 = h["hand." + side]
+	return wr + (wr - (h["forearm." + side] as Vector3)).normalized() * 0.065
 
 
 # ---------------------------------------------------------------- pose helpers

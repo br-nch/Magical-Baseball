@@ -18,6 +18,7 @@ import entity
 import log_guy
 import player as P
 import ghost
+import grok
 import occasius
 import seamus
 import tratchuar
@@ -373,7 +374,8 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
-              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS}.get(kind, {})
+              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
+              "grok": grok.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -386,6 +388,8 @@ def table_for(kind):
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
+    if kind == "grok":  # he bats with his only hand, the left
+        table["bat_socket"] = ("hand.L", P.palm(1), P.palm(1) + V((0, -0.08, 0)))
     if kind == "stilts":
         up = V((0, 0, STILT))
         table = {n: (p, h + up if n != "root" else h, t + up if n != "root" else t)
@@ -450,6 +454,8 @@ def tongue_amount(frame):
 
 def key(arm, kind, table, p, at, name):
     R, H = P.solve(p, table)
+    if kind == "grok":
+        R["bat_socket"] = R["hand.L"]
     if kind == "stilts":  # solve() measures hips from the player's height
         for side in ("L", "R"):
             yaw = p[f"toe{side}"][0]
@@ -503,6 +509,8 @@ def animate(arm, kind, table):
         clips.update(tratchuar.clips())
     if kind == "occasius":
         clips.update(occasius.clips())
+    if kind == "grok":
+        clips.update(grok.clips())
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
@@ -521,6 +529,8 @@ def animate(arm, kind, table):
                 t = t * t * (3 - 2 * t)
             p = P.mix(a, c, t)
             p = retarget(kind, p)
+            if kind == "grok":
+                p = grok.retarget(p, name)
             p = hips_fix(kind, table, p)
             key(arm, kind, table, p, f, name)
         made[name] = (action, end)
@@ -542,7 +552,8 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
+            "grok": grok.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -555,8 +566,16 @@ def build(kind):
     return arm, mesh, made
 
 
+KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
+         "ghost", "grok")
+
+
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost"):
+    """blender -b -P characters.py [-- kind ...]: build some (default: all)."""
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for kind in KINDS:
+        if wanted and kind not in wanted:
+            continue
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -566,6 +585,8 @@ def main():
             pb.matrix_basis.identity()
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
+    if wanted:
+        return
     reset()
     export_glb(os.path.join(OUT, "triple_t_bat.glb"), [log_guy.club()])
     reset()
