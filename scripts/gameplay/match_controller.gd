@@ -1020,8 +1020,6 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	if star:
 		AbilityDB.apply_star_swing(c.star_swing_id, hit)
 		hud.flash(AbilityDB.star_swing_name(c.star_swing_id) + "!", Color(1, 0.85, 0.2), 1.2)
-	elif q > 0.85:
-		hud.flash("NICE!", Color(0.6, 1.0, 0.6), 0.8)
 	var pw := AbilityDB.create_power(c.power_id)
 	if pw:
 		pw.modify_hit(hit)
@@ -1130,16 +1128,18 @@ func _launch_hit(hit: Dictionary) -> void:
 	_begin_play()
 
 
-func _strike(msg: String) -> void:
+## The pop-up only ever says STRIKE (or OUT on strike three); `reason` is
+## for the log so playtest reports still tell a whiff from a called strike.
+func _strike(reason: String) -> void:
 	state.strikes += 1
 	if state.strikes >= 3:
 		state.outs += 1
-		hud.flash("STRIKEOUT!", Color(1, 0.4, 0.4), 1.4)
-		_log("strikeout")
+		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
+		_log("strikeout (%s)" % reason)
 		_batter_done()
 	else:
-		hud.flash(msg, Color(1, 0.6, 0.4), 0.9)
-		_log(msg)
+		hud.flash("STRIKE", Color(1, 0.6, 0.4), 0.9)
+		_log(reason)
 	_pause_result(1.1)
 
 
@@ -2028,7 +2028,7 @@ func _foul_ball() -> void:
 		return
 	if state.strikes < 2:
 		state.strikes += 1
-	hud.flash("FOUL BALL", Color(1, 0.8, 0.5), 1.0)
+	hud.flash("FOUL", Color(1, 0.8, 0.5), 1.0)
 	_log("foul")
 	_pause_result(1.6, true)
 
