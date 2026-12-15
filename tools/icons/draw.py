@@ -191,6 +191,31 @@ def occasius():
         i.px(x, y, '8a8c9c')
     return i.done()
 
+def ghost():
+    """Gaunt spectral-blue face: hollow glowing eyes, waxed handlebar, striped pillbox tipped back."""
+    i = Ic()
+    i.r(2,11,4,15,'a8c8ec'); i.r(19,11,21,15,'8cb0dc')                 # jug ears
+    i.p([(5,8),(12,8),(12,23),(9,23),(5,17)], 'c4e2fa')                 # long gaunt face
+    i.p([(12,8),(18,8),(18,17),(15,23),(12,23)], 'a6c8ec')
+    i.r(6,15,8,18,'98bce4'); i.r(16,15,17,18,'86acd8')                  # hollow cheeks
+    i.r(6,10,10,13,'3c5a96'); i.r(13,10,17,13,'34508a')                 # sunken sockets
+    i.r(7,11,9,12,'101c3c'); i.r(14,11,16,12,'101c3c')
+    i.px(8,11,'e8ffff'); i.px(15,11,'e8ffff'); i.px(8,12,'96e6ff'); i.px(15,12,'96e6ff')
+    i.r(6,9,10,9,'1c2c58'); i.r(13,8,17,8,'1c2c58')                      # mismatched brows
+    i.r(11,12,12,15,'90b4e0')                                           # nose
+    # waxed handlebar mustache, curled up at the ends
+    i.r(7,16,16,17,'182448'); i.r(5,15,6,16,'182448'); i.r(17,15,18,16,'182448')
+    i.px(4,14,'182448'); i.px(19,14,'182448'); i.px(4,13,'182448'); i.px(19,13,'182448')
+    i.r(8,19,15,19,'182448'); i.r(9,18,14,18,'f0ffff')                  # grin, one tooth gone
+    i.px(11,18,'182448')
+    # striped pillbox, tipped back and to one side, short brim
+    i.p([(4,7),(4,2),(19,1),(20,6)], '2c4278')
+    for x in (6, 10, 14, 18):
+        i.r(x,2,x+1,6,'c8e6ff')
+    i.p([(4,2),(19,1),(19,0),(4,1)], '22346a')
+    i.p([(3,7),(20,6),(19,8),(4,9)], '1c2c58')                          # brim
+    return i.done()
+
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
 '3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
 '6':['111','100','111','101','111'],'7':['111','001','001','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']}
@@ -211,4 +236,4 @@ def placeholder(num=None):
     return i.done()
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
-        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius}
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost}

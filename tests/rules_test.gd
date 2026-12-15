@@ -90,6 +90,53 @@ func _run() -> void:
 	m._foul_ball()
 	_check("two-strike foul swing: still alive", m.state.outs == 0 and m.state.strikes == 2)
 
+	# foul tips: held by the catcher it's a strike, even strike three
+	_set_situation([-1, -1, -1], 0, 0)
+	m._foul_tip_held()
+	_check("foul tip: a strike", m.state.strikes == 1 and m.state.outs == 0)
+	_set_situation([-1, -1, -1], 0, 2)
+	m._foul_tip_held()
+	_check("two-strike foul tip held: strikeout", m.state.outs == 1 and m.state.strikes == 0)
+	_check("held tip: ball shown going to the mitt", m.ball.visible and m.tip_t == 0.0)
+	_set_situation([-1, -1, -1], 0, 2)
+	m._foul_tip_dropped()
+	_check("two-strike foul tip dropped: just a foul", m.state.outs == 0 and m.state.strikes == 2)
+	_set_situation([-1, -1, -1], 0, 1)
+	m._foul_tip_dropped()
+	_check("one-strike foul tip dropped: strike two", m.state.strikes == 2)
+
+	# fielded in foul ground before it passed a base: foul
+	_set_situation([-1, -1, -1], 0, 0)
+	_hit(10.0, -5.0, 40.0)
+	m.ball.position = Vector3(-6.0, 0.1, -3.0)
+	m.ball.has_bounced = true
+	m._on_catch(m.fielder_by_pos["3B"])
+	_check("fielded on foul ground before the base: foul", m.phase == MatchController.Phase.PITCH_RESULT and m.state.strikes == 1)
+	# fielded in fair ground in the infield: in play
+	_set_situation([-1, -1, -1], 0, 0)
+	_hit(10.0, -5.0, 40.0)
+	m.ball.position = Vector3(-3.0, 0.1, -6.0)
+	m.ball.has_bounced = true
+	m._on_catch(m.fielder_by_pos["3B"])
+	_check("fielded on fair ground in the infield: in play", m.phase == MatchController.Phase.IN_PLAY and m.ball_touched)
+	# caught on the fly in foul ground: out
+	_set_situation([-1, -1, -1], 0, 0)
+	_hit(10.0, 40.0, 40.0)
+	m.ball.position = Vector3(-6.0, 1.2, -3.0)
+	m._on_catch(m.fielder_by_pos["3B"])
+	_check("foul fly caught: out", m.state.outs == 1)
+	# bobbled on foul ground before it passed a base: foul, not a live ball
+	var bobbled := false
+	for i in 400:
+		_set_situation([-1, -1, -1], 0, 0)
+		_hit(25.0, -5.0, 40.0)
+		m.ball.position = Vector3(-6.0, 0.1, -3.0)
+		m.ball.has_bounced = true
+		if m._rolls_error(m.fielder_by_pos["3B"], 1.0):
+			bobbled = true
+			break
+	_check("bobbled on foul ground: foul", bobbled and m.phase == MatchController.Phase.PITCH_RESULT and not m.ball_touched)
+
 	# runner passing the runner ahead is out
 	_set_situation([0, -1, -1], 0)
 	_hit(15.0, -5.0, -10.0)

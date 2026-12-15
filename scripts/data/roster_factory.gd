@@ -104,10 +104,11 @@ static func generic_team(team_name: String, short: String, primary: Color, secon
 
 
 ## Random nine from the whole roster (the CPU's pick on character select).
-static func random_ids(rng: RandomNumberGenerator, count := 9) -> Array[StringName]:
+static func random_ids(rng: RandomNumberGenerator, count := 9, exclude: Array[StringName] = []) -> Array[StringName]:
 	var pool: Array[StringName] = []
 	for c in CharacterDB.all():
-		pool.append(c.id)
+		if not c.id in exclude:
+			pool.append(c.id)
 	var ids: Array[StringName] = []
 	while ids.size() < count and not pool.is_empty():
 		ids.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))

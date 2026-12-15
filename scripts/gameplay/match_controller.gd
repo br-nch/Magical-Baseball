@@ -14,10 +14,14 @@ signal restart_requested
 enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
 
 const SWING_LAG := 0.08          # press -> bat reaches the zone
-const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
+## The zone is as wide as the plate on the field (the art scales the plate up
+## with the game-sized ball), not the real 17 inches, which looked narrower
+## than the plate.
+const ZONE_HALF_W := ModelDB.GAME_PLATE_WIDTH * 0.5
 ## The drawn box is the zone. Any part of the (game-sized) ball touching it is
-## a strike. The rulebook height is stretched a little for a friendlier zone.
-const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
+## a strike. The rulebook height is stretched for a friendlier zone, in step
+## with the wider plate.
+const ZONE_HEIGHT_GROW := 0.35   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
 ## No aiming reticle: before the release the stick sets roughly where the
@@ -92,6 +96,7 @@ const SWING_FULL_CHARGE := 0.9
 const CONTACT_WINDOW_BONUS := 1.2   # contact swings get a more forgiving timing window
 const LAYER_SWING_RING := 2
 const LAYER_AIM := 4
+const LAYER_CATCHER := BroadcastCamera.LAYER_CATCHER
 const ALL_LAYERS := 0xFFFFF
 var hud: Hud
 var fielders: Array[Fielder] = []
@@ -123,6 +128,12 @@ const BUNT_POP := 0.45             # this far above centre (fraction of the reac
 const BUNT_CHOP := 0.5             # this far below centre chops it
 const BUNT_SPRAY := 52.0           # degrees off centre at the ring's edge (fair is 45)
 const BUNT_CHARGE_TO := 0.5        # third baseman charges to this far from home (fraction of a base path)
+## Foul tips: contact out on the rim of the reach is sometimes only a nick that
+## goes sharp and straight back. Caught by the catcher it's a strike (and can be
+## strike three); dropped, it's an ordinary foul ball.
+const FOUL_TIP_EDGE := 0.85        # fraction of the reach where contact can be a nick
+const FOUL_TIP_CHANCE := 0.35      # chance a rim contact is a tip
+const FOUL_TIP_FLIGHT := 0.09      # seconds from the bat into the mitt
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
@@ -152,6 +163,9 @@ var bunting := false
 var star_armed := false
 var plate_pos := Vector3.ZERO
 var arrived := false
+var tip_t := -1.0            # time since a held foul tip left the bat (-1 = none)
+var tip_from := Vector3.ZERO
+var tip_to := Vector3.ZERO
 
 # ball in play
 var controlled: Fielder
@@ -378,6 +392,13 @@ func swing_reach() -> float:
 	return reach
 
 
+## A held ball goes where the hand was actually drawn this frame (after the
+## IK and crouch layers), so it sits in his hand instead of floating nearby.
+func _on_fielder_posed(f: Fielder) -> void:
+	if f == holder and ball.state == Ball.State.HELD:
+		ball.position = f.hand_pos()
+
+
 func _start_half_inning() -> void:
 	for f in fielders:
 		f.queue_free()
@@ -390,6 +411,7 @@ func _start_half_inning() -> void:
 		f.outfield_range = stage.outfield_range
 		add_child(f)
 		f.setup(team.player_at(pos), pos, spots[pos], team)
+		f.figure.posed.connect(_on_fielder_posed.bind(f))
 		fielders.append(f)
 		fielder_by_pos[pos] = f
 	_clear_runners()
@@ -446,6 +468,7 @@ func _begin_pitch() -> void:
 	bunting = false
 	star_armed = false
 	arrived = false
+	tip_t = -1.0
 	break_off = Vector2.ZERO
 	break_vel = Vector2.ZERO
 	holder = null
@@ -458,6 +481,9 @@ func _begin_pitch() -> void:
 		f.position.y = stage.stand_height(f.position.x, f.position.z)
 		f.figure.play("idle")
 	var c := fielder_by_pos["C"] as Fielder
+	# the batting camera looks out from the catcher's eyes, so it leaves him out
+	for fl in fielders:
+		_set_layers(fl, LAYER_CATCHER if fl == c else 1)
 	c.face_point(stage.mound_position())
 	c.position.z = 1.6
 	c.position.z = 1.8
@@ -526,6 +552,11 @@ func _apply_pitch_views() -> void:
 	_flip_aim = human[f] and (_split_on or camera.mode == BroadcastCamera.Mode.PITCHER)
 
 
+func _set_layers(n: Node, layers: int) -> void:
+	for v in n.find_children("*", "VisualInstance3D", true, false):
+		(v as VisualInstance3D).layers = layers
+
+
 func _set_split(on: bool) -> void:
 	_split_on = on
 	split.set_active(on)
@@ -584,6 +615,10 @@ func _physics_process(dt: float) -> void:
 			# a dead ball (foul, homer) keeps flying so you can watch it land
 			if ball.visible and ball.state == Ball.State.LIVE:
 				ball.step(dt, stage)
+			elif tip_t >= 0.0:
+				# a held foul tip: off the bat and into the mitt
+				tip_t += dt
+				ball.position = tip_from.lerp(tip_to, minf(tip_t / FOUL_TIP_FLIGHT, 1.0))
 			if phase_time > result_wait:
 				_after_play()
 		Phase.IN_PLAY:
@@ -931,7 +966,10 @@ func _resolve_pitch() -> void:
 			star_armed = false
 		_log("swing err=%.3f dist=%.2f window=%.3f reach=%.2f" % [err, dist, window, reach])
 		if absf(err) <= window and dist <= reach:
-			_contact_swing(b2, err, window, dist, reach, star)
+			if not star and dist >= reach * FOUL_TIP_EDGE and rng.randf() < FOUL_TIP_CHANCE:
+				_foul_tip()
+			else:
+				_contact_swing(b2, err, window, dist, reach, star)
 		else:
 			if batter_anim:
 				batter_anim.missed()
@@ -988,6 +1026,39 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	play_was_bunt = false
 	_launch_hit(hit)
+
+
+## The bat only nicked it: the ball goes sharp and straight back at the catcher.
+## If he holds it, it's a strike like a swing and miss, so it can be strike
+## three. If he doesn't, it's a plain foul ball.
+func _foul_tip() -> void:
+	if batter_anim:
+		batter_anim.contact()
+	var catcher := fielder_by_pos["C"] as Fielder
+	if rng.randf() < catcher.character.error_chance(1.0):
+		_foul_tip_dropped()
+	else:
+		_foul_tip_held()
+
+
+func _foul_tip_held() -> void:
+	_log("foul tip, caught")
+	tip_from = ball.position
+	tip_to = to_local((fielder_by_pos["C"] as Fielder).figure.glove_world())
+	tip_t = 0.0
+	holder = null
+	ball.hold()
+	_strike("FOUL TIP")
+	ball.visible = true
+
+
+func _foul_tip_dropped() -> void:
+	_log("foul tip, dropped")
+	play_was_bunt = false
+	infield_fly = false
+	runs_this_play = 0
+	ball.launch(ball.position, Vector3(rng.randf_range(-3.0, 3.0), rng.randf_range(2.0, 4.5), rng.randf_range(9.0, 13.0)))
+	_foul_ball()
 
 
 func _contact_bunt(b2: Vector2) -> void:
@@ -1264,6 +1335,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
 				var edge := 0.0 if pulled_by == f else _flat_dist(ball.position, f.position) / reach
 				if _rolls_error(f, edge):
+					if phase != Phase.IN_PLAY:
+						return
 					break
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
@@ -1456,6 +1529,12 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 	var diff := clampf((ball.vel.length() - 8.0) / 22.0, 0.0, 1.0) * 0.65 + clampf(edge, 0.0, 1.0) * 0.35
 	if rng.randf() >= f.character.error_chance(diff):
 		return false
+	if not fair_locked and not stage.is_fair(ball.position):
+		# touched over foul ground before it was fair (on the fly or before
+		# passing a base): the ball is foul, not loose in play
+		_log("%s drops it in foul territory" % f.pos_name)
+		_foul_ball()
+		return true
 	# the ball squirts off the glove; it can't be a fly out any more
 	ball_touched = true
 	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15

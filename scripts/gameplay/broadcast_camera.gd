@@ -12,12 +12,16 @@ var zone_height := 0.5
 var _cut := false
 var batter_side := -1.0   # x side of the plate the batter stands on (-1 righty, +1 lefty)
 
-## Umpire's-eye batting view: just behind the catcher, eyes about a metre
-## above the middle of the zone, in the slot on the batter's side of the plate.
-const UMP_BACK := 3.4
-const UMP_EYE := 1.45
-const UMP_SLOT := 0.4
-const UMP_FOV := 52.0
+## Catcher-cam batting view: from about where the catcher's eyes are, a little
+## above the middle of the zone, so the zone faces the camera nearly square on
+## instead of being looked down at. The catcher himself is hidden in this view.
+## Nudged toward the batter's side of the plate.
+const CAM_BACK := 3.4
+const CAM_EYE := 0.4
+const CAM_SLOT := 0.2
+const CAM_FOV := 46.0
+## The catcher is drawn on this layer and left out of the batting view only.
+const LAYER_CATCHER := 8
 var mound_dist := 13.5     # from the stage: the pitcher and overview shots scale with the field
 var fence_center := 58.0
 
@@ -49,10 +53,10 @@ func _process(dt: float) -> void:
 	var want_fov := 58.0
 	match mode:
 		Mode.PITCH:
-			want_pos = Vector3(batter_side * UMP_SLOT, zone_center + UMP_EYE + maxf(0.0, zone_height - 0.5) * 0.5, UMP_BACK + maxf(0.0, zone_center - 0.55) * 0.8)
+			want_pos = Vector3(batter_side * CAM_SLOT, zone_center + CAM_EYE + maxf(0.0, zone_height - 0.5) * 0.3, CAM_BACK + maxf(0.0, zone_center - 0.55) * 0.8)
 			var look_z := mound_dist * 0.89
-			want_look = Vector3(batter_side * UMP_SLOT * 0.3, zone_center - 2.3 * look_z / 12.0, -look_z)   # zone low-middle of the screen, pitcher above
-			want_fov = UMP_FOV
+			want_look = Vector3(batter_side * CAM_SLOT * 0.3, zone_center + 0.1, -look_z)   # nearly level: zone just below the middle, pitcher above
+			want_fov = CAM_FOV
 			k = 8.0
 		Mode.PITCHER:
 			# behind and above the mound, looking in at the batter and backstop
@@ -70,6 +74,8 @@ func _process(dt: float) -> void:
 			want_pos = Vector3(0, fence_center * 0.38, fence_center * 0.38)
 			want_look = Vector3(0, 0, -fence_center * 0.43)
 			k = 1.5
+	if cull_mask != 0:
+		cull_mask = (cull_mask & ~LAYER_CATCHER) if mode == Mode.PITCH else (cull_mask | LAYER_CATCHER)
 	var a := 1.0 - exp(-k * dt)
 	if _cut:
 		a = 1.0

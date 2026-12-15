@@ -126,7 +126,7 @@ func _tongue_tip() -> Vector3:
 	var i := sk.find_bone("tongue_tip") if sk else -1
 	if i < 0:
 		return fig.glove_world()
-	return sk.global_transform * sk.get_bone_global_pose(i).origin
+	return sk.global_transform * fig.bone_pose(i).origin
 
 
 # ------------------------------------------------------------------ events
