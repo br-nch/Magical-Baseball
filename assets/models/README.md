@@ -67,3 +67,7 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 ## "Deadball" Dooley (the Ghost)
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
+
+## Home Run (`characters/home_run.glb`)
+
+A yellow-skinned, balding, paunchy everyman dad and offense-first catcher: a round belly under an untucked jersey, a sparse brown fringe, two lonely wisps on top, five o'clock shadow, big round eyes and a wide grin. Standard bat, glove, sockets and animation names, plus the catcher's looping `crouch` (shared with Occasius). The jersey, pants and socks use `TeamPrimary` and `TeamSecondary`; skin, hair and shoes are fixed colours. Built by `tools/blender/home_run.py`.
