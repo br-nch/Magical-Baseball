@@ -373,6 +373,13 @@ func swing_reach() -> float:
 	return reach
 
 
+## A held ball goes where the hand was actually drawn this frame (after the
+## IK and crouch layers), so it sits in his hand instead of floating nearby.
+func _on_fielder_posed(f: Fielder) -> void:
+	if f == holder and ball.state == Ball.State.HELD:
+		ball.position = f.hand_pos()
+
+
 func _start_half_inning() -> void:
 	for f in fielders:
 		f.queue_free()
@@ -385,6 +392,7 @@ func _start_half_inning() -> void:
 		f.outfield_range = stage.outfield_range
 		add_child(f)
 		f.setup(team.player_at(pos), pos, spots[pos], team)
+		f.figure.posed.connect(_on_fielder_posed.bind(f))
 		fielders.append(f)
 		fielder_by_pos[pos] = f
 	_clear_runners()
