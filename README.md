@@ -41,7 +41,8 @@ The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top l
 
 Every character is one file in `data/characters/<id>.tres` (open it in the Godot Inspector). Adding a character is adding a file: the character select screen and the draft pick it up through `CharacterDB`. A file holds:
 
-- Model: `model_id` (`assets/models/characters/<id>.glb`, blank = the standard player), `bat_id` (blank = `<model_id>_bat.glb` if it exists, else the standard bat), `model_scale`, skin colour. Team colours come from the TeamPrimary / TeamSecondary materials on the model.
+- Name: `display_name` (shown everywhere), and optionally `full_name` with a nickname, shown under the name on the select screen (`"Dead Ball" Dooley`).
+- Model: `model_id` (`assets/models/characters/<id>.glb`, blank = the standard player), `bat_id` (blank = `<model_id>_bat.glb` if it exists, else the standard bat), glove `<model_id>_glove.glb` if it exists (else the standard glove), `model_scale`, skin colour. Team colours come from the TeamPrimary / TeamSecondary materials on the model.
 - Strike zone: measured per model by the art pipeline (`assets/models/strike_zones.json`); `strike_zone_override` in the file wins if set.
 - Hidden stats (1 to 10), each feeding a visible rating that players see as 0.5 to 5 stars:
   - Power: Slap Power, Charge Power
@@ -56,9 +57,11 @@ Every character is one file in `data/characters/<id>.tres` (open it in the Godot
 
 Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
 
-Fourteen of the eighteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
+Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Spectral` (`scripts/gameplay/spectral.gd`): a newsreel flicker on their glow and clips stepped at 14 poses a second (swings stay smooth, they are driven frame by frame).
 
-**Character select** (Versus CPU and Two Players): each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, with positions dealt at random (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y re-deals the positions at random, START is ready (B to change). The screen deliberately shows no "best position" hints; anyone can play anywhere and pitchers bat (no DH). There is no automatic optimal placement. The CPU's manager (`RosterFactory.cpu_positions`) keeps the best of three random deals: a bit better than random, nowhere near optimal.
+Nine of the nineteen files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
+
+**Character select** (Versus CPU and Two Players): the grid is two rows (nine columns, more with smaller tiles past eighteen characters); each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, with positions dealt at random (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y re-deals the positions at random, START is ready (B to change). The screen deliberately shows no "best position" hints; anyone can play anywhere and pitchers bat (no DH). There is no automatic optimal placement. The CPU's manager (`RosterFactory.cpu_positions`) keeps the best of three random deals: a bit better than random, nowhere near optimal.
 
 How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
 

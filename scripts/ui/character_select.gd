@@ -16,8 +16,11 @@ extends CanvasLayer
 signal done(away: TeamData, home: TeamData)
 signal back
 
-const COLS := 9
+## The grid is always two rows: nine columns, more (with smaller tiles) once
+## the roster passes eighteen.
+const MIN_COLS := 9
 const TILE := Vector2(118, 118)
+const GRID_MARGIN := 40.0
 const GAP := Vector2(8, 8)
 const GRID_TOP := 74.0
 const PANEL_TOP := 334.0
@@ -28,6 +31,7 @@ const CPU_PICK_DELAY := 0.45  # so each CPU / auto pick shows up on its own
 const TEAM_SIZE := 9
 
 var vs_cpu := false
+var cols := MIN_COLS
 var roster: Array[CharacterData] = []
 var sides: Array[Picker] = []
 var _pads: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
@@ -62,11 +66,12 @@ func _init(vs_cpu_ := false) -> void:
 func _ready() -> void:
 	layer = 10
 	roster = CharacterDB.all()
+	cols = maxi(MIN_COLS, ceili(roster.size() / 2.0))
 	for i in 2:
 		var s := Picker.new()
 		s.index = i
 		s.team = GameModes.TEAMS[i]
-		s.cursor = 0 if i == 0 else mini(COLS - 1, roster.size() - 1)
+		s.cursor = 0 if i == 0 else mini(cols - 1, roster.size() - 1)
 		sides.append(s)
 	if vs_cpu:
 		sides[1].cpu = true
@@ -180,12 +185,12 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 
 func _move_cursor(s: Picker, dir: Vector2i) -> void:
 	var n := roster.size()
-	var rows := ceili(n / float(COLS))
-	var col := s.cursor % COLS
-	var row := s.cursor / COLS
-	col = wrapi(col + dir.x, 0, COLS)
+	var rows := ceili(n / float(cols))
+	var col := s.cursor % cols
+	var row := s.cursor / cols
+	col = wrapi(col + dir.x, 0, cols)
 	row = wrapi(row + dir.y, 0, rows)
-	s.cursor = mini(row * COLS + col, n - 1)
+	s.cursor = mini(row * cols + col, n - 1)
 
 
 func _pick(s: Picker) -> void:
@@ -259,13 +264,16 @@ class View extends Control:
 
 	func _draw_grid(S: Vector2) -> void:
 		var n := sel.roster.size()
-		var tile := CharacterSelect.TILE
-		var w := CharacterSelect.COLS * (tile.x + CharacterSelect.GAP.x) - CharacterSelect.GAP.x
+		var cols := sel.cols
+		var gap := CharacterSelect.GAP
+		var fit := floorf((S.x - CharacterSelect.GRID_MARGIN * 2.0 - gap.x * (cols - 1)) / cols)
+		var tile := Vector2.ONE * minf(CharacterSelect.TILE.x, fit)
+		var w := cols * (tile.x + gap.x) - gap.x
 		var origin := Vector2((S.x - w) / 2.0, CharacterSelect.GRID_TOP)
 		var nf := MenuStyle.font(0.5, 1)
 		for i in n:
 			var c := sel.roster[i]
-			var p := origin + Vector2(i % CharacterSelect.COLS, i / CharacterSelect.COLS) * (tile + CharacterSelect.GAP)
+			var p := origin + Vector2(i % cols, i / cols) * (tile + gap)
 			draw_rect(Rect2(p, tile), MenuStyle.PANEL)
 			var shot := Portraits.headshot(c)
 			if shot:
@@ -350,10 +358,14 @@ class View extends Control:
 			draw_texture_rect(shot, Rect2(Vector2(hx, hy), Vector2(hs, hs)), false)
 		MenuStyle.text(self, Vector2(hx, hy + hs + 26), c.display_name.to_upper(), 22, MenuStyle.CHALK, MenuStyle.font(0.6, 2))
 		var sub := MenuStyle.font(0.3, 1)
-		MenuStyle.text(self, Vector2(hx, hy + hs + 46), "#%d   BATS %s" % [c.number, c.bats_text().to_upper()], 12, MenuStyle.DIM, sub)
-		MenuStyle.text(self, Vector2(hx, hy + hs + 62), "THROWS %s" % ("LEFT" if c.throws_left else "RIGHT"), 12, MenuStyle.DIM, sub)
+		var ny := hy + hs + 46
+		if c.full_name != "":
+			MenuStyle.text(self, Vector2(hx, ny - 2), c.full_name, 13, MenuStyle.CHALK, MenuStyle.font(0.3))
+			ny += 16
+		MenuStyle.text(self, Vector2(hx, ny), "#%d   BATS %s" % [c.number, c.bats_text().to_upper()], 12, MenuStyle.DIM, sub)
+		MenuStyle.text(self, Vector2(hx, ny + 16), "THROWS %s" % ("LEFT" if c.throws_left else "RIGHT"), 12, MenuStyle.DIM, sub)
 		if status != "":
-			MenuStyle.text(self, Vector2(hx, hy + hs + 96), status, 18, MenuStyle.GOLD, MenuStyle.font(0.6, 3))
+			MenuStyle.text(self, Vector2(hx, maxf(hy + hs + 96, ny + 36)), status, 18, MenuStyle.GOLD, MenuStyle.font(0.6, 3))
 		# the page, middle column
 		var cx := hx + hs + 18
 		var cy := pos.y + 54

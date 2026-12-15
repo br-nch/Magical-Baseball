@@ -138,16 +138,36 @@ def jersey_front():
     return c
 
 
+LETTERS = {  # strokes in a unit box, for the name across his shoulders
+    "D": [[(0, 0), (0, 1), (0.5, 1), (0.85, 0.78), (0.85, 0.22), (0.5, 0), (0, 0)]],
+    "O": [[(0.42 + 0.42 * math.sin(a / 12 * math.tau), 0.5 + 0.5 * math.cos(a / 12 * math.tau)) for a in range(13)]],
+    "L": [[(0, 1), (0, 0), (0.8, 0)]],
+    "E": [[(0.8, 1), (0, 1), (0, 0), (0.8, 0)], [(0, 0.5), (0.6, 0.5)]],
+    "Y": [[(0, 1), (0.42, 0.5)], [(0.84, 1), (0.42, 0.5), (0.42, 0)]],
+}
+
+
+def lettering(c, text, cx, z0, height, colour, r=2.6):
+    w, gap = height * 0.72, height * 0.34
+    x = cx - (len(text) * w + (len(text) - 1) * gap) / 2
+    for ch in text:
+        for line in LETTERS[ch]:
+            c.stroke([(x + u * w, z0 + v * height) for u, v in line], r, colour)
+        x += w + gap
+
+
 def jersey_back():
     c = Canvas(-0.26, 0.26, 0.56, 1.06, 300, ICE)
     pinstripes(c)
     navy = tint(56)
-    c.stroke([(-0.095, 0.925), (-0.065, 0.955), (-0.065, 0.785)], 7, navy)  # an unlucky 13
-    c.stroke([(-0.095, 0.785), (-0.035, 0.785)], 6, navy)
-    c.stroke([(0.015, 0.935), (0.045, 0.958), (0.085, 0.955), (0.100, 0.925), (0.085, 0.885),
+    lettering(c, "DOOLEY", 0.0, 0.930, 0.048, navy)
+    d = -0.035  # an unlucky 13, below the name
+    c.stroke([(-0.095, 0.925 + d), (-0.065, 0.955 + d), (-0.065, 0.785 + d)], 7, navy)
+    c.stroke([(-0.095, 0.785 + d), (-0.035, 0.785 + d)], 6, navy)
+    c.stroke([(x, z + d) for x, z in ((0.015, 0.935), (0.045, 0.958), (0.085, 0.955), (0.100, 0.925), (0.085, 0.885),
               (0.055, 0.872), (0.090, 0.858), (0.104, 0.820), (0.085, 0.790), (0.045, 0.783),
-              (0.015, 0.805)], 7, navy)
-    moth_holes(c, "back", 6, lambda x, z: -0.12 < x < 0.13 and 0.76 < z < 0.98 or z < 0.70)
+              (0.015, 0.805))], 7, navy)
+    moth_holes(c, "back", 6, lambda x, z: -0.16 < x < 0.17 and 0.72 < z < 1.0 or z < 0.70)
     ragged_hem(c, random.Random("hem-b"))
     return c
 

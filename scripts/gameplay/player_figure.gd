@@ -5,7 +5,6 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const GLOVE_SCENE := "res://assets/models/glove.glb"
 const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
@@ -55,7 +54,12 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
-		glove_node = _attach(GLOVE_SCENE, "glove_socket")
+		glove_node = _attach(ModelDB.glove_scene_path(model_id), "glove_socket")
+	if ModelDB.is_spectral(model_id):
+		var sp := Spectral.new()
+		sp.name = "Spectral"
+		add_child(sp)
+		sp.setup(self)
 	if skeleton:
 		ik = FieldingIK.new()
 		ik.name = "FieldingIK"

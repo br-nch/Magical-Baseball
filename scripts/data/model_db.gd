@@ -34,6 +34,25 @@ static func bat_scene_path(model_id: String, bat_id := "") -> String:
 	return "res://assets/models/bat.glb"
 
 
+## The model's own glove (characters/<model_id>_glove.glb) if the art has one,
+## otherwise the standard glove. Same origin and axis, so it goes on glove_socket.
+static func glove_scene_path(model_id: String) -> String:
+	if model_id != "" and model_id != "player":
+		var own := "res://assets/models/characters/%s_glove.glb" % model_id
+		if ResourceLoader.exists(own):
+			return own
+	return "res://assets/models/glove.glb"
+
+
+## Bodies that are see-through spirits: they flicker and animate a little
+## choppily, like an old newsreel (see Spectral).
+const SPECTRAL := ["ghost"]
+
+
+static func is_spectral(model_id: String) -> bool:
+	return model_id in SPECTRAL
+
+
 ## Returns Vector2(bottom, top) in metres above the batter's feet.
 static func strike_zone(model_id: String, model_scale: float) -> Vector2:
 	if _zones.is_empty():
