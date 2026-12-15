@@ -18,6 +18,7 @@ import entity
 import log_guy
 import player as P
 import ghost
+import home_run
 import occasius
 import seamus
 import tratchuar
@@ -501,7 +502,7 @@ def animate(arm, kind, table):
         clips["tongue"] = clips["catch"]
     if kind == "tratchuar":
         clips.update(tratchuar.clips())
-    if kind == "occasius":
+    if kind in ("occasius", "home_run"):  # the catchers' squat
         clips.update(occasius.clips())
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
@@ -542,7 +543,7 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "home_run": home_run.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -556,7 +557,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "home_run"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
