@@ -1,6 +1,6 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds hedgehog, stilts, gremlin and triple_t
+blender -b -P characters.py            builds every character
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -21,6 +21,7 @@ import ghost
 import occasius
 import seamus
 import tratchuar
+import wilbur
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
 V = Vector
@@ -542,7 +543,8 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
+            "wilbur": wilbur.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -556,7 +558,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "wilbur"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)

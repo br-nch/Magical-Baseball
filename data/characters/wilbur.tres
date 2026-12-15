@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"wilbur"
+display_name = "Wilbur"
+number = 31
+slap_power = 5
+charge_power = 6
+contact = 5
+bunting = 3
+velocity = 6
+control = 4
+stamina = 4
+changeup = 4
+speed = 9
+arm = 10
+glove = 6
+reach = 6
+sure_hands = 5
+natural_positions = Array[String](["RF", "LF", "CF"])
+trajectory = 1
+hit_direction = 1
+spread = 1
+skin_color = Color(0.8, 0.75, 0.55, 1)
+model_id = "wilbur"
