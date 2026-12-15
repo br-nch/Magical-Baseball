@@ -14,10 +14,14 @@ signal restart_requested
 enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
 
 const SWING_LAG := 0.08          # press -> bat reaches the zone
-const ZONE_HALF_W := ModelDB.PLATE_WIDTH * 0.5
+## The zone is as wide as the plate on the field (the art scales the plate up
+## with the game-sized ball), not the real 17 inches, which looked narrower
+## than the plate.
+const ZONE_HALF_W := ModelDB.GAME_PLATE_WIDTH * 0.5
 ## The drawn box is the zone. Any part of the (game-sized) ball touching it is
-## a strike. The rulebook height is stretched a little for a friendlier zone.
-const ZONE_HEIGHT_GROW := 0.15   # fraction of the rulebook height, split top and bottom
+## a strike. The rulebook height is stretched for a friendlier zone, in step
+## with the wider plate.
+const ZONE_HEIGHT_GROW := 0.35   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
 ## No aiming reticle: before the release the stick sets roughly where the
@@ -92,6 +96,7 @@ const SWING_FULL_CHARGE := 0.9
 const CONTACT_WINDOW_BONUS := 1.2   # contact swings get a more forgiving timing window
 const LAYER_SWING_RING := 2
 const LAYER_AIM := 4
+const LAYER_CATCHER := BroadcastCamera.LAYER_CATCHER
 const ALL_LAYERS := 0xFFFFF
 var hud: Hud
 var fielders: Array[Fielder] = []
@@ -444,6 +449,9 @@ func _begin_pitch() -> void:
 		f.position.y = stage.stand_height(f.position.x, f.position.z)
 		f.figure.play("idle")
 	var c := fielder_by_pos["C"] as Fielder
+	# the batting camera looks out from the catcher's eyes, so it leaves him out
+	for fl in fielders:
+		_set_layers(fl, LAYER_CATCHER if fl == c else 1)
 	c.face_point(stage.mound_position())
 	c.position.z = 1.6
 	c.position.z = 1.8
@@ -510,6 +518,11 @@ func _apply_pitch_views() -> void:
 		camera.cull_mask = mask
 	# from behind the mound, screen-right is the batter's left: flip the pitcher's stick
 	_flip_aim = human[f] and (_split_on or camera.mode == BroadcastCamera.Mode.PITCHER)
+
+
+func _set_layers(n: Node, layers: int) -> void:
+	for v in n.find_children("*", "VisualInstance3D", true, false):
+		(v as VisualInstance3D).layers = layers
 
 
 func _set_split(on: bool) -> void:
