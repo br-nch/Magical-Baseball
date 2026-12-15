@@ -199,9 +199,7 @@ func _tick() -> void:
 			anim.start_charge()
 		anim.charge = clampf(t / 0.9, 0.0, 1.0)
 	if kind == "bunt" and not swung:
-		anim.set_bunt(true)
-		var sd := 1.0 if bool(c[1]) else -1.0
-		fig.face(Vector3(-sd * 0.6, 0, -1.0))
+		anim.set_bunt(true)   # the bunt clip squares the body to the pitcher
 	if not swung:
 		anim.aim_world = reticle
 		anim.aim_weight = 0.15

@@ -63,3 +63,7 @@ An Irish two-way player on the player's own skeleton, with the standard bat, glo
 ## Occasius (`characters/occasius.glb`)
 
 A broad knight-catcher sealed in blackened steel plate with oil-painted sunset details with a faceless helm, on wider joints than the player's. Standard bat, glove, sockets and animation names, plus a looping `crouch` (the catcher's squat). The tabard and belt use `TeamPrimary` and `TeamSecondary`; rivets, plate edges and dents are painted into the armour texture. Built by `tools/blender/occasius.py`.
+
+## "Deadball" Dooley (the Ghost)
+
+A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.

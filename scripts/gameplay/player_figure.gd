@@ -5,7 +5,6 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const GLOVE_SCENE := "res://assets/models/glove.glb"
 const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
@@ -55,11 +54,17 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
-		glove_node = _attach(GLOVE_SCENE, "glove_socket")
+		glove_node = _attach(ModelDB.glove_scene_path(model_id), "glove_socket")
+	if ModelDB.is_spectral(model_id):
+		var sp := Spectral.new()
+		sp.name = "Spectral"
+		add_child(sp)
+		sp.setup(self)
 	if skeleton:
 		ik = FieldingIK.new()
 		ik.name = "FieldingIK"
 		skeleton.add_child(ik)
+		skeleton.skeleton_updated.connect(_on_skeleton_updated)
 	play("idle")
 
 
@@ -69,8 +74,36 @@ func hand_world(side := "R", beyond := 0.0) -> Vector3:
 	var i := skeleton.find_bone("hand." + side) if skeleton else -1
 	if i < 0:
 		return global_position + Vector3(0, 1.3, 0)
-	var p := skeleton.get_bone_global_pose(i)
+	var p := bone_pose(i)
 	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * beyond)
+
+
+## Emitted once the skeleton has its final pose for the frame (clip plus the
+## IK and pitch-height layers): the moment to put things in his hands.
+signal posed
+
+## The final (drawn) bone poses, skeleton space. Godot puts the clip-only
+## pose back after drawing, so get_bone_global_pose outside the update misses
+## the IK and crouch layers; this keeps what was actually drawn.
+var _posed := {}
+var _posed_frame := -10
+
+
+## A bone's pose as last drawn (skeleton space), falling back to the live
+## pose if the skeleton hasn't updated lately.
+func bone_pose(i: int) -> Transform3D:
+	if _posed.has(i) and Engine.get_process_frames() - _posed_frame <= 2:
+		return _posed[i]
+	return skeleton.get_bone_global_pose(i)
+
+
+func _on_skeleton_updated() -> void:
+	for n in ["hand.L", "hand.R", "bat_socket", "tongue_tip"]:
+		var i := skeleton.find_bone(n)
+		if i >= 0:
+			_posed[i] = skeleton.get_bone_global_pose(i)
+	_posed_frame = Engine.get_process_frames()
+	posed.emit()
 
 
 var _proportions := {}
@@ -100,8 +133,10 @@ func proportions() -> Dictionary:
 
 ## The middle of the glove's pocket, where a caught ball sits.
 func glove_world() -> Vector3:
-	if ik:
-		return ik.pocket_world()
+	var i := skeleton.find_bone("hand.L") if skeleton and ik else -1
+	if i >= 0:
+		var hand := bone_pose(i)
+		return skeleton.global_transform * (hand.origin + hand.basis.orthonormalized() * FieldingIK.POCKET)
 	return hand_world("L", 0.12)
 
 
@@ -112,7 +147,7 @@ func bat_tip_world(length := 0.45) -> Vector3:
 	var i := skeleton.find_bone("bat_socket")
 	if i < 0:
 		return hand_world("R")
-	var p := skeleton.get_bone_global_pose(i)
+	var p := bone_pose(i)
 	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * length)
 
 

@@ -89,6 +89,7 @@ static func all() -> Dictionary:
 		"slide": {keys = slide()},
 		"celebrate": {keys = celebrate(), loop = true},
 		"slump": {keys = slump(), loop = true},
+		"bunt": {keys = bunt(), linear = true},
 	}
 
 
@@ -261,6 +262,37 @@ static func slide() -> Array:
 			fistL = Vector3(0, 0, 1), fistR = Vector3(0, 0, 1), elbowL = Vector3(1, 0, 0), elbowR = Vector3(-1, 0, 0)})
 	var rest := P({head = Vector3(0, 46, 0), off = Vector3(0, 0.16, -0.45)}, down)
 	return [[0, st], [4, drop], [9, down], [24, rest], [40, rest]]
+
+
+# ---------------------------------------------------------------- batting
+
+## A batting pose in player.py's bat() style: both hands on the handle at
+## `hands`, the bat pointing along `bat_dir`. The pitcher is on the left (+X).
+static func bat(hands: Vector3, bat_dir: Vector3, changes: Dictionary) -> Dictionary:
+	var d := bat_dir.normalized()
+	var p := {handR = hands + d * 0.035, handL = hands - d * 0.04, gripR = d, gripL = d,
+			fistR = Vector3(0.6, -0.8, 0), fistL = Vector3(-0.6, -0.8, 0)}
+	p.merge(changes, true)
+	return P(p)
+
+
+## Squared around to bunt, facing the pitcher, bat level across the plate and
+## held out front. Not played: BatterAnimator seeks it by pitch height,
+## frame 0 = top of the zone (standing taller), BUNT_LOW_FRAME = bottom of the
+## zone (knees bent, chest down), so the body does the work, not just the bat.
+const BUNT_LOW_FRAME := 10
+
+static func bunt() -> Array:
+	var feet := {footL = Vector3(0.20, 0.14, 0.10), footR = Vector3(-0.02, -0.24, 0.10),
+			toeL = Vector3(60, 0, 0), toeR = Vector3(50, 0, 0),
+			kneeL = Vector3(1, 0.3, -0.1), kneeR = Vector3(1, -0.3, -0.1)}
+	var high := bat(Vector3(0.34, -0.40, 0.98), Vector3(0.05, -1, 0.12), feet.merged({
+			off = Vector3(0.05, -0.04, -0.09), hips = Vector3(50, 6, 0), chest = Vector3(62, 14, 0), head = Vector3(8, -4, 0),
+			elbowL = Vector3(0.1, 0.6, -1), elbowR = Vector3(0.1, -0.6, -1)}))
+	var low := bat(Vector3(0.36, -0.42, 0.66), Vector3(0.05, -1, 0.16), feet.merged({
+			off = Vector3(0.07, -0.05, -0.27), hips = Vector3(50, 20, 0), chest = Vector3(62, 32, 0), head = Vector3(8, -20, 0),
+			elbowL = Vector3(0.1, 0.6, -1), elbowR = Vector3(0.1, -0.6, -1)}))
+	return [[0, high], [BUNT_LOW_FRAME, low]]
 
 
 # ---------------------------------------------------------------- after the game

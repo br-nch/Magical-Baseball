@@ -54,6 +54,9 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 
 @export var id: StringName = &""              # file name, used for best friend / rival links
 @export var display_name := "Player"
+## Full name with nickname, shown on the select screen's info page
+## ('"Dead Ball" Dooley'). Blank = the display name is the whole name.
+@export var full_name := ""
 @export var number := 0
 @export var placeholder := false              # stand-in until the real character is designed
 
