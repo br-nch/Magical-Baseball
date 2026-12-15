@@ -13,6 +13,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+import barge
 import butterfingers
 import entity
 import log_guy
@@ -542,7 +543,7 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "barge": barge.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()
@@ -556,7 +557,13 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost"):
+    """Builds everything, or only the characters named after `--` (for example `-- barge`)."""
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    kinds = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus",
+             "occasius", "ghost", "barge")
+    for kind in kinds:
+        if only and kind not in only:
+            continue
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -566,6 +573,8 @@ def main():
             pb.matrix_basis.identity()
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
+    if only:
+        return
     reset()
     export_glb(os.path.join(OUT, "triple_t_bat.glb"), [log_guy.club()])
     reset()

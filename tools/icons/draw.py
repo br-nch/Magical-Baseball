@@ -216,6 +216,25 @@ def ghost():
     i.p([(3,7),(20,6),(19,8),(4,9)], '1c2c58')                          # brim
     return i.done()
 
+def barge():
+    """Yellow face under a towering faceted blue beehive, coral beads, a confident smirk."""
+    i = Ic()
+    i.p([(6,12),(8,6),(10,1),(12,0),(14,1),(16,6),(18,12),(18,23),(6,23)], '2e66d0')  # hair tower (behind)
+    i.p([(12,0),(14,6),(16,13),(16,23),(12,23)], '2458b8')
+    i.p([(10,6),(12,0),(12,9),(8,13)], '5a94f0')
+    i.r(10,8,13,8,'5a94f0'); i.r(9,4,14,4,'2458b8')
+    i.r(4,12,6,16,'f2c42c'); i.r(18,12,20,16,'d8a420')                   # ears
+    i.p([(5,12),(12,12),(12,22),(9,22),(5,18)], 'f8d838')                # face
+    i.p([(12,12),(19,12),(19,18),(16,22),(12,22)], 'e8c02c')
+    i.r(5,10,19,11,'3d7de6'); i.r(3,10,5,17,'3d7de6'); i.r(19,10,21,17,'2e66d0')   # fringe and side locks
+    i.r(7,14,10,16,'f6f2e8'); i.r(14,14,17,16,'f6f2e8')                  # eyes
+    i.r(9,14,10,16,'201418'); i.r(16,14,17,16,'201418')
+    i.r(7,13,10,13,'1c3c96'); i.r(14,13,17,13,'1c3c96')                  # brows
+    i.r(11,16,13,18,'e0a820')                                            # nose
+    i.r(8,19,16,19,'d83c38'); i.r(9,20,15,20,'e8584a'); i.px(17,18,'d83c38')   # smirk
+    i.r(7,22,17,23,'e8503e'); i.pts('c03a2c',8,22,10,22,12,22,14,22,16,22)     # beads
+    return i.done()
+
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
 '3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
 '6':['111','100','111','101','111'],'7':['111','001','001','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']}
@@ -236,4 +255,4 @@ def placeholder(num=None):
     return i.done()
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
-        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost}
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost, 'barge': barge}
