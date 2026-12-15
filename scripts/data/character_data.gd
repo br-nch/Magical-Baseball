@@ -74,7 +74,7 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 ## Hidden multiplier on top of Speed for characters faster than the scale
 ## allows (Sonnet). 1.0 for everyone else.
 @export_range(1.0, 2.0, 0.05) var speed_boost := 1.0
-## The Entity: frozen and slow while on camera, very fast off it (NeverSeenMoving).
+## The Entity: on camera it hops between frozen poses, off camera it is fast (NeverSeenMoving).
 @export var never_seen_moving := false
 @export_range(1, 10) var arm := 5             # throw speed and carry
 @export_range(1, 10) var glove := 5           # catch radius
