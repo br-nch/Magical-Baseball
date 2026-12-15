@@ -113,6 +113,12 @@ const SWING_REACH := 0.21
 const SWING_WINDOW := 0.08        # seconds either side of perfect, before Contact and swing type
 const CARRY := 0.05              # extra exit speed for a perfect fly ball
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
+## Foul tips: contact out on the rim of the reach is sometimes only a nick that
+## goes sharp and straight back. Caught by the catcher it's a strike (and can be
+## strike three); dropped, it's an ordinary foul ball.
+const FOUL_TIP_EDGE := 0.85        # fraction of the reach where contact can be a nick
+const FOUL_TIP_CHANCE := 0.35      # chance a rim contact is a tip
+const FOUL_TIP_FLIGHT := 0.09      # seconds from the bat into the mitt
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
@@ -142,6 +148,9 @@ var bunting := false
 var star_armed := false
 var plate_pos := Vector3.ZERO
 var arrived := false
+var tip_t := -1.0            # time since a held foul tip left the bat (-1 = none)
+var tip_from := Vector3.ZERO
+var tip_to := Vector3.ZERO
 
 # ball in play
 var controlled: Fielder
@@ -440,6 +449,7 @@ func _begin_pitch() -> void:
 	bunting = false
 	star_armed = false
 	arrived = false
+	tip_t = -1.0
 	break_off = Vector2.ZERO
 	break_vel = Vector2.ZERO
 	holder = null
@@ -578,6 +588,10 @@ func _physics_process(dt: float) -> void:
 			# a dead ball (foul, homer) keeps flying so you can watch it land
 			if ball.visible and ball.state == Ball.State.LIVE:
 				ball.step(dt, stage)
+			elif tip_t >= 0.0:
+				# a held foul tip: off the bat and into the mitt
+				tip_t += dt
+				ball.position = tip_from.lerp(tip_to, minf(tip_t / FOUL_TIP_FLIGHT, 1.0))
 			if phase_time > result_wait:
 				_after_play()
 		Phase.IN_PLAY:
@@ -913,7 +927,10 @@ func _resolve_pitch() -> void:
 			star_armed = false
 		_log("swing err=%.3f dist=%.2f window=%.3f reach=%.2f" % [err, dist, window, reach])
 		if absf(err) <= window and dist <= reach:
-			_contact_swing(b2, err, window, dist, reach, star)
+			if not star and dist >= reach * FOUL_TIP_EDGE and rng.randf() < FOUL_TIP_CHANCE:
+				_foul_tip()
+			else:
+				_contact_swing(b2, err, window, dist, reach, star)
 		else:
 			if batter_anim:
 				batter_anim.missed()
@@ -970,6 +987,39 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	play_was_bunt = false
 	_launch_hit(hit)
+
+
+## The bat only nicked it: the ball goes sharp and straight back at the catcher.
+## If he holds it, it's a strike like a swing and miss, so it can be strike
+## three. If he doesn't, it's a plain foul ball.
+func _foul_tip() -> void:
+	if batter_anim:
+		batter_anim.contact()
+	var catcher := fielder_by_pos["C"] as Fielder
+	if rng.randf() < catcher.character.error_chance(1.0):
+		_foul_tip_dropped()
+	else:
+		_foul_tip_held()
+
+
+func _foul_tip_held() -> void:
+	_log("foul tip, caught")
+	tip_from = ball.position
+	tip_to = to_local((fielder_by_pos["C"] as Fielder).figure.glove_world())
+	tip_t = 0.0
+	holder = null
+	ball.hold()
+	_strike("FOUL TIP")
+	ball.visible = true
+
+
+func _foul_tip_dropped() -> void:
+	_log("foul tip, dropped")
+	play_was_bunt = false
+	infield_fly = false
+	runs_this_play = 0
+	ball.launch(ball.position, Vector3(rng.randf_range(-3.0, 3.0), rng.randf_range(2.0, 4.5), rng.randf_range(9.0, 13.0)))
+	_foul_ball()
 
 
 func _contact_bunt(b2: Vector2) -> void:
@@ -1214,6 +1264,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
 				var edge := 0.0 if pulled_by == f else _flat_dist(ball.position, f.position) / reach
 				if _rolls_error(f, edge):
+					if phase != Phase.IN_PLAY:
+						return
 					break
 				_on_catch(f)
 				if phase != Phase.IN_PLAY:
@@ -1406,6 +1458,12 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 	var diff := clampf((ball.vel.length() - 8.0) / 22.0, 0.0, 1.0) * 0.65 + clampf(edge, 0.0, 1.0) * 0.35
 	if rng.randf() >= f.character.error_chance(diff):
 		return false
+	if not fair_locked and not stage.is_fair(ball.position):
+		# touched over foul ground before it was fair (on the fly or before
+		# passing a base): the ball is foul, not loose in play
+		_log("%s drops it in foul territory" % f.pos_name)
+		_foul_ball()
+		return true
 	# the ball squirts off the glove; it can't be a fly out any more
 	ball_touched = true
 	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15

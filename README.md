@@ -6,7 +6,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select), Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
+- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select, a one-by-one draft: player 1 picks, then player 2 or the CPU, and so on; a picked character is gone for the other side), Tutorial, Draft (listed, not open yet), Options (innings, park, roster; saved between sessions), Quit.
 - Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
@@ -26,7 +26,7 @@ Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6,
 
 How pitching works: there is no aiming reticle. Before the pitch the stick sets roughly where the pitch goes and the pitcher's body shows it: left/right walks him along the mound (pitch goes in or out), up makes him stand tall on his toes and release high (high pitch), down makes him crouch and release low (low pitch). Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
-How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul).
+How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul). Contact right on the rim of the dashed circle is sometimes only a nick, a foul tip: if the catcher holds it, it's a strike and can be strike three; if he drops it, it's a plain foul.
 The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, grows with a star swing, and shows bunt reach while you hold B.
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.

@@ -1,14 +1,17 @@
 ﻿class_name CharacterSelect
 extends CanvasLayer
-## Character select: both sides build a lineup of nine from every character
-## file (CharacterDB), over the attract game. Unlike the draft, both teams can
-## take the same character. Pick order is the starting batting order; once
-## both sides have nine, LineupScreen opens to set positions and the order.
+## Character select: a draft. The two sides take turns picking from every
+## character file (CharacterDB), over the attract game: away (player 1) picks,
+## then home, and so on until both have nine. A picked character is gone for
+## the other side, so nobody plays for both teams or twice for one. Pick order
+## is the starting batting order; once both sides have nine, LineupScreen
+## opens to set positions and the order.
 ##
-## Each side: stick moves its cursor, A picks, B takes back the last pick
-## (B with nobody picked goes back to the menu), Y shows pitching stats,
-## X shows more info, START fills the rest at random.
-## Against the CPU the home side picks at random straight away.
+## Each side: stick moves its cursor (both can browse at any time), A picks
+## on your turn, B takes back your last pick if nobody has picked since
+## (B before anyone has picked goes back to the menu), Y shows pitching stats,
+## X shows more info, START auto-picks at random for you from then on.
+## Against the CPU the home side takes a random free character on its turn.
 
 signal done(away: TeamData, home: TeamData)
 signal back
@@ -21,6 +24,8 @@ const PANEL_TOP := 334.0
 const REPEAT_DELAY := 0.34
 const REPEAT_RATE := 0.1
 const VIEWS := ["stars", "pitching", "info"]
+const CPU_PICK_DELAY := 0.45  # so each CPU / auto pick shows up on its own
+const TEAM_SIZE := 9
 
 var vs_cpu := false
 var roster: Array[CharacterData] = []
@@ -29,6 +34,9 @@ var _pads: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var _view: View
 var _t := 0.0
 var _finished := false
+## Every pick so far, in draft order, as side indices (0 = away, 1 = home).
+var _order: Array[int] = []
+var _auto_t := 0.0
 
 
 class Picker:
@@ -41,9 +49,10 @@ class Picker:
 	var stick_dir := Vector2i.ZERO
 	var stick_time := 0.0
 	var deny_t := 0.0
+	var auto := false  # START: random picks on this side's turns
 
 	func ready() -> bool:
-		return picks.size() >= 9
+		return picks.size() >= CharacterSelect.TEAM_SIZE
 
 
 func _init(vs_cpu_ := false) -> void:
@@ -61,9 +70,6 @@ func _ready() -> void:
 		sides.append(s)
 	if vs_cpu:
 		sides[1].cpu = true
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		sides[1].picks = RosterFactory.random_ids(rng)
 	_view = View.new()
 	_view.sel = self
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -89,9 +95,55 @@ func _physics_process(dt: float) -> void:
 		_drive(s, f, dt)
 		if _finished:
 			return
-	if not _finished and sides[0].ready() and sides[1].ready():
+	# the CPU, or a side on auto, picks after a beat
+	var t := on_turn()
+	if t and (t.cpu or t.auto):
+		_auto_t += dt
+		if _auto_t >= CPU_PICK_DELAY:
+			_random_pick(t)
+	else:
+		_auto_t = 0.0
+	if not _finished and on_turn() == null:
 		_finish()
 	_view.queue_redraw()
+
+
+## The side whose pick it is, or null once the draft is over. Away picks
+## first and the sides alternate; a side that is full (or a pool that is
+## empty) passes the turn on.
+func on_turn() -> Picker:
+	if taken_count() >= roster.size():
+		return null
+	var first := sides[_order.size() % 2]
+	if not first.ready():
+		return first
+	var other := sides[1 - first.index]
+	return null if other.ready() else other
+
+
+func taken_count() -> int:
+	return sides[0].picks.size() + sides[1].picks.size()
+
+
+func is_taken(id: StringName) -> bool:
+	return id in sides[0].picks or id in sides[1].picks
+
+
+func _random_pick(s: Picker) -> void:
+	_auto_t = 0.0
+	var pool: Array[StringName] = []
+	for c in roster:
+		if not is_taken(c.id):
+			pool.append(c.id)
+	if pool.is_empty():
+		return
+	var id: StringName = pool.pick_random()
+	_take(s, id)
+
+
+func _take(s: Picker, id: StringName) -> void:
+	s.picks.append(id)
+	_order.append(s.index)
 
 
 func _drive(s: Picker, f: InputFrame, dt: float) -> void:
@@ -115,25 +167,15 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 	if f.just(InputFrame.A):
 		_pick(s)
 	elif f.just(InputFrame.B):
-		if s.picks.is_empty():
-			if not _finished:
-				_finished = true
-				back.emit()
+		_undo(s)
+		if _finished:
 			return
-		s.picks.pop_back()
 	if f.just(InputFrame.Y):
 		s.view = "stars" if s.view == "pitching" else "pitching"
 	if f.just(InputFrame.X):
 		s.view = "stars" if s.view == "info" else "info"
 	if f.just(InputFrame.START) and not s.ready():
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		var pool: Array[StringName] = []
-		for c in roster:
-			if not c.id in s.picks:
-				pool.append(c.id)
-		while not s.ready() and not pool.is_empty():
-			s.picks.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		s.auto = not s.auto
 
 
 func _move_cursor(s: Picker, dir: Vector2i) -> void:
@@ -148,10 +190,34 @@ func _move_cursor(s: Picker, dir: Vector2i) -> void:
 
 func _pick(s: Picker) -> void:
 	var c := roster[s.cursor]
-	if s.ready() or c.id in s.picks:
+	if on_turn() != s or is_taken(c.id):
 		s.deny_t = 0.4
 		return
-	s.picks.append(c.id)
+	_take(s, c.id)
+
+
+## B: before any pick, back to the menu. Otherwise take back this side's last
+## pick, as long as nobody has picked since. Against the CPU the CPU's answer
+## is taken back too, so it is your turn again. Also switches auto off.
+func _undo(s: Picker) -> void:
+	if s.auto:
+		s.auto = false
+		return
+	if _order.is_empty():
+		_finished = true
+		back.emit()
+		return
+	var last := _order.size() - 1
+	if vs_cpu and _order[last] != s.index and s.picks.size() > 0:
+		sides[_order[last]].picks.pop_back()
+		_order.pop_back()
+		last -= 1
+	if last < 0 or _order[last] != s.index:
+		s.deny_t = 0.4
+		return
+	s.picks.pop_back()
+	_order.pop_back()
+	_auto_t = 0.0
 
 
 func _finish() -> void:
@@ -178,6 +244,14 @@ class View extends Control:
 		var mode := "VERSUS CPU" if sel.vs_cpu else "TWO PLAYERS"
 		var mf := MenuStyle.font(0.3, 4)
 		MenuStyle.text(self, Vector2(S.x - 48 - MenuStyle.text_width(mode, 14, mf), 44), mode, 14, MenuStyle.DIM, mf)
+		# whose pick it is, centred over the grid
+		var t := sel.on_turn()
+		if t:
+			var who := "CPU" if t.cpu else "PLAYER %d" % (t.index + 1)
+			var msg := "%s TO PICK  -  PICK %d OF %d" % [who, sel.taken_count() + 1, mini(CharacterSelect.TEAM_SIZE * 2, sel.roster.size())]
+			var tf := MenuStyle.font(0.55, 3)
+			var tw := MenuStyle.text_width(msg, 16, tf)
+			MenuStyle.text(self, Vector2((S.x - tw) / 2.0, 46), msg, 16, t.team.primary.lightened(0.45), tf)
 		_draw_grid(S)
 		var pw := (S.x - 48 * 2 - 24) / 2.0
 		for s in sel.sides:
@@ -205,14 +279,21 @@ class View extends Control:
 				fs -= 1
 			MenuStyle.text(self, p + Vector2(0, tile.y - 6), label, fs, name_col, nf, HORIZONTAL_ALIGNMENT_CENTER, tile.x)
 			MenuStyle.text(self, p + Vector2(6, 15), "#%d" % c.number, 11, MenuStyle.DIM)
-			# picked markers: a team-coloured pip per side that has them
+			# taken: greyed out under the team colour that has them
 			for s in sel.sides:
 				if c.id in s.picks:
-					MenuStyle.pip(self, p + Vector2(tile.x - 10 - s.index * 14, 10), 5, true, s.team.primary.lightened(0.25))
+					draw_rect(Rect2(p, tile), Color(MenuStyle.INK, 0.62))
+					draw_rect(Rect2(p, Vector2(tile.x, 5)), s.team.primary.lightened(0.25))
+					var tag: String = s.team.short
+					var tf := MenuStyle.font(0.6, 2)
+					MenuStyle.text(self, p + Vector2(0, tile.y * 0.5), tag, 18, s.team.primary.lightened(0.45), tf, HORIZONTAL_ALIGNMENT_CENTER, tile.x)
+			var turn := sel.on_turn()
 			for s in sel.sides:
-				if s.cursor == i and not s.ready():
+				if s.cursor == i and not s.ready() and not s.cpu:
 					var inset := 1.5 + s.index * 4.0
 					var col: Color = s.team.primary.lightened(0.35)
+					if turn != s:
+						col = Color(col, 0.45)  # browsing while waiting
 					if s.deny_t > 0.0:
 						col = MenuStyle.CHALK
 					draw_rect(Rect2(p + Vector2(inset, inset), tile - Vector2(inset, inset) * 2.0), col, false, 3.0)
@@ -223,10 +304,21 @@ class View extends Control:
 
 	func _draw_side(s: CharacterSelect.Picker, pos: Vector2, sz: Vector2) -> void:
 		var accent: Color = s.team.primary.lightened(0.35)
+		var my_turn := sel.on_turn() == s
 		draw_rect(Rect2(pos, sz), MenuStyle.PANEL)
-		draw_rect(Rect2(pos, Vector2(sz.x, 4)), accent)
+		draw_rect(Rect2(pos, Vector2(sz.x, 8 if my_turn else 4)), accent)
+		if my_turn:
+			draw_rect(Rect2(pos, sz), accent, false, 2.0)
 		var who := "CPU" if s.cpu else "PLAYER %d" % (s.index + 1)
-		MenuStyle.text(self, pos + Vector2(14, 28), "%s  -  %s" % [who, s.team.name.to_upper()], 16, accent, MenuStyle.font(0.55, 2))
+		var head := "%s  -  %s" % [who, s.team.name.to_upper()]
+		var hf := MenuStyle.font(0.55, 2)
+		MenuStyle.text(self, pos + Vector2(14, 28), head, 16, accent, hf)
+		var status := ""
+		if my_turn:
+			status = "AUTO" if s.auto else ("PICKING..." if s.cpu else "YOUR PICK")
+		elif s.auto and not s.ready():
+			status = "AUTO"
+
 		# the lineup, right column
 		var lx := pos.x + sz.x - 168
 		var ly := pos.y + 28
@@ -248,7 +340,7 @@ class View extends Control:
 		# the hovered character: big headshot and name, left column
 		var c := sel.hovered(s)
 		if s.cpu and s.picks.size() > 0:
-			c = CharacterDB.get_character(s.picks[0])
+			c = CharacterDB.get_character(s.picks[-1])
 		var hx := pos.x + 14
 		var hy := pos.y + 40
 		var hs := 150.0
@@ -260,6 +352,8 @@ class View extends Control:
 		var sub := MenuStyle.font(0.3, 1)
 		MenuStyle.text(self, Vector2(hx, hy + hs + 46), "#%d   BATS %s" % [c.number, c.bats_text().to_upper()], 12, MenuStyle.DIM, sub)
 		MenuStyle.text(self, Vector2(hx, hy + hs + 62), "THROWS %s" % ("LEFT" if c.throws_left else "RIGHT"), 12, MenuStyle.DIM, sub)
+		if status != "":
+			MenuStyle.text(self, Vector2(hx, hy + hs + 96), status, 18, MenuStyle.GOLD, MenuStyle.font(0.6, 3))
 		# the page, middle column
 		var cx := hx + hs + 18
 		var cy := pos.y + 54
@@ -303,13 +397,18 @@ class View extends Control:
 		var bx := pos.x + 26
 		var by := pos.y + sz.y - 20
 		if s.cpu:
-			MenuStyle.text(self, Vector2(bx - 10, by + 6), "Picked at random", 14, MenuStyle.DIM)
+			MenuStyle.text(self, Vector2(bx - 10, by + 6), "Picks at random on its turn", 14, MenuStyle.DIM)
 			return
 		bx = MenuStyle.button(self, Vector2(bx, by), "A", "PICK")
-		bx = MenuStyle.button(self, Vector2(bx, by), "B", "UNDO" if s.picks.size() > 0 else "BACK")
+		var b_label := "UNDO"
+		if s.auto:
+			b_label = "STOP AUTO"
+		elif sel._order.is_empty():
+			b_label = "BACK"
+		bx = MenuStyle.button(self, Vector2(bx, by), "B", b_label)
 		bx = MenuStyle.button(self, Vector2(bx, by), "Y", "PITCHING")
 		bx = MenuStyle.button(self, Vector2(bx, by), "X", "INFO")
-		MenuStyle.button(self, Vector2(bx, by), "START", "FILL")
+		MenuStyle.button(self, Vector2(bx, by), "START", "AUTO")
 
 	func _heading(p: Vector2, t: String) -> void:
 		MenuStyle.text(self, p, t, 12, MenuStyle.GOLD, MenuStyle.font(0.4, 3))
