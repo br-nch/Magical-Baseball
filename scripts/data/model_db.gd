@@ -6,6 +6,7 @@ extends RefCounted
 
 const ZONES_FILE := "res://assets/models/strike_zones.json"
 const PLATE_WIDTH := 0.432   # 17 inches
+const GAME_PLATE_WIDTH := 0.6   # the plate as modelled on the field, scaled up like the ball
 const RULE_BALL_RADIUS := 0.037
 
 static var _zones := {}

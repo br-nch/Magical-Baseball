@@ -112,10 +112,11 @@ func _diamond_props() -> void:
 	for i in [1, 2, 3]:
 		_box(Vector3(0.38, 0.08, 0.38), base_position(i) + Vector3(0, 0.04, 0), Color(0.98, 0.98, 0.96), PI / 4.0)
 	# home plate (pentagon from a prism + box)
-	_box(Vector3(0.43, 0.03, 0.22), Vector3(0, 0.015, -0.11), Color(0.98, 0.98, 0.96))
+	# game-sized like the sandlot's, to match the zone (ModelDB.GAME_PLATE_WIDTH)
+	_box(Vector3(0.6, 0.03, 0.3), Vector3(0, 0.015, -0.15), Color(0.98, 0.98, 0.96))
 	var tri := PrismMesh.new()
-	tri.size = Vector3(0.43, 0.215, 0.03)
-	var t := _mesh(tri, Vector3(0, 0.015, 0.105), Color(0.98, 0.98, 0.96), Vector3(-PI / 2.0, 0, 0))
+	tri.size = Vector3(0.6, 0.3, 0.03)
+	var t := _mesh(tri, Vector3(0, 0.015, 0.147), Color(0.98, 0.98, 0.96), Vector3(-PI / 2.0, 0, 0))
 	t.rotation = Vector3(PI / 2.0, 0, 0)
 
 
