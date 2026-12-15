@@ -253,36 +253,37 @@ def head(b, skin, skin_dark, hair, cap, cap_top, stache):
         {"c": (0, -0.002, 1.540), "r": (0.250, 0.268), "w": w},
         {"c": (0, -0.002, 1.541), "r": (0.020, 0.020), "w": w, "m": cap_top},
     ], cap, segments=16, power=1.1)
-    y0, y1 = -0.250, -0.375
-    lid = [(-0.190, y0, 1.415), (0.190, y0, 1.415), (0.140, y1, 1.398), (-0.140, y1, 1.398)]
+    y0, y1 = -0.236, -0.370
+    lid = [(-0.200, y0, 1.405), (0.200, y0, 1.405), (0.145, y1, 1.388), (-0.145, y1, 1.388)]
     under = [(x, y, z - 0.018) for x, y, z in lid]
     b.poly(lid[::-1], cap_top, w)
     b.poly(under, cap_top, w)
     for i in range(4):
         j = (i + 1) % 4
         b.poly((lid[i], lid[j], under[j], under[i]), cap_top, w)
-    tip_cap = Matrix.Rotation(-0.16, 3, "Y") @ Matrix.Rotation(-0.10, 3, "X")
+    tip_cap = Matrix.Rotation(-0.09, 3, "Y") @ Matrix.Rotation(-0.05, 3, "X")
     pivot = V((0.0, 0.0, 1.40))
     for i in range(first, len(b.verts)):
-        b.verts[i] = pivot + tip_cap @ (b.verts[i] - pivot) + V((0.02, 0, 0.02))
+        b.verts[i] = pivot + tip_cap @ (b.verts[i] - pivot) + V((0.01, 0, 0.0))
 
 
 def ball_and_chain(b, side, iron, ball, seam):
     """A shackle round the left wisp, three links and a ghostly baseball."""
     kn, an = P.mirror(P.KNEE, side), P.mirror(P.ANKLE, side)
     w = {"shin.L" if side == 1 else "shin.R": 1}
-    at = kn.lerp(an, 0.45)
-    b.loft([{"c": at + V((0, 0, -0.018)), "r": 0.060, "w": w},
-            {"c": at + V((0, 0, 0.018)), "r": 0.060, "w": w}], iron, segments=10)
-    hang = at + V((side * 0.055, 0.02, -0.03))
-    for k in range(3):
-        p = hang + V((side * 0.02 * k, 0.035 * k, -0.045 * k))
-        flat = (0.014, 0.026, 0.008) if k % 2 else (0.008, 0.026, 0.014)
-        b.ball(p, (flat[0], flat[1], 0.026), iron, 8, 5, w)
-    c = hang + V((side * 0.07, 0.16, -0.16))
+    at = kn.lerp(an, 0.45) + V((0, 0.004, 0))
+    b.loft([{"c": at + V((0, 0, -0.020)), "r": 0.043, "w": w},  # snug on the wisp
+            {"c": at + V((0, 0, -0.012)), "r": 0.052, "w": w},
+            {"c": at + V((0, 0, 0.012)), "r": 0.052, "w": w},
+            {"c": at + V((0, 0, 0.020)), "r": 0.045, "w": w}], iron, segments=10)
+    # One unbroken chain from the shackle down to the ball, beaded into links.
+    start = at + V((side * 0.040, 0.012, -0.004))
+    c = start + V((side * 0.06, 0.17, -0.20))
+    end = c + V((0, -0.010, 0.060))
+    sag = V((0, 0, -0.035))
+    pts = [start.lerp(end, t) + sag * math.sin(t * math.pi) for t in (k / 8 for k in range(9))]
+    b.loft([{"c": q, "r": 0.016 if k % 2 else 0.010, "w": w} for k, q in enumerate(pts)], iron, segments=6)
     b.ball(c, (0.068, 0.068, 0.068), ball, 12, 8, w)
-    for s in (1, -1):  # red-stitch seams, in ghost blue
-        b.ball(c + V((s * 0.04, -0.02, 0.0)), (0.034, 0.042, 0.050), seam, 8, 5, w)
 
 
 def mesh():
