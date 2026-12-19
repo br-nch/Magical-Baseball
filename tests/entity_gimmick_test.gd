@@ -16,7 +16,10 @@ func _initialize() -> void:
 	var team := TeamData.new()
 	r = Runner.new()
 	root.add_child(r)
-	r.setup(CharacterDB.instance(&"entity"), 0, 0, team, Vector3.ZERO)
+	# the Entity has the gimmick shelved for now: test it on a copy with it on
+	var c: CharacterData = CharacterDB.instance(&"entity").duplicate()
+	c.never_seen_moving = true
+	r.setup(c, 0, 0, team, Vector3.ZERO)
 
 
 func _process(_dt: float) -> bool:
