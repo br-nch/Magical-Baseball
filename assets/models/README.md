@@ -67,3 +67,14 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 ## "Deadball" Dooley (the Ghost)
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
+
+## Sterling (`characters/sterling.glb`)
+
+A butler on the player's own skeleton: black tailcoat with tails to the knee, starched shirt front and black bow tie painted on, white gloves, pressed trousers with a satin stripe, slicked hair greying at the temples and one eyebrow permanently raised. The waistcoat is `TeamPrimary` and its buttons `TeamSecondary`; everything else keeps its own colours. Standard bat and animation names, his own white glove (`sterling_glove.glb`, on `glove_socket`) and a silver platter (`sterling_platter.glb`).
+
+- Put the platter on a `BoneAttachment3D` for `platter_socket` (on the right hand), with no offset. It sits level whenever he is in `carry` or `serve`; hide it while he bats.
+- `platter_ball` is the centre of a ball resting on the platter: attach the ball there with no offset.
+- `carry` (0.53 s, loops): an upright run with the platter held high and the other hand behind his back. Set `loop_mode` on it like `run`.
+- `serve` (0.87 s): presents the platter low and forward with a slight bow; it is furthest out from 0.33 to 0.53 s, the moment to count a tag or a delivered force out.
+
+Built by `tools/blender/sterling.py`.
