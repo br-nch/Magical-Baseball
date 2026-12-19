@@ -49,6 +49,10 @@
     "home_run": {
       "bottom": 0.28,
       "top": 0.78
+    },
+    "sterling": {
+      "bottom": 0.28,
+      "top": 0.78
     }
   }
 }

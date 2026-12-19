@@ -21,6 +21,7 @@ import ghost
 import home_run
 import occasius
 import seamus
+import sterling
 import tratchuar
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
@@ -387,6 +388,8 @@ def table_for(kind):
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
+    if kind == "sterling":
+        sterling.add_sockets(table)
     if kind == "stilts":
         up = V((0, 0, STILT))
         table = {n: (p, h + up if n != "root" else h, t + up if n != "root" else t)
@@ -460,6 +463,8 @@ def key(arm, kind, table, p, at, name):
         for bone in ("tongue", "tongue_tip"):
             R[bone] = R["chest"]
             H[bone] = H["chest"] + R["chest"] @ (table[bone][1] - table["chest"][1])
+    if kind == "sterling":  # the platter and the ball on it go wherever the right hand goes
+        R["platter_socket"] = R["platter_ball"] = R["hand.R"]
     out = tongue_amount(at) if name == "tongue" else 0
     shown = 1.0 if out > 0 else 0.02  # tucked away to a speck the rest of the time
     for bone, (parent, head, _) in table.items():
@@ -504,13 +509,15 @@ def animate(arm, kind, table):
         clips.update(tratchuar.clips())
     if kind in ("occasius", "home_run"):  # the catchers' squat
         clips.update(occasius.clips())
+    if kind == "sterling":
+        clips.update(sterling.clips())
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
         for pb in arm.pose.bones:
             if "_q" in pb:
                 del pb["_q"]
-        looping = name in ("idle", "run", "bat_idle", "crouch")
+        looping = name in ("idle", "run", "bat_idle", "crouch", "carry")
         end = keys[-1][0]
         for f in range(end + 1):
             g = f
@@ -518,7 +525,7 @@ def animate(arm, kind, table):
                 if f0 <= g <= f1:
                     break
             t = (g - f0) / (f1 - f0)
-            if name != "run" and (looping or f1 - f0 > 5):
+            if name not in ("run", "carry") and (looping or f1 - f0 > 5):
                 t = t * t * (3 - 2 * t)
             p = P.mix(a, c, t)
             p = retarget(kind, p)
@@ -543,11 +550,14 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "home_run": home_run.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "home_run": home_run.mesh,
+            "sterling": sterling.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
+    P.ROLLS = sterling.rolls() if kind == "sterling" else {}
     arm = P.build_armature()
     P.bone_table = original
+    P.ROLLS = {}
     for k, v in saved.items():
         setattr(P, k, v)
     mesh.parent = arm
@@ -557,7 +567,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "home_run"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "sterling", "home_run"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -575,6 +585,10 @@ def main():
     export_glb(os.path.join(OUT, "ghost_bat.glb"), [ghost.bat()])
     reset()
     export_glb(os.path.join(OUT, "ghost_glove.glb"), [ghost.glove()])
+    reset()
+    export_glb(os.path.join(OUT, "sterling_platter.glb"), [sterling.platter()])
+    reset()
+    export_glb(os.path.join(OUT, "sterling_glove.glb"), [sterling.glove()])
 
 
 if __name__ == "__main__":
