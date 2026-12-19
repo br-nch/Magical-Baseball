@@ -204,7 +204,7 @@ def body(b, M):
             {"c": (0, -0.012, 0.333), "r": (0.146, 0.140), "w": sw},
             {"c": (0, -0.080, 0.380), "r": (0.122, 0.118), "w": cw},
             {"c": (0, -0.115, 0.428), "r": (0.078, 0.074), "w": cw},
-            {"c": (0, -0.120, 0.452), "r": (0.050, 0.048), "w": cw}], M["back"], segments=14, power=0.95)
+            {"c": (0, -0.120, 0.452), "r": (0.050, 0.048), "w": cw}], M["back"], segments=16, power=0.95)
     for i in range(first, len(b.faces)):
         pts = [b.verts[v] for v in b.faces[i]]
         n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
@@ -224,7 +224,7 @@ def body(b, M):
     rings = ((0.430, -0.112, 0.056, {"chest": 1}), (0.490, -0.132, 0.046, {"chest": .7, "head": .3}),
              (0.550, -0.126, 0.040, {"chest": .3, "head": .7}), (0.610, -0.098, 0.038, {"head": 1}),
              (0.665, -0.078, 0.038, {"head": 1}), (0.700, -0.066, 0.034, {"head": 1}))
-    b.loft([{"c": (0, y, z), "r": r, "w": w} for z, y, r, w in rings], M["black"], segments=10)
+    b.loft([{"c": (0, y, z), "r": r, "w": w} for z, y, r, w in rings], M["black"], segments=14)
 
 
 def wings(b, M):
@@ -241,8 +241,13 @@ def wings(b, M):
                 {"c": wr, "r": (0.021, 0.054), "w": {fa: .4, ha: .6}, "m": M["quill"]},
                 {"c": wr.lerp(tip, 0.6), "r": (0.015, 0.040), "w": {ha: 1}, "m": M["quill"]},
                 {"c": tip, "r": (0.006, 0.012), "w": {ha: 1}, "m": M["quill"]}], M["wing"], segments=8)
-        # The wingtip that grips: a stubby knot of quills where a hand would be.
-        b.ball(P.mirror(V(JOINTS["WRIST"]), s) + d2 * 0.05, (0.024, 0.030, 0.030), M["quill"], 8, 5, {ha: 1})
+        # Two loose primaries splayed off the tip, where the bat sits.
+        across = d2.cross(V((s, 0, 0))).normalized()
+        for k in (-1, 1):
+            root = wr.lerp(tip, 0.45) + across * 0.010 * k
+            end = tip + d2 * 0.025 + across * 0.010 * k
+            b.loft([{"c": root, "r": (0.006, 0.014), "w": {ha: 1}},
+                    {"c": end, "r": (0.003, 0.005), "w": {ha: 1}}], M["quill"], segments=6)
 
 
 def legs(b, M):
@@ -301,7 +306,12 @@ def retarget(p):
         moved = reach(middle)
         p["handL"], p["handR"] = moved + (left - middle) * SCALE, moved + (right - middle) * SCALE
     else:
-        p["handL"], p["handR"] = reach(left), reach(right)
+        for s, side in ((1, "L"), (-1, "R")):
+            h = p[f"hand{side}"]
+            # A hand hanging low at the side folds its wing back along the body, like a goose's.
+            rest = min(max((0.82 - h.z) / 0.14, 0), 1) * min(max((h.y + 0.28) / 0.14, 0), 1)
+            p[f"hand{side}"] = reach(h).lerp(V((s * 0.165, 0.17, 0.33)), rest)
+            p[f"elbow{side}"] = p[f"elbow{side}"].lerp(V((s * 1.0, 0.2, 0.6)), rest)
     for side in ("L", "R"):
         f = p[f"foot{side}"]
         p[f"foot{side}"] = V((f.x * 0.5, f.y * STEP, JOINTS["ANKLE"][2] + (f.z - 0.10) * STEP))
