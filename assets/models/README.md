@@ -71,3 +71,14 @@ A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mus
 ## Goose (`characters/goose.glb`)
 
 One hostile Canada goose in a ballcap, about 0.8 m to the top of the cap. Standard sockets and animation names: the wings are the arms, so the wingtips grip the standard bat and wear `goose_glove.glb` (the standard glove at 60%). The long neck rides on the `head` bone from its base, so turning the head swings the whole neck. A `jaw` bone opens the lower bill: it honks during `pitch` (open from about 0.17 to 0.67 s) and in its own `honk` clip (1.33 s, neck thrust out, wings spread, bill open from 0.17 to 1.27 s). Only the cap uses `TeamPrimary` and `TeamSecondary`; feather scallops, the chinstrap and the furious eye are painted on. Its strike zone is the smallest on the roster. Built by `tools/blender/goose.py`.
+
+## Sterling (`characters/sterling.glb`)
+
+A butler on the player's own skeleton: black tailcoat with tails to the knee, starched shirt front and black bow tie painted on, white gloves, pressed trousers with a satin stripe, slicked hair greying at the temples and one eyebrow permanently raised. The waistcoat is `TeamPrimary` and its buttons `TeamSecondary`; everything else keeps its own colours. Standard bat and animation names, his own white glove (`sterling_glove.glb`, on `glove_socket`) and a silver platter (`sterling_platter.glb`).
+
+- Put the platter on a `BoneAttachment3D` for `platter_socket` (on the right hand), with no offset. It sits level whenever he is in `carry` or `serve`; hide it while he bats.
+- `platter_ball` is the centre of a ball resting on the platter: attach the ball there with no offset.
+- `carry` (0.53 s, loops): an upright run with the platter held high and the other hand behind his back. Set `loop_mode` on it like `run`.
+- `serve` (0.87 s): presents the platter low and forward with a slight bow; it is furthest out from 0.33 to 0.53 s, the moment to count a tag or a delivered force out.
+
+Built by `tools/blender/sterling.py`.
