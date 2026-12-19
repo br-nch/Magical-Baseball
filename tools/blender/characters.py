@@ -15,6 +15,7 @@ from mathutils.bvhtree import BVHTree
 
 import butterfingers
 import entity
+import goose
 import log_guy
 import player as P
 import ghost
@@ -374,7 +375,8 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
-              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS}.get(kind, {})
+              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
+              "goose": goose.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -387,6 +389,9 @@ def table_for(kind):
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
+    if kind == "goose":
+        table["head"] = ("chest", V(goose.JOINTS["NECK"]), goose.HEAD_TOP)
+        table["jaw"] = ("head", *goose.JAW)
     if kind == "sterling":
         sterling.add_sockets(table)
     if kind == "stilts":
@@ -405,6 +410,8 @@ def retarget(kind, p):
         return entity.retarget(p)
     if kind == "butterfingers":
         return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
+    if kind == "goose":
+        return goose.retarget(p)
     p = {k: v.copy() for k, v in p.items()}
     if kind == "gremlin":
         for side in ("L", "R"):
@@ -462,6 +469,8 @@ def key(arm, kind, table, p, at, name):
         for bone in ("tongue", "tongue_tip"):
             R[bone] = R["chest"]
             H[bone] = H["chest"] + R["chest"] @ (table[bone][1] - table["chest"][1])
+    if kind == "goose":
+        goose.jaw_pose(R, H, table, name, at)
     if kind == "sterling":  # the platter and the ball on it go wherever the right hand goes
         R["platter_socket"] = R["platter_ball"] = R["hand.R"]
     out = tongue_amount(at) if name == "tongue" else 0
@@ -493,7 +502,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t", "entity", "butterfingers"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -508,6 +517,8 @@ def animate(arm, kind, table):
         clips.update(tratchuar.clips())
     if kind == "occasius":
         clips.update(occasius.clips())
+    if kind == "goose":
+        clips.update(goose.clips())
     if kind == "sterling":
         clips.update(sterling.clips())
     for name, keys in clips.items():
@@ -550,6 +561,7 @@ def build(kind):
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
             "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
+            "goose": goose.mesh,
             "sterling": sterling.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
@@ -566,7 +578,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "sterling"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
@@ -584,6 +596,8 @@ def main():
     export_glb(os.path.join(OUT, "ghost_bat.glb"), [ghost.bat()])
     reset()
     export_glb(os.path.join(OUT, "ghost_glove.glb"), [ghost.glove()])
+    reset()
+    export_glb(os.path.join(OUT, "goose_glove.glb"), [goose.glove()])
     reset()
     export_glb(os.path.join(OUT, "sterling_platter.glb"), [sterling.platter()])
     reset()
