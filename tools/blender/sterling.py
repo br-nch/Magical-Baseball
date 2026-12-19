@@ -116,9 +116,9 @@ def face_image():
             side = (abs(x - 23.5) / 23.5) ** 3
             top = max(0, (12 - y) / 12)
             px[y][x] = mix(px[y][x], (150, 110, 100), min(0.5 * side + 0.35 * top, 0.65))
-    rect(0, 0, 47, 3, (60, 58, 64))                      # slicked hair, greying at the temples
-    rect(0, 4, 8, 9, grey, 1.0, True)
-    rect(9, 4, 13, 5, grey, 0.8, True)
+    rect(0, 0, 47, 1, (60, 58, 64))                      # the hairline, greying at the temples
+    rect(0, 2, 3, 9, grey, 1.0, True)
+    rect(4, 2, 5, 5, grey, 0.6, True)
     rect(22, 12, 25, 26, (246, 214, 192), 0.55)          # long nose bridge
     rect(12, 13, 20, 18, (170, 122, 110), 0.35, True)    # eye sockets
     rect(10, 24, 15, 29, (210, 150, 140), 0.25, True)
@@ -192,10 +192,30 @@ def head(b, skin, skin_dark, hair, temples):
     left, right, under = (0.038, -0.246, 1.196), (-0.038, -0.246, 1.196), (0, -0.252, 1.180)
     for tri in ((top, tip, left), (top, right, tip), (left, tip, under), (tip, right, under)):
         b.poly(tri, skin_dark, w)
-    # Slicked-back hair: a smooth helmet over the crown, down to the nape.
-    b.ball((0, 0.035, 1.345), (0.236, 0.232, 0.158), hair, 20, 12, w)
-    b.ball((0, -0.004, 1.425), (0.232, 0.240, 0.085), hair, 20, 12, w)  # swept up off the brow
-    b.ball((0, 0.105, 1.235), (0.205, 0.140, 0.130), hair, 16, 10, w)
+    # Slicked-back hair: a thin shell laid over the head's own rings, so it
+    # follows the skull instead of sitting on it like a block, then down the nape.
+    shell = []
+    # The lowest ring follows the hairline: high off the forehead, down over
+    # the temples and lower still at the back.
+    for z, half, front, back in ((1.400, 0.220, -0.226, 0.220), (1.400, 0.220, -0.226, 0.220),
+                                 (1.455, 0.155, -0.158, 0.162), (1.485, 0.078, -0.076, 0.094)):
+        first = not shell
+        z += 0.012 * (not first) + 0.010 * (z > 1.43)
+        half, front, back = half * 1.05 + 0.004, front * 1.05 - 0.006, back * 1.05 + 0.006
+        ridge = 0.026 * min(half / 0.235, 1)
+        sweep = 0.056 * min(half / 0.235, 1)
+        drop = (0.004, 0.012, 0.075, 0.110, 0.110, 0.075, 0.012) if first else (0,) * 7
+        pts = ((0, front - ridge, z), (half * 0.86, front + sweep, z), (half, front * 0.3, z),
+               (half * 0.68, back * 0.92, z), (-half * 0.68, back * 0.92, z),
+               (-half, front * 0.3, z), (-half * 0.86, front + sweep, z))
+        shell.append([b.vert((x, y, z - d), w) for (x, y, z), d in zip(pts, drop)])
+    for low, high in zip(shell, shell[1:]):
+        for k in range(7):
+            j = (k + 1) % 7
+            b.face((low[k], low[j], high[j], high[k]), hair)
+    b.face(shell[-1], hair)
+    b.face(list(reversed(shell[0])), hair)
+    b.ball((0, 0.100, 1.250), (0.212, 0.140, 0.120), hair, 16, 10, w)
 
 
 def mesh():
