@@ -435,6 +435,13 @@ def retarget(kind, p):
             if h.y < 0.1:
                 h.y -= 0.11 * max(1 - (h.x / 0.40) ** 2, 0)
             p[f"foot{side}"].x *= 0.85
+    if kind == "home_run":  # hold things out past the belly
+        for side in ("L", "R"):
+            h = p[f"hand{side}"]
+            if h.y < 0.1:
+                h.y -= (0.30 if h.z < 1.1 else 0.13) * max(1 - (h.x / 0.5) ** 2, 0.35)
+            h.x *= 1.06
+            p[f"elbow{side}"].x += (1 if side == "L" else -1) * 0.6
     if kind == "stilts":
         for side in ("L", "R"):
             p[f"hand{side}"].z += STILT

@@ -13,6 +13,7 @@ import player as P
 from common import Builder, mat
 
 V = Vector
+TORSO = [0, 0]  # face range of the jersey loft, for clipping checks
 FACE_X, FACE_Z = (-0.235, 0.235), (1.06, 1.42)
 
 
@@ -64,12 +65,12 @@ def face_image():
     return img
 
 
-def head(b, skin, skin_dark, hair, ink, white, stubble, mouth):
+def head(b, skin, skin_dark, hair, ink, white, stubble, mouth, lip):
     """The house head, rounder and balder, with a big jaw and a sagging chin."""
     w = {"head": 1}
-    rings = ((1.000, 0.120, -0.190, 0.100), (1.090, 0.190, -0.236, 0.180),
-             (1.240, 0.200, -0.244, 0.196), (1.380, 0.200, -0.240, 0.198),
-             (1.455, 0.170, -0.172, 0.168), (1.500, 0.090, -0.080, 0.095))
+    rings = ((1.000, 0.120, -0.150, 0.060), (1.090, 0.190, -0.190, 0.130),
+             (1.240, 0.200, -0.200, 0.150), (1.380, 0.200, -0.198, 0.150),
+             (1.455, 0.170, -0.150, 0.130), (1.500, 0.090, -0.070, 0.080))
     loops = []
     for z, half, front, back in rings:
         ridge = 0.026 * min(half / 0.235, 1)
@@ -95,20 +96,16 @@ def head(b, skin, skin_dark, hair, ink, white, stubble, mouth):
     for s in (1, -1):
         b.ball((s * 0.200, 0.012, 1.230), (0.018, 0.030, 0.040), skin, 10, 7, w)      # small ears
         # Big bulging eyeballs with small pupils.
-        b.ball((s * 0.058, -0.232, 1.282), (0.060, 0.056, 0.066), white, 14, 10, w)
-        b.ball((s * 0.050, -0.280, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
+        b.ball((s * 0.058, -0.187, 1.282), (0.060, 0.056, 0.066), white, 14, 10, w)
+        b.ball((s * 0.050, -0.235, 1.282), (0.022, 0.016, 0.024), ink, 8, 6, w)
     # A big, round nose, sticking out.
-    b.ball((0, -0.262, 1.215), (0.030, 0.034, 0.034), skin_dark, 10, 7, w)
-    b.ball((0, -0.276, 1.198), (0.021, 0.019, 0.020), skin, 8, 6, w)
-    # A bulging, stubbly muzzle with a big mouth stuck on the front.
-    b.ball((0, -0.215, 1.112), (0.135, 0.075, 0.090), stubble, 14, 9, w)
-    b.ball((0, -0.270, 1.108), (0.100, 0.024, 0.022), mouth, 12, 7, w)
-    for sx in (1, -1):  # smile corners, hitched up
-        b.ball((sx * 0.100, -0.266, 1.124), (0.020, 0.018, 0.016), skin_dark, 8, 5, w)
-    b.ball((0, -0.262, 1.133), (0.088, 0.016, 0.010), skin, 12, 6, w)   # upper lip
-    b.box((0, -0.288, 1.118), (0.140, 0.008, 0.012), white, w)           # a row of teeth
-    b.ball((0, -0.266, 1.082), (0.085, 0.026, 0.014), skin_dark, 12, 6, w)  # lower lip
-    b.ball((0, -0.110, 1.020), (0.100, 0.080, 0.040), stubble, 10, 6, w)  # chin
+    b.ball((0, -0.217, 1.215), (0.030, 0.034, 0.034), skin_dark, 10, 7, w)
+    b.ball((0, -0.231, 1.198), (0.021, 0.019, 0.020), skin, 8, 6, w)
+    # A bulging, stubbly muzzle: one tan block, with the mouth set into its front.
+    b.ball((0, -0.168, 1.100), (0.125, 0.078, 0.092), stubble, 14, 9, w)
+    b.ball((0, -0.232, 1.104), (0.108, 0.020, 0.028), lip, 12, 7, w)  # lips
+    b.ball((0, -0.241, 1.106), (0.094, 0.014, 0.016), mouth, 12, 7, w)
+    b.box((0, -0.251, 1.114), (0.110, 0.006, 0.007), white, w)               # a row of teeth
     # Two lonely wisps on top.
     for dx, lean in ((-0.020, -0.4), (0.030, 0.5)):
         b.loft([{"c": (dx + lean * 0.01 * k, 0.020, 1.488 + 0.026 * k), "r": 0.006, "w": w}
@@ -125,10 +122,12 @@ def mesh():
     belt = mat("HomeRunBelt", "3a2a1c", grain="leather")
     ink = mat("HomeRunInk", "281e16", grain="cloth")
     stubble = mat("HomeRunStubble", "c8a05a")
+    lip = mat("HomeRunLip", "b07a46")
     mouth = mat("HomeRunMouth", "5c221e", grain="skin")
     white = mat("HomeRunWhite", "f6f4ea", grain="cloth")
 
     b = Builder()
+    global TORSO
     hw, sw, cw = {"hips": 1}, {"spine": 1}, {"chest": 1}
     b.loft([  # seat of the pants, with a belt sinking under the belly
         {"c": (0, 0, 0.47), "r": (0.150, 0.110), "w": hw},
@@ -136,16 +135,18 @@ def mesh():
         {"c": (0, 0, 0.60), "r": (0.200, 0.152), "w": hw, "m": belt},
         {"c": (0, 0, 0.64), "r": (0.198, 0.150), "w": hw, "m": belt},
     ], trim, segments=18, power=0.9)
+    TORSO = [len(b.faces), 0]
     b.loft([  # an untucked jersey over a big round belly
-        {"c": (0, -0.030, 0.560), "r": (0.205, 0.205), "w": hw},
-        {"c": (0, -0.075, 0.610), "r": (0.215, 0.265), "w": hw},
-        {"c": (0, -0.100, 0.700), "r": (0.225, 0.300), "w": {"hips": .5, "spine": .5}},
-        {"c": (0, -0.060, 0.790), "r": (0.205, 0.225), "w": sw},
+        {"c": (0, -0.020, 0.560), "r": (0.185, 0.170), "w": hw},
+        {"c": (0, -0.050, 0.610), "r": (0.200, 0.225), "w": hw},
+        {"c": (0, -0.065, 0.700), "r": (0.212, 0.262), "w": {"hips": .5, "spine": .5}},
+        {"c": (0, -0.040, 0.790), "r": (0.200, 0.205), "w": sw},
         {"c": (0, -0.010, 0.930), "r": (0.205, 0.140), "w": cw},
         {"c": (0, 0, 1.015), "r": (0.175, 0.105), "w": cw},
         {"c": (0, 0, 1.042), "r": (0.098, 0.086), "w": cw, "m": trim},
         {"c": (0, 0, 1.075), "r": (0.088, 0.082), "w": {"head": .7, "chest": .3}, "m": skin},
     ], jersey, segments=18, power=0.9)
+    TORSO[1] = len(b.faces)
 
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = P.mirror(P.SHOULDER, s), P.mirror(P.ELBOW, s), P.mirror(P.WRIST, s)
@@ -183,7 +184,7 @@ def mesh():
         b.ball((fx, -0.138, 0.070), (0.092, 0.082, 0.070), shoe, 14, 9, {ft: 1})
         b.ball((fx, -0.065, 0.022), (0.096, 0.170, 0.022), white, 16, 6, {ft: 1}, power=0.8)
 
-    head(b, skin, skin_dark, hair, ink, white, stubble, mouth)
+    head(b, skin, skin_dark, hair, ink, white, stubble, mouth, lip)
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
