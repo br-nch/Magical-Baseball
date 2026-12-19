@@ -85,11 +85,10 @@ def scales(name, base, edge, seed):
 
 def face_image():
     """Wide-set yellow eyes with goat's slot pupils, a heavy brow, bags under
-    the eyes, thick downturned lips and a scatter of big pores."""
+    the eyes, and thick downturned lips."""
     w, h = 48, 40
     skin = (204, 190, 140)
     px = [[skin] * w for _ in range(h)]  # row 0 is the top
-    rnd = random.Random("wilbur-face")
 
     def rect(x0, y0, x1, y1, c, t=1.0, mirrored=False):
         for y in range(y0, y1 + 1):
@@ -126,10 +125,6 @@ def face_image():
     rect(15, 31, 32, 31, (70, 38, 46))
     rect(13, 33, 13, 33, (70, 38, 46), 0.8, True)
     rect(17, 33, 30, 34, (150, 98, 100), 0.6)
-    for _ in range(26):                                 # coarse pores
-        x, y = rnd.randrange(4, 44), rnd.randrange(16, 38)
-        if not (12 <= x <= 35 and 29 <= y <= 35):
-            rect(x, y, x, y, (150, 132, 92), 0.7)
     img = bpy.data.images.new("wilbur_face", w, h, alpha=True)
     flat = []
     for row in reversed(px):
@@ -193,7 +188,7 @@ def head(b, skin, skin_dark, hair, cap, brim, lip):
         b.ball((s * 0.270, 0.020, 1.230), (0.030, 0.050, 0.115), skin, 12, 8, w, rot)
         b.ball((s * 0.272, 0.002, 1.226), (0.012, 0.030, 0.085), skin_dark, 10, 6, w, rot)
         # Wiry black tufts sticking out from under the cap.
-        for k, (y, z) in enumerate(((-0.10, 1.37), (-0.02, 1.38), (0.07, 1.36))):
+        for k, (y, z) in enumerate(((-0.06, 1.37), (0.06, 1.36))):
             base = V((s * 0.20, y, z))
             tentacle(b, base, V((s * 1.0, 0.1 * k, -0.35)), 0.075, 0.022, hair, w, sides=4)
     # A thin, scraggly tuft on the end of the muzzle.
@@ -253,10 +248,10 @@ def cannon_arm(b, jersey, trim, flesh_m, dark_m, rib, lip, hole, eye, pupil):
     muzzle = end + out * 0.075
     # Feelers round the lip.
     perp = d2.cross(out)
-    for k in range(5):
-        a = TAU * (k + 0.3) / 5
+    for k in range(4):
+        a = TAU * (k + 0.5) / 4
         rim = muzzle + (out * math.cos(a) + perp * math.sin(a)) * 0.13
-        tentacle(b, rim - d2 * 0.01, d2 + (rim - muzzle).normalized() * 0.6, 0.10 + 0.02 * (k % 2), 0.022,
+        tentacle(b, rim - d2 * 0.01, d2 + (rim - muzzle).normalized() * 0.6, 0.07, 0.024,
                  flesh_m, {fa: 1}, curl=(rim - muzzle).normalized() * 0.03, tip=dark_m, sides=6)
     # Two eyes that have opened in the hide.
     for t, a in ((0.45, 0.8), (0.70, -1.0)):
@@ -270,9 +265,9 @@ def cannon_arm(b, jersey, trim, flesh_m, dark_m, rib, lip, hole, eye, pupil):
     rot = d2.to_track_quat("Z", "Y").to_matrix()
     pc = P.palm(s)
     b.ball(pc - d2 * 0.02, (0.062, 0.068, 0.070), flesh_m, 12, 8, {ha: 1}, rot, power=0.85)
-    for k, (dx, dy) in enumerate(((0.03, -0.05), (-0.01, -0.06), (-0.04, -0.035), (0.045, 0.02))):
+    for k, (dx, dy) in enumerate(((0.03, -0.05), (-0.015, -0.06), (-0.045, -0.03))):
         start = pc + rot @ V((dx, dy, 0.02))
-        tentacle(b, start, d2 * 0.8 + V((0, -0.5, 0)) + rot @ V((dx, 0, 0)) * 4, 0.085, 0.020, flesh_m,
+        tentacle(b, start, d2 * 0.8 + V((0, -0.5, 0)) + rot @ V((dx, 0, 0)) * 4, 0.07, 0.022, flesh_m,
                  {ha: 1}, curl=V((0, 0.05, 0)) - d2 * 0.03, tip=dark_m, sides=6)
 
 
@@ -343,11 +338,11 @@ def mesh():
     for z, y in ((0.64, -0.160), (0.74, -0.152), (0.84, -0.150), (0.94, -0.146)):  # buttoned one off
         b.box((0.012, y, z + 0.035), (0.020, 0.012, 0.020), trim, sw if z < 0.85 else cw)
     # Feelers hanging out from under the jersey, mostly round the back.
-    for k, a in enumerate((0.25, 0.75, 1.1, 1.45, 1.7, 2.0, 2.35, 2.7, 2.95)):
-        at = V((math.cos(a) * 0.19, math.sin(a) * 0.145, 0.545))
+    for k, a in enumerate((0.15, 0.85, 1.35, 1.8, 2.3, 2.95)):
+        at = V((math.cos(a) * 0.18, math.sin(a) * 0.14, 0.550))
         out = V((at.x, at.y, 0)).normalized()
-        tentacle(b, at, V((out.x * 0.35, out.y * 0.35, -1)), 0.11 + 0.04 * (k % 3), 0.026, flesh_m, hw,
-                 curl=out * 0.04 + V((0, 0, 0.01)), tip=dark_m, sides=6)
+        tentacle(b, at, V((out.x * 0.3, out.y * 0.3, -1)), 0.10 + 0.03 * (k % 2), 0.030, flesh_m, hw,
+                 curl=out * 0.035, sides=6)
 
     # Left arm: thin, sallow, ordinary enough, in a short sleeve.
     sh, el, wr = P.SHOULDER, P.ELBOW, P.WRIST
@@ -379,3 +374,26 @@ def mesh():
         if w == {"head": 1}:
             b.verts[i] = pivot + (b.verts[i] - pivot) * 0.82
     return b.make("Wilbur", smooth=False)
+
+
+def clips(standard):
+    """Batting, one-handed: the cannon is far too big to bring up to the
+    shoulder, so his human (left) hand takes the bat on its own, where the
+    right hand would hold it, and the cannon hangs back by his hip, swinging
+    round with the hips as a counterweight. characters.py moves bat_socket
+    onto hand.L to match."""
+    out = {}
+    for name in ("bat_idle", "swing"):
+        keys = []
+        for f, p in standard[name]:
+            p = {k: v.copy() for k, v in p.items()}
+            p["handL"], p["gripL"], p["fistL"] = p["handR"], p["gripR"], p["fistR"]
+            p["elbowL"] = V((0.3, -0.5, -1))
+            turn = P.rot(p["hips"][0])
+            p["handR"] = p["off"] + turn @ V((-0.46, 0.13, 0.60))
+            p["elbowR"] = turn @ V((-1, 0.6, 0.1))
+            p["gripR"] = turn @ V((-0.2, -0.3, -1))
+            p["fistR"] = turn @ V((-1, 0, 0))
+            keys.append((f, p))
+        out[name] = keys
+    return out
