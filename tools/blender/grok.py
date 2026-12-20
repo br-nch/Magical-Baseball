@@ -1,5 +1,5 @@
 """Grok: a boxy, putty-painted factory robot in a team jersey and a ballcap
-her antenna pokes through, with an anime girl's face on her screen.
+her antenna pokes through, with 1-bit kawaii pixel art on her face screen.
 
 characters.py builds her (grok.glb) on the player's skeleton with wider
 shoulders. Her right forearm is a two-wheel ball launcher (a pitching machine
@@ -86,94 +86,54 @@ def hazard_image():
 
 
 def face_image():
-    """The face screen shows an anime girl: a pastel pink fringe across the
-    top, huge glossy violet eyes with heavy upper lashes and two highlights,
-    blush hatching and a tiny mouth. Painted pixels, faint scanlines."""
-    w, h = 64, 44
-    rnd = random.Random("grok-face")
-    skin, skin_lo = (252, 232, 220), (238, 206, 196)
-    hair, hair_dk, hair_hi = (242, 150, 182), (198, 96, 138), (255, 206, 220)
-    ink, lash = (54, 30, 52), (40, 22, 40)
-    px = [[skin] * w for _ in range(h)]  # row 0 is the top
+    """The face screen: a small monochrome LCD showing 1-bit kawaii pixel art,
+    big round eyes with a highlight, a cat mouth, blush hatching and two
+    sparkles. Every art pixel is a lit or unlit cell of the panel with a dark
+    gap round it, and the glass has a faint vignette and a diagonal glare."""
+    cols, rows, cell = 32, 22, 4
+    lit = set()
 
-    def mix(a, b, t):
-        return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-
-    def put(x, y, c, t=1.0):
-        if 0 <= x < w and 0 <= y < h:
-            px[y][x] = mix(px[y][x], c, t)
-
-    def ellipse(cx, cy, rx, ry, c, t=1.0):
-        for y in range(h):
-            for x in range(w):
+    def oval(cx, cy, rx, ry):
+        for y in range(rows):
+            for x in range(cols):
                 if ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1:
-                    put(x, y, c, t)
+                    lit.add((x, y))
 
-    for y in range(h):  # soft shading toward the edges and chin
-        for x in range(w):
-            put(x, y, skin_lo, min(1, (abs(x - 31.5) / 32) ** 3 + max(0, (y - 34) / 20)))
-    # blush: pink patches with three little hatch strokes each
-    for cx in (12.5, 51.5):
-        ellipse(cx, 33.5, 6.5, 2.6, (246, 158, 172), 0.55)
-        for k in (-3, 0, 3):
-            for d in range(3):
-                put(int(cx) + k + 1 - d, 32 + d, (226, 112, 136), 0.8)
-    # eyes
-    for cx in (19.5, 44.5):
-        cy = 24
-        ellipse(cx, cy, 8.2, 8.8, (255, 255, 255))
-        for y in range(h):
-            for x in range(w):
-                if ((x + .5 - cx) / 6.6) ** 2 + ((y + .5 - cy - 0.6) / 8.2) ** 2 <= 1:
-                    t = min(max((y - (cy - 8)) / 16, 0), 1)
-                    put(x, y, mix((58, 36, 112), (164, 128, 236), t))
-        ellipse(cx, cy + 0.5, 3.0, 4.4, (30, 18, 56))
-        ellipse(cx - 2.6, cy - 3.6, 2.4, 2.6, (255, 255, 255))
-        ellipse(cx + 2.8, cy + 3.8, 1.3, 1.3, (255, 255, 255))
-        for x in range(int(cx - 9.5), int(cx + 10.5)):  # heavy upper lash, flicked out at the corner
-            u = (x + .5 - cx) / 9.5
-            y = int(round(cy - 8.6 - 2.2 * (1 - u * u)))
-            for dy in (0, 1, 2):
-                put(x, y + dy, lash)
-        side = 1 if cx > 32 else -1
-        for k in range(3):
-            put(int(cx + side * (10 + k)), int(cy - 8 - k), lash)
-            put(int(cx + side * (10 + k)), int(cy - 7 - k), lash)
-        for x in range(int(cx - 2), int(cx + 3)):  # short lower lash
-            put(x, cy + 9, ink, 0.45)
-    put(32, 31, skin_lo)  # the merest hint of a nose
-    put(31, 31, skin_lo, 0.5)
-    for x, y in ((30, 37), (31, 38), (32, 38), (33, 37)):  # a small, flat little mouth
-        put(x, y, (176, 70, 90))
-    # the fringe: pointed locks of pink hair over the brow, long ones at the sides
-    locks = ((2, 30), (8, 13), (14, 10), (20, 12), (27, 9), (33, 14), (39, 10), (46, 12), (52, 9), (57, 13), (62, 30))
-    for x in range(w):
-        bottom = 6
-        for lx, ln in locks:
-            spread = 4.0 if ln < 20 else 3.0
-            bottom = max(bottom, ln - abs(x + .5 - lx) * ln / spread / 2.2)
-        for y in range(int(bottom) + 1):
-            c = hair_dk if y > bottom - 2 else hair
-            put(x, y, c)
-    for x in range(10, 54):  # a glossy band across the hair
-        if (x // 3) % 3:
-            put(x, 3 + (x % 5 == 0), hair_hi, 0.8)
-    img = bpy.data.images.new("grok_face", w, h, alpha=True)
+    for cx in (9.5, 23.5):
+        oval(cx, 9.0, 3.3, 4.3)
+        x = int(cx) - 2
+        lit.difference_update({(x, 6), (x + 1, 6), (x, 7), (x + 1, 7)})  # a square highlight
+    for x0 in (4, 6, 8, 23, 25, 27):  # blush: three little slashes under each eye
+        lit.update({(x0 + 1, 15), (x0, 16)})
+    lit.update({(13, 14), (16, 14), (19, 14), (14, 15), (15, 15), (17, 15), (18, 15)})  # cat mouth
+    for cx, cy, r in ((28, 3, 2), (3, 18, 1)):  # sparkles
+        lit.update({(cx, cy)} | {(cx + d, cy) for d in range(-r, r + 1)} | {(cx, cy + d) for d in range(-r, r + 1)})
+
+    on, off, gap = (156, 246, 226), (18, 30, 32), (8, 13, 15)
+    w, h = cols * cell, rows * cell
     flat = []
     for y in range(h):
-        row = px[h - 1 - y]
+        top = h - 1 - y  # Blender rows run bottom up
         for x in range(w):
-            k = 0.97 if y % 2 else 1.0  # scanlines
-            k *= 1 + rnd.uniform(-0.015, 0.015)
-            c = row[x]
-            flat.extend((min(c[0] * k, 255) / 255, min(c[1] * k, 255) / 255, min(c[2] * k, 255) / 255, 1.0))
+            cx, cy = x // cell, top // cell
+            c = gap if x % cell == cell - 1 or top % cell == cell - 1 else (on if (cx, cy) in lit else off)
+            u, v = x / w, top / h
+            k = 1 - 0.30 * ((u - .5) ** 2 + (v - .5) ** 2) * 2.2  # vignette
+            g = u * 0.75 + v * 0.45  # glare: a soft band across the glass
+            glare = 16 * max(0, 1 - abs(g - 0.36) / 0.07) + 7 * max(0, 1 - abs(g - 0.50) / 0.03)
+            flat.extend(tuple(min(255, ch * k + glare) / 255 for ch in c) + (1.0,))
+    img = bpy.data.images.new("grok_face", w, h, alpha=True)
     img.pixels = flat
     img.pack()
     m = mat("GrokFace", "ffffff", image=img)
-    bsdf = m.node_tree.nodes["Principled BSDF"]
-    tex = next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
-    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 0.3
+    tree = m.node_tree
+    tex = next(n for n in tree.nodes if n.type == "TEX_IMAGE")
+    tex.interpolation = "Closest"
+    bsdf = tree.nodes["Principled BSDF"]
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 0.5
+    bsdf.inputs["Roughness"].default_value = 0.25  # glass
+    bsdf.inputs["Specular IOR Level"].default_value = 0.5
     return m
 
 
@@ -244,6 +204,7 @@ def mesh():
     b.box((0, fy - 0.006, 1.255), (0.330, 0.016, 0.230), joint, hd)  # screen bezel
     quad(b, [(-0.150, fy - 0.0145, 1.155), (0.150, fy - 0.0145, 1.155),
              (0.150, fy - 0.0145, 1.355), (-0.150, fy - 0.0145, 1.355)], face, hd)
+    b.box((0.120, fy - 0.003, 1.118), (0.016, 0.008, 0.010), mat("GrokPowerLed", "52f0a0"), hd)  # power light
     for s in (1, -1):
         b.ball((s * 0.212, 0.0, 1.255), (0.030, 0.055, 0.055), joint, 12, 8, hd)
         b.ball((s * 0.236, 0.0, 1.255), (0.012, 0.030, 0.030), glow, 10, 6, hd)
