@@ -2,7 +2,8 @@
 
 A deliberate style break: one smooth, high-resolution, glossy skin of clear
 green goo instead of faceted, painted panels. His only face is a round white
-mask with a smiley face, pressed into the front of the goo, and it stays the
+mask with a smiley face, a decoration pressed into the front of the goo
+between his arms, and it stays the
 same size however big he gets. What he has eaten floats inside him: a couple
 of baseballs, a bone and somebody's cap. He bats with a pseudopod grown out
 of his right hand.
@@ -15,10 +16,9 @@ player's skeleton, with two extra bones for the bat:
                  grow the club separately from the body.
   pseudopod_tip  at the end of the club (rides along with the stretch).
 and belly_socket on the spine, the middle of the goo, for things he eats.
-  mask           on the head, holding the smiley mask high on the front of the
-                 goo, above the arms. The goo itself is all on the body bones,
-                 so turning the head slides the mask round the body (it looks
-                 at the pitcher while he bats) without twisting the goo. Set
+  mask           on the chest, holding the smiley mask on the flat front of the
+                 goo between his arms. It is only a decoration (he senses the
+                 world some other way), so it never turns with the head. Set
                  its scale to 1 / (his body scale) so it keeps its size as he grows.
 """
 import math
@@ -37,8 +37,8 @@ JOINTS = dict(
     THIGH=(0.14, 0, 0.28), KNEE=(0.17, -0.012, 0.18), ANKLE=(0.19, 0, 0.08), TOE=(0.20, -0.15, 0.03))
 HEAD_TOP = V((0, 0, 1.0))
 BELLY = V((0, 0, 0.40))
-MASK = V((0, -0.255, 0.79))  # centre of the smiley mask, high on the front of the goo, above the arms
-MASK_R = 0.13
+MASK = V((0, -0.300, 0.68))  # centre of the smiley mask, on the flat front of the goo between the arms
+MASK_R = 0.14
 POD = 0.72  # club length out from the palm at scale 1 (the standard bat reaches 0.67)
 TUCKED = (0.55, 0.06, 0.55)  # pseudopod scale when he isn't batting
 GOO = "4fc226"
@@ -60,7 +60,7 @@ def extra_bones(table):
     table["pseudopod"] = ("bat_socket", pc, pc + V((0, -POD, 0)))
     table["pseudopod_tip"] = ("pseudopod", pc + V((0, -POD, 0)), pc + V((0, -POD - 0.08, 0)))
     table["belly_socket"] = ("spine", BELLY, BELLY + V((0, 0, 0.08)))
-    table["mask"] = ("head", MASK, MASK + V((0, -0.08, 0)))
+    table["mask"] = ("chest", MASK, MASK + V((0, -0.08, 0)))
     table["head"] = ("chest", _v("NECK"), HEAD_TOP)
     return table
 
@@ -318,7 +318,7 @@ def mask():
     b.detail, b.boxy = True, 1.0
     w = {"mask": 1}
     rings, segs, depth, thick = 10, 48, 0.035, 0.012
-    tilt = Matrix.Rotation(math.radians(-32), 3, "X")  # the goo leans back here
+    tilt = Matrix.Rotation(math.radians(-22), 3, "X")  # the goo leans back here
 
     def at(u, v, back=0.0):
         """u, v across the face (-1..1); the dish bulges toward -Y in the middle."""
