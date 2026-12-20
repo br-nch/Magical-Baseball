@@ -406,6 +406,13 @@ def retarget(kind, p):
         return entity.retarget(p)
     if kind == "butterfingers":
         return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
+    if kind == "barge":  # her shoulders sit higher than the player's: carry the hands up with them
+        p = {k: v.copy() for k, v in p.items()}
+        lift = barge_rig.JOINTS["SHOULDER"][2] - entity.PLAYER_SHOULDERS.z
+        for side in ("L", "R"):
+            for k in (f"hand{side}", f"elbow{side}"):
+                p[k].z += lift
+        return p
     p = {k: v.copy() for k, v in p.items()}
     if kind == "gremlin":
         for side in ("L", "R"):
