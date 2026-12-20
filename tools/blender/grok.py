@@ -85,31 +85,111 @@ def hazard_image():
     return _image("GrokHazard", 32, 32, px)
 
 
+# 1-bit sprites for the face screen ('#' is a lit cell)
+EYE = """
+##................
+..#...########....
+...############...
+...##############.
+..##..######..###.
+.#...########.....
+.....###..####....
+.....###..####....
+.....#########....
+......#######.....
+..................
+.......######.....
+"""
+WINK = """
+.................#
+................#.
+.......######..#..
+.....##########.#.
+...###......#####.
+..##..........###.
+.##.............#.
+#.................
+"""
+BROW_L = """
+.....########...
+..###........##.
+.#..............
+#...............
+"""
+BROW_R = """
+.....#######....
+.####.......###.
+#..............#
+"""
+LIPS = """
+.................#
+.......###..###.#.
+....############..
+..##############..
+.#..............#.
+..###..#########..
+...##..########...
+....##########....
+......######......
+"""
+HEART = """
+##.##
+#####
+.###.
+..#..
+"""
+
+def _sprite(lit, art, x0, y0):
+    for y, row in enumerate(art.strip("\n").split("\n")):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                lit.add((x0 + x, y0 + y))
+
 def face_image():
-    """The face screen: a small monochrome LCD showing 1-bit kawaii pixel art,
-    big round eyes with a highlight, a cat mouth, blush hatching and two
-    sparkles. Every art pixel is a lit or unlit cell of the panel with a dark
-    gap round it, and the glass has a faint vignette and a diagonal glare."""
-    cols, rows, cell = 32, 22, 4
-    lit = set()
+    """The face screen: a monochrome LCD showing 1-bit anime pixel art, a
+    glamorous face with a side-swept fringe, one heavy-lidded winged eye, a
+    wink, a glossy smirk, a beauty mark, blush and a heart, in dark ink on a
+    lit panel like a pocket LCD. The hair is a polygon supersampled and
+    thresholded down to the 64x44 cell grid; the features are hand-placed
+    sprites. Every art pixel is one cell of the panel with a thin gap round
+    it, and the glass has a faint vignette and a diagonal glare."""
+    cols, rows, cell, S = 64, 44, 4, 4
+    hair = [(0, 0), (64, 0), (64, 34), (61.2, 34), (60.6, 16), (58, 9), (53, 6.5), (49, 8.5), (45, 5.5), (39, 5),
+            (34, 7.5), (30, 5), (24, 9), (20.5, 6.5), (14, 11.5), (9.5, 9), (5.5, 13), (3.4, 17), (2.8, 34), (0, 34)]
+    parts = (((23, 1.5), (18, 9.5)), ((37, 1), (32, 6.5)), ((51, 1), (47, 7.5)), ((9, 3), (5, 11)))
 
-    def oval(cx, cy, rx, ry):
-        for y in range(rows):
-            for x in range(cols):
-                if ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1:
-                    lit.add((x, y))
+    def inside(x, y):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(hair, hair[1:] + hair[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                hit = not hit
+        return hit
 
-    for cx in (9.5, 23.5):
-        oval(cx, 9.0, 3.3, 4.3)
-        x = int(cx) - 2
-        lit.difference_update({(x, 6), (x + 1, 6), (x, 7), (x + 1, 7)})  # a square highlight
-    for x0 in (4, 6, 8, 23, 25, 27):  # blush: three little slashes under each eye
-        lit.update({(x0 + 1, 15), (x0, 16)})
-    lit.update({(13, 14), (16, 14), (19, 14), (14, 15), (15, 15), (17, 15), (18, 15)})  # cat mouth
-    for cx, cy, r in ((28, 3, 2), (3, 18, 1)):  # sparkles
-        lit.update({(cx, cy)} | {(cx + d, cy) for d in range(-r, r + 1)} | {(cx, cy + d) for d in range(-r, r + 1)})
+    def near(x, y, a, b, r):
+        (ax, ay), (bx, by) = a, b
+        t = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+        return (x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2 < r * r
 
-    on, off, gap = (156, 246, 226), (18, 30, 32), (8, 13, 15)
+    lit = set()  # inked cells. The hair: a side-swept fringe and two locks, 4x4 supersampled
+    for y in range(rows):
+        for x in range(cols):
+            n = sum(inside(px, py) and not any(near(px, py, a, b, .45) for a, b in parts)
+                    for px, py in ((x + (i + .5) / S, y + (j + .5) / S) for i in range(S) for j in range(S)))
+            if n * 255 >= 110 * S * S:
+                lit.add((x, y))
+    _sprite(lit, BROW_L, 10, 11)
+    _sprite(lit, EYE, 8, 17)
+    _sprite(lit, BROW_R, 39, 13)
+    _sprite(lit, WINK, 38, 19)
+    _sprite(lit, LIPS, 23, 31)
+    _sprite(lit, HEART, 54, 28)
+    lit.add((27, 29))                      # beauty mark
+    for x0 in (11, 14, 17, 43, 46, 49):    # blush
+        lit.update({(x0 + 1, 28), (x0, 29)})
+    for cx, cy, r in ((58, 39, 2), (7, 38, 1)):
+        lit.update({(cx + k, cy) for k in range(-r, r + 1)} | {(cx, cy + k) for k in range(-r, r + 1)})
+
+    on, off, gap = (14, 34, 34), (150, 228, 200), (104, 168, 146)  # dark ink on a lit panel, like a pocket LCD
     w, h = cols * cell, rows * cell
     flat = []
     for y in range(h):
