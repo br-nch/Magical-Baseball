@@ -68,6 +68,29 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
 
+## Goose (`characters/goose.glb`)
+
+One hostile Canada goose in a ballcap, about 0.8 m to the top of the cap. Standard sockets and animation names: the wings are the arms, so the wingtips grip the standard bat and wear `goose_glove.glb` (the standard glove at 60%). The long neck rides on the `head` bone from its base, so turning the head swings the whole neck. A `jaw` bone opens the lower bill: it honks during `pitch` (open from about 0.17 to 0.67 s) and in its own `honk` clip (1.33 s, neck thrust out, wings spread, bill open from 0.17 to 1.27 s). Only the cap uses `TeamPrimary` and `TeamSecondary`; feather scallops, the chinstrap and the furious eye are painted on. Its strike zone is the smallest on the roster. Built by `tools/blender/goose.py`.
+
+## Sterling (`characters/sterling.glb`)
+
+A butler on the player's own skeleton: black tailcoat with tails to the knee, starched shirt front and black bow tie painted on, white gloves, pressed trousers with a satin stripe, slicked hair greying at the temples and one eyebrow permanently raised. The waistcoat is `TeamPrimary` and its buttons `TeamSecondary`; everything else keeps its own colours. Standard bat and animation names, his own white glove (`sterling_glove.glb`, on `glove_socket`) and a silver platter (`sterling_platter.glb`).
+
+- Put the platter on a `BoneAttachment3D` for `platter_socket` (on the right hand), with no offset. It sits level whenever he is in `carry` or `serve`; hide it while he bats.
+- `platter_ball` is the centre of a ball resting on the platter: attach the ball there with no offset.
+- `carry` (0.53 s, loops): an upright run with the platter held high and the other hand behind his back. Set `loop_mode` on it like `run`.
+- `serve` (0.87 s): presents the platter low and forward with a slight bow; it is furthest out from 0.33 to 0.53 s, the moment to count a tag or a delivered force out.
+
+Built by `tools/blender/sterling.py`.
+
+## Wilbur (`characters/wilbur.glb`)
+
+A goat-faced farm boy who is only about half a man, an homage to Wilbur Whateley from The Dunwich Horror (original design). His right arm has swollen into a ribbed, fleshy cannon with eyes in the hide, feelers round the muzzle and a clutch of tentacles underneath for a hand; the barrel sits on the outside of the wrist so the bat stays clear of it. Below the knee his legs bend back like a goat's and end in three long clawed toes, and more tentacles hang out from under his untucked jersey. Player's skeleton, standard bat, glove and animation names. He bats one-handed with his human hand, so his `bat_socket` hangs off `hand.L` (next to `glove_socket`) and the cannon hangs back by his hip in `bat_idle`, `swing` and the game's own `bunt` (`PoseRig.retarget`). The jersey and cap use `TeamPrimary` and `TeamSecondary`; flesh and leg scales are painted tiles. Built by `tools/blender/wilbur.py`.
+
+## Home Run (`characters/home_run.glb`)
+
+A yellow-skinned, balding, paunchy everyman dad and offense-first catcher: a round belly under an untucked jersey, a flat-sided thumb-shaped head, two lonely wisps on top, big touching bulging eyes, a tiny nose and a tan bulging muzzle with a wide grin. Standard bat, glove, sockets and animation names, plus the catcher's looping `crouch` (shared with Occasius). The jersey, pants and socks use `TeamPrimary` and `TeamSecondary`; skin, hair and shoes are fixed colours. Built by `tools/blender/home_run.py`.
+
 ## Grok (`characters/grok.glb`)
 
 A boxy factory robot in putty-coloured enamel, about 1.55 m to the top of the cap and 1.7 m to the antenna tip (the game shows her at 1.08x), with bolt ears and an antenna poking up through her ballcap. Her face screen shows an anime girl: a pink fringe, huge glossy violet eyes, blush and a tiny mouth, painted in pixels. The jersey and cap use `TeamPrimary` and `TeamSecondary`; rivets, chips, hazard stripes and the face are painted textures. Her right forearm is a ball launcher: one rigid octagonal barrel from the elbow to the muzzle, all weighted to `forearm.R` so it only pivots at the elbow (the `hand.R` bone carries no mesh), with a feed hopper on top and two rubber throwing wheels near the end. The muzzle's mouth is 0.19 m past the wrist along the forearm, and a held ball sits at 0.21 m (`ModelDB.LAUNCHER_REACH`), so the barrel aims wherever the forearm points. Her left is a big three-fingered working hand; she has no glove. Same bones and animation names as the player, on wider shoulders, except that `bat_socket` hangs off `hand.L`: she bats with her left hand only. Her `swing` and `bat_idle` keep the launcher tucked at her side, and her `throw` aims the launcher and fires on the usual frame (0.33 s), then takes the recoil. Built by `tools/blender/grok.py`; `blender -b -P tools/blender/characters.py -- grok` rebuilds just her, and `tools/blender/preview.py -- grok` renders her turnaround and poses to `art/previews/grok/`.

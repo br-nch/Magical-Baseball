@@ -1,6 +1,6 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds hedgehog, stilts, gremlin and triple_t
+blender -b -P characters.py            builds every character
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -15,13 +15,17 @@ from mathutils.bvhtree import BVHTree
 
 import butterfingers
 import entity
+import goose
 import log_guy
 import player as P
 import ghost
 import grok
+import home_run
 import occasius
 import seamus
+import sterling
 import tratchuar
+import wilbur
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
 V = Vector
@@ -375,7 +379,7 @@ def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
               "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
-              "grok": grok.JOINTS}.get(kind, {})
+              "goose": goose.JOINTS, "grok": grok.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -388,7 +392,15 @@ def table_for(kind):
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
-    if kind == "grok":  # he bats with his only hand, the left
+    if kind == "goose":
+        table["head"] = ("chest", V(goose.JOINTS["NECK"]), goose.HEAD_TOP)
+        table["jaw"] = ("head", *goose.JAW)
+    if kind == "sterling":
+        sterling.add_sockets(table)
+    if kind == "wilbur":  # he bats one-handed, with his human hand
+        palm = P.palm(1)
+        table["bat_socket"] = ("hand.L", palm, palm + V((0, -0.08, 0)))
+    if kind == "grok":  # she bats with her only hand, the left
         table["bat_socket"] = ("hand.L", P.palm(1), P.palm(1) + V((0, -0.08, 0)))
     if kind == "stilts":
         up = V((0, 0, STILT))
@@ -406,6 +418,8 @@ def retarget(kind, p):
         return entity.retarget(p)
     if kind == "butterfingers":
         return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
+    if kind == "goose":
+        return goose.retarget(p)
     p = {k: v.copy() for k, v in p.items()}
     if kind == "gremlin":
         for side in ("L", "R"):
@@ -435,6 +449,13 @@ def retarget(kind, p):
             if h.y < 0.1:
                 h.y -= 0.11 * max(1 - (h.x / 0.40) ** 2, 0)
             p[f"foot{side}"].x *= 0.85
+    if kind == "home_run":  # hold things out past the belly
+        for side in ("L", "R"):
+            h = p[f"hand{side}"]
+            if h.y < 0.1:
+                h.y -= (0.30 if h.z < 1.1 else 0.13) * max(1 - (h.x / 0.5) ** 2, 0.35)
+            h.x *= 1.06
+            p[f"elbow{side}"].x += (1 if side == "L" else -1) * 0.6
     if kind == "stilts":
         for side in ("L", "R"):
             p[f"hand{side}"].z += STILT
@@ -454,7 +475,7 @@ def tongue_amount(frame):
 
 def key(arm, kind, table, p, at, name):
     R, H = P.solve(p, table)
-    if kind == "grok":
+    if kind in ("wilbur", "grok"):
         R["bat_socket"] = R["hand.L"]
     if kind == "stilts":  # solve() measures hips from the player's height
         for side in ("L", "R"):
@@ -465,6 +486,10 @@ def key(arm, kind, table, p, at, name):
         for bone in ("tongue", "tongue_tip"):
             R[bone] = R["chest"]
             H[bone] = H["chest"] + R["chest"] @ (table[bone][1] - table["chest"][1])
+    if kind == "goose":
+        goose.jaw_pose(R, H, table, name, at)
+    if kind == "sterling":  # the platter and the ball on it go wherever the right hand goes
+        R["platter_socket"] = R["platter_ball"] = R["hand.R"]
     out = tongue_amount(at) if name == "tongue" else 0
     shown = 1.0 if out > 0 else 0.02  # tucked away to a speck the rest of the time
     for bone, (parent, head, _) in table.items():
@@ -494,7 +519,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t", "entity", "butterfingers"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -507,17 +532,23 @@ def animate(arm, kind, table):
         clips["tongue"] = clips["catch"]
     if kind == "tratchuar":
         clips.update(tratchuar.clips())
-    if kind == "occasius":
+    if kind in ("occasius", "home_run"):  # the catchers' squat
         clips.update(occasius.clips())
     if kind == "grok":
         clips.update(grok.clips())
+    if kind == "goose":
+        clips.update(goose.clips())
+    if kind == "sterling":
+        clips.update(sterling.clips())
+    if kind == "wilbur":
+        clips.update(wilbur.clips(clips))
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
         for pb in arm.pose.bones:
             if "_q" in pb:
                 del pb["_q"]
-        looping = name in ("idle", "run", "bat_idle", "crouch")
+        looping = name in ("idle", "run", "bat_idle", "crouch", "carry")
         end = keys[-1][0]
         for f in range(end + 1):
             g = f
@@ -525,7 +556,7 @@ def animate(arm, kind, table):
                 if f0 <= g <= f1:
                     break
             t = (g - f0) / (f1 - f0)
-            if name != "run" and (looping or f1 - f0 > 5):
+            if name not in ("run", "carry") and (looping or f1 - f0 > 5):
                 t = t * t * (3 - 2 * t)
             p = P.mix(a, c, t)
             p = retarget(kind, p)
@@ -552,12 +583,17 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "home_run": home_run.mesh,
+            "goose": goose.mesh,
+            "sterling": sterling.mesh,
+            "wilbur": wilbur.mesh,
             "grok": grok.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
+    P.ROLLS = sterling.rolls() if kind == "sterling" else {}
     arm = P.build_armature()
     P.bone_table = original
+    P.ROLLS = {}
     for k, v in saved.items():
         setattr(P, k, v)
     mesh.parent = arm
@@ -567,7 +603,7 @@ def build(kind):
 
 
 KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
-         "ghost", "grok")
+         "ghost", "goose", "sterling", "wilbur", "home_run", "grok")
 
 
 def main():
@@ -595,6 +631,12 @@ def main():
     export_glb(os.path.join(OUT, "ghost_bat.glb"), [ghost.bat()])
     reset()
     export_glb(os.path.join(OUT, "ghost_glove.glb"), [ghost.glove()])
+    reset()
+    export_glb(os.path.join(OUT, "goose_glove.glb"), [goose.glove()])
+    reset()
+    export_glb(os.path.join(OUT, "sterling_platter.glb"), [sterling.platter()])
+    reset()
+    export_glb(os.path.join(OUT, "sterling_glove.glb"), [sterling.glove()])
 
 
 if __name__ == "__main__":

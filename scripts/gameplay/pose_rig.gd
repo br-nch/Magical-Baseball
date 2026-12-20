@@ -45,7 +45,9 @@ func _init(sk: Skeleton3D, model_kind: String, anim: AnimationPlayer) -> void:
 		var p := sk.get_bone_parent(i)
 		parent[n] = sk.get_bone_name(p) if p >= 0 else ""
 	tail_hand["L"] = head.get("glove_socket", head["hand.L"])
-	tail_hand["R"] = head["bat_socket"] if parent.get("bat_socket", "") == "hand.R" else _palm(head, "R")
+	tail_hand["R"] = head.get("bat_socket", head["hand.R"])
+	if parent.get("bat_socket", "hand.R") != "hand.R":  # Wilbur and Grok bat with the left hand
+		tail_hand["R"] = head["hand.R"] + (head["hand.R"] - head["forearm.R"]).normalized() * 0.065
 	track_prefix = String(anim.get_parent().get_path_to(sk)) if anim else "Armature/Skeleton3D"
 	if anim and anim.has_animation("idle"):
 		var idle := anim.get_animation("idle")
@@ -57,12 +59,6 @@ func _init(sk: Skeleton3D, model_kind: String, anim: AnimationPlayer) -> void:
 			if not _idle_tracks.has(bone):
 				_idle_tracks[bone] = {}
 			_idle_tracks[bone][idle.track_get_type(t)] = idle.track_get_key_value(t, 0)
-
-
-## The palm (6.5 cm past the wrist along the forearm), as player.py palm().
-static func _palm(h: Dictionary, side: String) -> Vector3:
-	var wr: Vector3 = h["hand." + side]
-	return wr + (wr - (h["forearm." + side] as Vector3)).normalized() * 0.065
 
 
 # ---------------------------------------------------------------- pose helpers
@@ -166,6 +162,19 @@ func retarget(src: Dictionary) -> Dictionary:
 				var f: Vector3 = p["foot" + side]
 				f.x *= 0.85
 				p["foot" + side] = f
+		"wilbur":  # bat in the left hand alone, the cannon hanging back by his hip
+			var gl: Vector3 = p["gripL"]
+			var gr: Vector3 = p["gripR"]
+			if ((p["handL"] as Vector3) - (p["handR"] as Vector3)).length() < 0.16 and gl.normalized().dot(gr.normalized()) > 0.9:
+				var turn := rot(Vector3((p["hips"] as Vector3).x, 0, 0))
+				p["handL"] = p["handR"]
+				p["gripL"] = gr
+				p["fistL"] = p["fistR"]
+				p["elbowL"] = Vector3(0.3, -0.5, -1)
+				p["handR"] = (p["off"] as Vector3) + turn * Vector3(-0.46, 0.13, 0.60)
+				p["elbowR"] = turn * Vector3(-1, 0.6, 0.1)
+				p["gripR"] = turn * Vector3(-0.2, -0.3, -1)
+				p["fistR"] = turn * Vector3(-1, 0, 0)
 		"stilts":
 			for side: String in ["L", "R"]:
 				p["hand" + side] += Vector3(0, 0, STILT)
