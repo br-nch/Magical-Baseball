@@ -115,7 +115,7 @@ def _weights(v, part):
     # Dress and legs: hips down to the thigh, shin and foot.
     knee, ankle = P.KNEE.z, P.ANKLE.z
     lower = z < 0.80
-    th = np.where(lower, 0.6 * _smooth((0.64 - z) / 0.17), 0.0)
+    th = np.where(lower, _smooth((0.64 - z) / 0.17), 0.0)
     th = np.where(z < knee, 1 - _smooth((knee - z) / 0.20), th)
     sh = np.where(z < knee, _smooth((knee - z) / 0.20), 0.0)
     ft = _smooth((ankle + 0.05 - z) / 0.06)
@@ -139,9 +139,9 @@ def _weights(v, part):
         a = np.maximum(a, np.where(z > 0.80, _smooth((x * sign - outside) / 0.03), 0.0))
         l1 = np.linalg.norm(pts[1] - pts[0])
         l2 = np.linalg.norm(pts[2] - pts[1])
-        fore = _smooth((along - (l1 - 0.09)) / 0.18)
+        fore = _smooth((along - (l1 - 0.05)) / 0.10)
         hand = _smooth((along - (l1 + l2 - 0.04)) / 0.08)
-        shoulder = _smooth(along / 0.28)  # the top of the arm still moves with the chest
+        shoulder = _smooth(along / 0.20)  # the top of the arm still moves with the chest
         for bone in list(W):
             W[bone] = W[bone] * (1 - a)
         add(f"upper_arm.{s}", a * (1 - fore) * shoulder)
@@ -187,14 +187,3 @@ def mesh():
     body.name = "Barge"
     bpy.ops.object.shade_smooth()
     return body
-
-
-def glove():
-    """The standard glove, a little bigger, so her hand sits inside it."""
-    g = P.build_glove()
-    g.scale = (1.3, 1.3, 1.3)
-    bpy.context.view_layer.objects.active = g
-    g.select_set(True)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    g.name = "BargeGlove"
-    return g

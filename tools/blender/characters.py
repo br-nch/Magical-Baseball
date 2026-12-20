@@ -412,9 +412,6 @@ def retarget(kind, p):
         for side in ("L", "R"):
             for k in (f"hand{side}", f"elbow{side}"):
                 p[k].z += lift
-            if abs(p[f"hand{side}"].x) > 0.28:  # arms hanging or swinging at her sides: keep them in by the dress
-                p[f"hand{side}"].x *= 0.72
-                p[f"elbow{side}"].x *= 0.80
         return p
     p = {k: v.copy() for k, v in p.items()}
     if kind == "gremlin":
@@ -586,9 +583,6 @@ def main():
             pb.matrix_basis.identity()
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
-        if kind == "barge":
-            reset()
-            export_glb(os.path.join(OUT, "barge_glove.glb"), [barge_rig.glove()])
     if only:
         return
     reset()
