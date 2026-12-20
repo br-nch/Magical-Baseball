@@ -216,22 +216,24 @@ def ghost():
     i.p([(3,7),(20,6),(19,8),(4,9)], '1c2c58')                          # brim
     return i.done()
 
-def barge():
-    """Golden face under a flat-topped azure cylinder of hair with a gold band, coral beads."""
+def pierrot():
+    """White greasepaint, sad arched brows, one black tear, skullcap under a ballcap, ruff."""
     i = Ic()
-    i.r(6,0,18,23,'2476c0'); i.r(12,0,18,23,'1c5ea0')                    # hair cylinder (behind)
-    i.r(7,1,17,3,'5cbaf2'); i.r(6,5,18,6,'e8b84a'); i.r(6,7,18,7,'c89a30')   # lit top, gold band
-    i.r(6,8,11,10,'2f9ae0')
-    i.r(4,12,6,16,'f0b834'); i.r(18,12,20,16,'c88028')                   # ears
-    i.p([(5,12),(12,12),(12,22),(9,22),(5,18)], 'f4c440')                # face
-    i.p([(12,12),(19,12),(19,18),(16,22),(12,22)], 'e0a82c')
-    i.r(5,10,19,11,'2f9ae0'); i.r(3,10,5,17,'2f9ae0'); i.r(19,10,21,17,'2476c0')  # fringe, side locks
-    i.r(7,14,10,16,'f6f2e8'); i.r(14,14,17,16,'f6f2e8')                  # eyes
-    i.r(9,14,10,16,'201418'); i.r(16,14,17,16,'201418')
-    i.r(7,13,10,13,'1c3c96'); i.r(14,13,17,13,'1c3c96')                  # brows
-    i.r(11,16,13,18,'c88028')                                            # nose
-    i.r(8,19,16,19,'d83c38'); i.r(9,20,15,20,'e8584a'); i.px(17,18,'d83c38')   # smirk
-    i.r(7,22,17,23,'e8503e'); i.pts('c03a2c',8,22,10,22,12,22,14,22,16,22)     # beads
+    i.r(2,9,4,17,'1c1c22'); i.r(19,9,21,17,'141418')                   # skullcap down over the ears
+    i.p([(4,8),(12,8),(12,21),(8,21),(4,17)], 'f6f4f0')                 # white face
+    i.p([(12,8),(19,8),(19,17),(16,21),(12,21)], 'dedcdc')
+    i.r(4,8,19,8,'1c1c22')                                               # skullcap edge
+    i.pts('22222c', 5,13, 6,12, 7,11, 8,11, 9,12,  14,12, 15,11, 16,11, 17,12, 18,13)  # sad arched brows
+    i.r(6,14,9,14,'22222c'); i.r(14,14,17,14,'22222c')                 # heavy-lidded eyes
+    i.px(8,15,'22222c'); i.px(15,15,'22222c')
+    i.r(11,14,12,17,'c8c6c6')                                           # nose
+    i.px(16,16,'22222c'); i.r(15,17,17,18,'22222c'); i.px(16,19,'22222c')               # the tear
+    i.r(10,20,13,20,'8a1622'); i.px(9,21,'8a1622'); i.px(14,21,'8a1622')  # downturned mouth
+    i.p([(3,22),(20,22),(18,23),(5,23)], 'fafaf6'); i.pts('c8c8c8', 6,23, 10,23, 14,23)  # ruff
+    i.p([(3,8),(3,5),(6,2),(11,1),(16,2),(20,5),(20,8)], 'b8452f')     # ballcap (team colour)
+    i.p([(11,1),(16,2),(20,5),(20,8),(11,8)], 'a03a26')
+    i.p([(1,8),(22,8),(20,10),(3,10)], '8c3020')
+    i.pts('d6ad52', 11,3, 10,4, 11,4, 12,4, 11,5)                        # sparkle
     return i.done()
 
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
@@ -255,3 +257,5 @@ def placeholder(num=None):
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
         'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost, 'barge': barge}
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost,
+        'pierrot': pierrot}
