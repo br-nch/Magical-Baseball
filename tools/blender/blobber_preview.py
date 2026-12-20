@@ -50,7 +50,7 @@ def sheet():
     glove = P.build_glove()
     shots = [  # name, frame, glove shown, camera, target, lens
         ("idle", 0, True, (0.0, -3.0, 0.9), (0, 0, 0.48), 52),
-        ("idle", 0, False, (0.25, -1.15, 0.78), (0.0, -0.1, 0.68), 52),
+        ("idle", 0, False, (0.25, -1.25, 0.80), (0.0, -0.1, 0.62), 50),
         ("idle", 0, True, (0.0, 3.0, 0.9), (0, 0, 0.48), 52),
         ("bat_idle", 0, False, (1.9, -2.2, 0.9), (-0.1, -0.15, 0.48), 50),
         ("bat_idle", 0, False, (-2.2, -2.1, 1.0), (-0.1, -0.2, 0.50), 48),
@@ -93,6 +93,7 @@ def growth():
         a.scale = (s, s, s)
         a.location = (x, 0, 0)
         a.pose.bones["pseudopod"].scale = (1, math.sqrt(s), 1)
+        a.pose.bones["mask"].scale = (1 / s, 1 / s, 1 / s)  # the mask never grows
     bpy.context.view_layer.update()
     path = os.path.join(PREVIEWS, "blobber_growth.png")
     shoot(cam, (2.6, -11.5, 2.4), (2.6, 0, 1.35), path, lens=42)

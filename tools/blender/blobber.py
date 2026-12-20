@@ -1,9 +1,11 @@
 """Blobber: an all-consuming green ooze out of a pulp horror paperback.
 
-A deliberate style break: one smooth, glossy, see-through skin of lurid green
-goo instead of faceted, painted panels. What he has eaten floats inside him:
-two mismatched eyeballs that do his looking, a couple of baseballs, a bone
-and somebody's cap. He bats with a pseudopod grown out of his right hand.
+A deliberate style break: one smooth, high-resolution, glossy skin of clear
+green goo instead of faceted, painted panels. His only face is a round white
+mask with a smiley face, pressed into the front of the goo, and it stays the
+same size however big he gets. What he has eaten floats inside him: a couple
+of baseballs, a bone and somebody's cap. He bats with a pseudopod grown out
+of his right hand.
 
 characters.py builds him (blobber.glb) on the gremlin-sized version of the
 player's skeleton, with two extra bones for the bat:
@@ -13,6 +15,8 @@ player's skeleton, with two extra bones for the bat:
                  grow the club separately from the body.
   pseudopod_tip  at the end of the club (rides along with the stretch).
 and belly_socket on the spine, the middle of the goo, for things he eats.
+  mask           on the head, holding the smiley mask. Set its scale to
+                 1 / (his body scale) so the mask keeps its size as he grows.
 """
 import math
 import random
@@ -30,9 +34,12 @@ JOINTS = dict(
     THIGH=(0.14, 0, 0.28), KNEE=(0.17, -0.012, 0.18), ANKLE=(0.19, 0, 0.08), TOE=(0.20, -0.15, 0.03))
 HEAD_TOP = V((0, 0, 1.0))
 BELLY = V((0, 0, 0.40))
+MASK = V((0, -0.300, 0.66))  # centre of the smiley mask, on the front of the goo
+MASK_R = 0.15
 POD = 0.72  # club length out from the palm at scale 1 (the standard bat reaches 0.67)
 TUCKED = (0.55, 0.06, 0.55)  # pseudopod scale when he isn't batting
 GOO = "4fc226"
+ALPHA = 0.38
 
 
 def _v(name):
@@ -50,6 +57,7 @@ def extra_bones(table):
     table["pseudopod"] = ("bat_socket", pc, pc + V((0, -POD, 0)))
     table["pseudopod_tip"] = ("pseudopod", pc + V((0, -POD, 0)), pc + V((0, -POD - 0.08, 0)))
     table["belly_socket"] = ("spine", BELLY, BELLY + V((0, 0, 0.08)))
+    table["mask"] = ("head", MASK, MASK + V((0, -0.08, 0)))
     table["head"] = ("chest", _v("NECK"), HEAD_TOP)
     return table
 
@@ -84,54 +92,22 @@ def _texture(name, w, h, px):
     return img
 
 
-def goo_image():
-    """Mottled slime: dark clots and pale bubbles, tiling."""
-    n = 64
-    rnd = random.Random("blobber")
-    base = [int(GOO[i:i + 2], 16) for i in (0, 2, 4)]
-    clots = [(rnd.uniform(0, n), rnd.uniform(0, n), rnd.uniform(4, 11)) for _ in range(9)]
-    bubbles = [(rnd.uniform(0, n), rnd.uniform(0, n), rnd.uniform(1.0, 2.6)) for _ in range(12)]
-
-    def wrap(d):
-        return min(abs(d), n - abs(d))
-
-    def px(x, y):
-        v = noise.noise(V((x / 9, y / 9, 0.5)))
-        k = 1.0 + 0.16 * v
-        for cx, cy, r in clots:
-            d = math.hypot(wrap(x - cx), wrap(y - cy)) / r
-            if d < 1:
-                k *= 1 - 0.28 * (1 - d) ** 1.5
-        c = [b * k for b in base]
-        for cx, cy, r in bubbles:
-            d = math.hypot(wrap(x - cx), wrap(y - cy))
-            if r - 0.8 < d < r + 0.4:  # a faint bright rim
-                c = [ci + (225 - ci) * 0.22 for ci in c]
-            elif d < r - 0.8:
-                c = [ci * 0.9 for ci in c]
-        return [min(max(ci, 0), 255) for ci in c]
-    return _texture("blobber_goo", n, n, px)
-
-
 def goo_material():
-    """See-through, wet and faintly glowing. Alpha blended in glTF."""
+    """Clear, wet and faintly glowing: one flat colour, alpha blended in glTF."""
     m = bpy.data.materials.new("BlobberGoo")
     m.use_nodes = True
     tree = m.node_tree
     bsdf = tree.nodes["Principled BSDF"]
-    tex = tree.nodes.new("ShaderNodeTexImage")
-    tex.image = goo_image()
-    tex.extension = "REPEAT"
-    tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 0.35
-    bsdf.inputs["Roughness"].default_value = 0.14
-    bsdf.inputs["Specular IOR Level"].default_value = 0.6
-    bsdf.inputs["Alpha"].default_value = 0.70
+    rgb = [_linear(int(GOO[i:i + 2], 16) / 255) for i in (0, 2, 4)]
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Emission Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Emission Strength"].default_value = 0.22
+    bsdf.inputs["Roughness"].default_value = 0.06
+    bsdf.inputs["Specular IOR Level"].default_value = 0.7
+    bsdf.inputs["Alpha"].default_value = ALPHA
     m.surface_render_method = "BLENDED"
     m.use_backface_culling = True
-    rgb = [_linear(int(GOO[i:i + 2], 16) / 255) for i in (0, 2, 4)]
-    m.diffuse_color = (*rgb, 0.70)
+    m.diffuse_color = (*rgb, ALPHA)
     return m
 
 
@@ -222,12 +198,12 @@ def shell(goo):
     return b, arms
 
 
-def lumpy(ob, amount=0.014):
-    """Wobble the melted surface so it reads as goo, not plastic."""
+def lumpy(ob, amount=0.018):
+    """A slow, gentle wobble over the melted surface so it sags like goo."""
     me = ob.data
     me.update()
     for v in me.vertices:
-        n = noise.noise(v.co * 6.0 + V((3.1, 1.7, 0.4))) + 1.8 * noise.noise(v.co * 2.2 + V((0.3, 5.1, 2.2)))
+        n = noise.noise(v.co * 2.2 + V((0.3, 5.1, 2.2)))
         if v.co.z > 0.03:
             v.co += v.normal * n * amount
 
@@ -236,7 +212,7 @@ def relax(ob):
     """Even out the long thin triangles decimation leaves, so the goo stays smooth."""
     bpy.context.view_layer.objects.active = ob
     mod = ob.modifiers.new("relax", "SMOOTH")
-    mod.factor, mod.iterations = 0.5, 4
+    mod.factor, mod.iterations = 0.5, 6
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
@@ -253,31 +229,12 @@ def box_uvs(ob, tiles=2.5):
 
 def innards():
     """What he has eaten, floating inside. Opaque, so it shows through the goo."""
-    white = solid("BlobberEyeWhite", "e9e2b8", 0.2)
-    iris = solid("BlobberIris", "b5361c", 0.15)
-    iris2 = solid("BlobberIrisPale", "4f86b0", 0.15)
-    pupil = solid("BlobberPupil", "120d0a", 0.1)
-    vein = solid("BlobberVein", "c0504a", 0.4)
     hide = solid("BlobberBall", "e6dcc2", 0.7)
     seam = solid("BlobberSeam", "a82e27", 0.7)
     bone = solid("BlobberBone", "d9cfae", 0.8)
     cap = solid("BlobberCap", "c22a22", 0.9)
     b = Builder()
     b.detail, b.boxy = True, 1.0
-
-    # Two eyeballs that don't match, drifting just under the surface, looking out.
-    for (x, z, r, ir), wt in (((-0.105, 0.70, 0.060, iris), {"chest": .5, "head": .5}),
-                              ((0.095, 0.735, 0.048, iris2), {"head": 1})):
-        c = V((x, -0.205, z))
-        b.ball(c, (r, r, r), white, 20, 14, wt)
-        b.ball(c + V((0, -r * 0.80, 0)), (r * 0.55, r * 0.26, r * 0.55), ir, 16, 8, wt)
-        b.ball(c + V((0, -r * 0.93, 0)), (r * 0.26, r * 0.14, r * 0.26), pupil, 12, 6, wt)
-        rnd = random.Random(x)
-        for _ in range(3):  # a few red veins creeping round from the back
-            a = rnd.uniform(0, math.tau)
-            pts = [c + V((math.cos(a) * 0.6, 0.75 - k * 0.9, math.sin(a) * 0.6)).normalized() * r * 1.01
-                   for k in (0.0, 0.4, 0.8)]
-            b.loft([{"c": p, "r": 0.004, "w": wt} for p in pts], vein, segments=4)
 
     # Two swallowed baseballs: the pitches he ate.
     for c, wt in (((0.14, 0.06, 0.40), {"spine": 1}), ((-0.15, -0.04, 0.24), {"hips": 1})):
@@ -313,12 +270,89 @@ def innards():
     return b
 
 
+def mask_image():
+    """A plain white mask with a smiley face: two tall black eyes and a wide grin."""
+    n = 256
+    px = []
+    for y in range(n):
+        for x in range(n):
+            u, v = (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1  # -1..1, v up
+            r = math.hypot(u, v)
+            c = 0.94 - 0.10 * max(r - 0.80, 0) / 0.2  # a touch of shade at the rim
+            for ex in (-0.33, 0.33):
+                if ((u - ex) / 0.10) ** 2 + ((v - 0.25) / 0.20) ** 2 <= 1:
+                    c = 0.04
+            # The grin: a thick arc under the eyes, rounded at the ends.
+            a = math.atan2(v + 0.02, u)
+            d = abs(math.hypot(u, v + 0.02) - 0.55)
+            if -math.pi * 0.86 < a < -math.pi * 0.14 and d < 0.055:
+                c = 0.04
+            for end in (-math.pi * 0.86, -math.pi * 0.14):
+                ex, ey = 0.55 * math.cos(end), 0.55 * math.sin(end) - 0.02
+                if math.hypot(u - ex, v - ey) < 0.055:
+                    c = 0.04
+            px.extend((c, c, c * 0.985, 1.0))
+    img = bpy.data.images.new("blobber_mask", n, n, alpha=True)
+    img.pixels = px
+    img.pack()
+    return img
+
+
+def mask():
+    """A shallow white dish, facing forward and tipped up a little. All on the
+    mask bone, so the game can keep it one size while the goo grows."""
+    m = bpy.data.materials.new("BlobberMask")
+    m.use_nodes = True
+    tree = m.node_tree
+    bsdf = tree.nodes["Principled BSDF"]
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = mask_image()
+    tex.extension = "EXTEND"
+    tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.35
+    bsdf.inputs["Specular IOR Level"].default_value = 0.4
+    b = Builder()
+    b.detail, b.boxy = True, 1.0
+    w = {"mask": 1}
+    rings, segs, depth, thick = 10, 48, 0.035, 0.012
+    tilt = Matrix.Rotation(math.radians(-18), 3, "X")  # the goo leans back here
+
+    def at(u, v, back=0.0):
+        """u, v across the face (-1..1); the dish bulges toward -Y in the middle."""
+        bulge = depth * (1 - (u * u + v * v))
+        return MASK + tilt @ V((u * MASK_R, -bulge + back, v * MASK_R))
+
+    first = len(b.faces)
+    front = [b.vert(at(0, 0), w)]
+    loops = []
+    for i in range(1, rings + 1):
+        rr = i / rings
+        loops.append([b.vert(at(rr * math.cos(t), rr * math.sin(t)), w)
+                      for t in (math.tau * k / segs for k in range(segs))])
+    back = [b.vert(at(math.cos(t), math.sin(t), thick), w) for t in (math.tau * k / segs for k in range(segs))]
+    for k in range(segs):
+        j = (k + 1) % segs
+        b.face((front[0], loops[0][j], loops[0][k]), m)
+        for i in range(rings - 1):
+            b.face((loops[i][k], loops[i][j], loops[i + 1][j], loops[i + 1][k]), m)
+        b.face((loops[-1][k], loops[-1][j], back[j], back[k]), m)
+    b.face(back, m)
+    # Planar UVs straight on, so the face is painted on undistorted.
+    for f in range(first, len(b.faces)):
+        uv = []
+        for vi in b.faces[f]:
+            p = tilt.inverted() @ (b.verts[vi] - MASK)
+            uv.append((0.5 + p.x / MASK_R / 2, 0.5 + p.z / MASK_R / 2))
+        b.uvs[f] = uv
+    return b
+
+
 def mesh():
     import characters as C
     goo = goo_material()
     parts = []
-    for name, b, ratio in zip(("Blobber", "BlobberArms"), shell(goo), (0.14, 0.22)):
-        ob = C.fuse(b.make(name, smooth=True, sharp_angle=180), 0.009, ratio)
+    for name, b, ratio in zip(("Blobber", "BlobberArms"), shell(goo), (0.16, 0.30)):
+        ob = C.fuse(b.make(name, smooth=True, sharp_angle=180), 0.0055, ratio)
         lumpy(ob)
         relax(ob)
         box_uvs(ob)
@@ -329,4 +363,5 @@ def mesh():
             ob.data.materials.append(goo)
         parts.append(ob)
     parts.append(innards().make("BlobberInnards", smooth=True, sharp_angle=60))
+    parts.append(mask().make("BlobberMask", smooth=True, sharp_angle=60))
     return C.join(parts, "Blobber")
