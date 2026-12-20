@@ -96,3 +96,9 @@ A yellow-skinned, balding, paunchy everyman dad and offense-first catcher: a rou
 The sad clown of the commedia dell'arte, on the player's own skeleton with the standard bat, glove, sockets and animation names. A loose white blouse with three black pom-poms and a pleated ruff, billowing sleeves, wide white trousers and black slippers. White greasepaint face with high sad brows and one painted tear; a black skullcap shows under the ballcap, snug where the house head has hair. Only the ballcap takes team colours (`TeamPrimary` crown, `TeamSecondary` brim, button and sparkle); the costume is always white. Built by `tools/blender/pierrot.py`.
 
 `tools/blender/preview.py -- <id>` renders a sign-off sheet (front, face, back, batting, pitching, swing) to `art/previews/<id>.png`, and `characters.py -- <id>` rebuilds just that character.
+
+## Barge
+
+Built from a mesh Isaac supplied (an OBJ, not committed to the repo), imported unchanged by `tools/blender/barge_rig.py`, painted with the textures Isaac supplied (head, body and a small accent swatch, on the model's own UVs; the hair is the swatch's flat blue) and skinned to the standard skeleton. The skeleton's joints are moved to sit inside the model, like the other non-standard bodies, so the shared animations, bat and glove sockets all work. About 2.1 m tall with the hair. The mesh is dense (about 5 MB as a glb), much heavier than the other characters. The textures are embedded in the glb; the source images are not committed. Her dress is a fixed green with no team colours.
+
+Rebuild just her with `BARGE_OBJ=path/to/model.obj BARGE_TEXTURES=path/to/folder blender -b -P tools/blender/characters.py -- barge` and render her preview sheet with `BARGE_OBJ=... BARGE_TEXTURES=... blender -b -P tools/blender/preview.py -- barge art/previews/barge.png`.

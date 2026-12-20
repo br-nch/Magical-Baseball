@@ -256,5 +256,6 @@ def placeholder(num=None):
     return i.done()
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost, 'barge': barge}
         'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost,
         'pierrot': pierrot}

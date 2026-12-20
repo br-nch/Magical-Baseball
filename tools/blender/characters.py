@@ -14,6 +14,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+import barge_rig
 import butterfingers
 import entity
 import goose
@@ -380,6 +381,7 @@ def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
               "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
+              "barge": barge_rig.JOINTS,
               "goose": goose.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
@@ -391,6 +393,8 @@ def table_for(kind):
         table["tongue_tip"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
     if kind == "entity":
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
+    if kind == "barge":
+        table["head"] = ("chest", V(barge_rig.JOINTS["NECK"]), barge_rig.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
     if kind == "goose":
@@ -417,6 +421,13 @@ def retarget(kind, p):
         return entity.retarget(p)
     if kind == "butterfingers":
         return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
+    if kind == "barge":  # her shoulders sit higher than the player's: carry the hands up with them
+        p = {k: v.copy() for k, v in p.items()}
+        lift = barge_rig.JOINTS["SHOULDER"][2] - entity.PLAYER_SHOULDERS.z
+        for side in ("L", "R"):
+            for k in (f"hand{side}", f"elbow{side}"):
+                p[k].z += lift
+        return p
     if kind == "goose":
         return goose.retarget(p)
     p = {k: v.copy() for k, v in p.items()}
@@ -518,7 +529,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose", "barge"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -582,7 +593,8 @@ def build(kind):
             "goose": goose.mesh,
             "sterling": sterling.mesh,
             "wilbur": wilbur.mesh,
-            "pierrot": pierrot.mesh}[kind]()
+            "pierrot": pierrot.mesh,
+            "barge": barge_rig.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     P.ROLLS = sterling.rolls() if kind == "sterling" else {}
@@ -598,7 +610,7 @@ def build(kind):
 
 
 KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
-         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot")
+         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot", "barge")
 
 
 def main():
