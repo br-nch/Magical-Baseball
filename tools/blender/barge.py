@@ -2,7 +2,7 @@
 
 characters.py builds her (barge.glb) on the player's own skeleton, with the
 standard bat and glove. Skin, hair, necklace and pants are her own fixed
-colours; the jersey is TeamPrimary and its trim, collar and the pants stripe
+colours; the jersey dress is TeamPrimary and its hem, belt, collar, sleeve bands and the pants stripe
 are TeamSecondary. The hair tower is weighted to the head bone and is what
 makes her one of the tallest batters (about 2.3 m).
 """
@@ -18,11 +18,11 @@ from seamus import stripe
 V = Vector
 FACE_X, FACE_Z = (-0.225, 0.225), (1.07, 1.415)
 HEAD_SCALE = 0.82
-SKIN, SKIN_SHADE = (246, 206, 48), (214, 150, 40)
+SKIN, SKIN_SHADE = (240, 184, 52), (200, 128, 40)
 
 
 def face_image():
-    """Painted face: big lashed eyes, blue brows, coral lips and a slugger's smirk."""
+    """Painted face: big lashed eyes, blue brows, red lips and a slugger's smirk."""
     w, h = 48, 40
     px = [[SKIN] * w for _ in range(h)]  # row 0 is the top
 
@@ -109,48 +109,46 @@ def head(b, skin, skin_dark, ring_gold):
 
 
 def hair(b, blue, light, deep):
-    """A tall faceted beehive: tiers of curls, a thick fringe and a flick at the nape."""
+    """A tall faceted cylinder of hair with a rounded top, a band and a thick fringe."""
     w = {"head": 1}
-    tiers = (  # (height, half width, half depth, sway, band material)
-        (1.34, 0.262, 0.262, 0.000, blue), (1.46, 0.290, 0.284, 0.000, blue),
-        (1.62, 0.305, 0.292, 0.004, blue), (1.78, 0.290, 0.276, 0.012, light),
-        (1.92, 0.262, 0.250, 0.022, blue), (2.04, 0.226, 0.216, 0.034, deep),
-        (2.14, 0.182, 0.174, 0.046, blue), (2.22, 0.130, 0.126, 0.056, light),
-        (2.28, 0.074, 0.072, 0.062, blue), (2.31, 0.020, 0.020, 0.064, blue))
-    b.loft([{"c": (sway, 0.012, z), "r": (rx, ry), "w": w, "m": m} for z, rx, ry, sway, m in tiers],
+    gold = bpy.data.materials["BargeGold"]
+    tiers = (  # (height, half width, half depth, band material): a flat-topped cylinder with a gold band
+        (1.34, 0.262, 0.262, blue), (1.46, 0.290, 0.284, blue), (1.60, 0.300, 0.290, blue),
+        (1.74, 0.300, 0.290, light), (1.88, 0.300, 0.290, blue), (2.00, 0.302, 0.292, blue),
+        (2.04, 0.308, 0.298, gold), (2.09, 0.308, 0.298, gold), (2.20, 0.300, 0.290, deep),
+        (2.30, 0.296, 0.286, light), (2.31, 0.250, 0.240, light))
+    b.loft([{"c": (0, 0.012, z), "r": (rx, ry), "w": w, "m": m} for z, rx, ry, m in tiers],
            blue, segments=18, power=1.5)
     b.ball((0, -0.262, 1.44), (0.150, 0.050, 0.070), light, 14, 8, w)       # a chunky fringe
     b.ball((0.115, -0.262, 1.385), (0.080, 0.045, 0.045), blue, 12, 6, w)
     b.ball((-0.120, -0.258, 1.390), (0.080, 0.045, 0.040), deep, 12, 6, w)
     for s in (1, -1):
         b.ball((s * 0.262, 0.000, 1.320), (0.036, 0.080, 0.100), blue, 10, 7, w)  # side locks
-    b.ball((0, 0.250, 1.215), (0.170, 0.070, 0.105), blue, 12, 7, w)         # flick at the nape
     b.ball((0, 0.200, 1.300), (0.230, 0.090, 0.090), deep, 14, 7, w)
 
 
 def necklace(b, beads):
-    """A short string of coral beads draped over the collar."""
+    """A ring of gold beads all the way round the neck, dipping a little at the front."""
     w = {"chest": 1}
-    n = 11
+    n = 16
     for k in range(n):
-        u = -1 + 2 * k / (n - 1)
-        x = 0.100 * u
-        sag = 1 - u * u
-        b.ball((x, -0.100 - 0.030 * sag, 1.050 - 0.050 * sag), (0.022, 0.022, 0.022), beads, 8, 6, w)
+        a = 2 * math.pi * k / n
+        front = max(-math.cos(a), 0) ** 2  # 1 at the front, 0 at the sides and back
+        b.ball((0.112 * math.sin(a), 0.104 * math.cos(a), 1.046 - 0.030 * front), (0.022, 0.022, 0.022), beads, 8, 6, w)
 
 
 def mesh():
-    skin = mat("BargeSkin", "f6ce30", grain="skin")
-    skin_dark = mat("BargeSkinDark", "d69628", grain="skin")
-    blue = mat("BargeHair", "3d7de6", grain="wood")
-    light = mat("BargeHairLight", "5290f0", grain="wood")
-    deep = mat("BargeHairDeep", "3068d0", grain="wood")
-    jersey = mat("TeamPrimary", "b8452f", grain="cloth")
-    trim = mat("TeamSecondary", "d6ad52", grain="cloth")
+    skin = mat("BargeSkin", "f0b834", grain="skin")
+    skin_dark = mat("BargeSkinDark", "c88028", grain="skin")
+    blue = mat("BargeHair", "2f9ae0", grain="wood")
+    light = mat("BargeHairLight", "5cbaf2", grain="wood")
+    deep = mat("BargeHairDeep", "2476c0", grain="wood")
+    jersey = mat("TeamPrimary", "7a3a9a", grain="cloth")
+    trim = mat("TeamSecondary", "f0e6c0", grain="cloth")
     pants = mat("BargePants", "d9dadf", grain="cloth")
     shoe = mat("BargeShoes", "2c2a30", grain="leather")
     sole = mat("BargeSole", "ece8e0", grain="leather")
-    coral = mat("BargeCoral", "e8503e", grain="leather")
+    coral = mat("BargeCoral", "e8b84a", grain="leather")
     gold = mat("BargeGold", "e8b84a", grain="leather")
 
     b = Builder()
@@ -160,9 +158,11 @@ def mesh():
         {"c": (0, 0, 0.56), "r": (0.186, 0.134), "w": hw},
         {"c": (0, 0, 0.66), "r": (0.172, 0.126), "w": hw},
     ], pants, segments=18, power=0.9)
-    b.loft([  # a roomy jersey on broad shoulders
-        {"c": (0, -0.004, 0.555), "r": (0.218, 0.164), "w": hw, "m": trim},
-        {"c": (0, -0.004, 0.580), "r": (0.216, 0.162), "w": hw, "m": trim},
+    b.loft([  # a jersey dress: flared skirt over her pants, broad shoulders
+        {"c": (0, -0.004, 0.400), "r": (0.290, 0.225), "w": hw},
+        {"c": (0, -0.004, 0.425), "r": (0.286, 0.222), "w": hw, "m": trim},
+        {"c": (0, -0.004, 0.520), "r": (0.248, 0.188), "w": hw},
+        {"c": (0, -0.004, 0.600), "r": (0.214, 0.162), "w": hw, "m": trim},
         {"c": (0, -0.006, 0.71), "r": (0.194, 0.148), "w": {"hips": .5, "spine": .5}},
         {"c": (0, -0.006, 0.79), "r": (0.192, 0.146), "w": sw},
         {"c": (0, -0.004, 0.945), "r": (0.252, 0.142), "w": cw},
