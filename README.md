@@ -60,7 +60,7 @@ Pictures: the select screen shows a headshot rendered live from each character's
 
 Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Spectral` (`scripts/gameplay/spectral.gd`): a newsreel flicker on their glow and clips stepped at 14 poses a second (swings stay smooth, they are driven frame by frame).
 
-Nine of the twenty-one files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
+Nine of the twenty-two files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
 
 **Character select** (Versus CPU and Two Players): the grid is two rows (nine columns, more with smaller tiles past eighteen characters); each side picks nine; both teams may take the same character. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, best friend, rival, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, with positions dealt at random (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y re-deals the positions at random, START is ready (B to change). The screen deliberately shows no "best position" hints; anyone can play anywhere and pitchers bat (no DH). There is no automatic optimal placement. The CPU's manager (`RosterFactory.cpu_positions`) keeps the best of three random deals: a bit better than random, nowhere near optimal.
 
