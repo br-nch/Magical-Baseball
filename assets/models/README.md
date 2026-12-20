@@ -70,6 +70,6 @@ A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mus
 
 ## Pierrot (`characters/pierrot.glb`)
 
-The sad clown of the commedia dell'arte, on the player's own skeleton with the standard bat, glove, sockets and animation names. A loose white blouse with three black pom-poms and a pleated ruff, billowing sleeves, wide white trousers and black slippers. White greasepaint face with high sad brows and one painted tear; a black skullcap shows under the ballcap and over his ears. Only the ballcap takes team colours (`TeamPrimary` crown, `TeamSecondary` brim, button and sparkle); the costume is always white. Built by `tools/blender/pierrot.py`.
+The sad clown of the commedia dell'arte, on the player's own skeleton with the standard bat, glove, sockets and animation names. A loose white blouse with three black pom-poms and a pleated ruff, billowing sleeves, wide white trousers and black slippers. White greasepaint face with high sad brows and one painted tear; a black skullcap shows under the ballcap, snug where the house head has hair. Only the ballcap takes team colours (`TeamPrimary` crown, `TeamSecondary` brim, button and sparkle); the costume is always white. Built by `tools/blender/pierrot.py`.
 
 `tools/blender/preview.py -- <id>` renders a sign-off sheet (front, face, back, batting, pitching, swing) to `art/previews/<id>.png`, and `characters.py -- <id>` rebuilds just that character.

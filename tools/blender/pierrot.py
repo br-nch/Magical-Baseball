@@ -3,7 +3,7 @@
 characters.py builds him (pierrot.glb) on the player's own skeleton. A loose
 white blouse with three big black pom-poms, a pleated ruff, wide white
 trousers and black slippers. His face is white greasepaint with high, sad
-brows and a single painted tear. A black skullcap hugs his head under the
+brows and a single painted tear. A black skullcap hugs the back of his head under the
 ballcap, and the ballcap is the only part in team colours (TeamPrimary crown,
 TeamSecondary brim and button).
 """
@@ -163,10 +163,8 @@ def head(b, skin, skin_dark, skull, cap, brim):
     left, right, under = (0.036, -0.250, 1.206), (-0.036, -0.250, 1.206), (0, -0.254, 1.194)
     for tri in ((top, tip, left), (top, right, tip), (left, tip, under), (tip, right, under)):
         b.poly(tri, skin_dark, w)
-    # The black skullcap: snug over the back of the head, down over the ears.
-    b.ball((0, 0.060, 1.300), (0.244, 0.190, 0.186), skull, 20, 12, w)
-    for s in (1, -1):
-        b.ball((s * 0.214, 0.004, 1.262), (0.030, 0.064, 0.098), skull, 10, 7, w)
+    # The black skullcap, snug over the back of the head where the house hair goes.
+    b.ball((0, 0.034, 1.282), (0.258, 0.214, 0.198), skull, 20, 12, w)
     # The house ballcap in team colours.
     b.loft([
         {"c": (0, -0.004, 1.388), "r": (0.266, 0.288), "w": w},
@@ -211,8 +209,8 @@ def mesh():
     ], trousers, segments=18, power=0.9)
     torso = len(b.faces)
     b.loft([  # a loose smock that hangs past the hips and flares a little
-        {"c": (0, -0.004, 0.43), "r": (0.170, 0.130), "w": hw},
-        {"c": (0, -0.006, 0.455), "r": (0.236, 0.182), "w": hw},
+        {"c": (0, -0.004, 0.475), "r": (0.170, 0.130), "w": hw},
+        {"c": (0, -0.006, 0.495), "r": (0.232, 0.178), "w": hw},
         {"c": (0, -0.008, 0.60), "r": (0.222, 0.170), "w": hw},
         {"c": (0, -0.008, 0.74), "r": (0.204, 0.160), "w": {"hips": .4, "spine": .6}},
         {"c": (0, -0.006, 0.82), "r": (0.204, 0.156), "w": sw},
@@ -239,10 +237,12 @@ def mesh():
     art.apply(b, back, art.material("PierrotBlouseBack"), mirror=True)
 
     # Three big black pom-poms down the front, each a tuft on a short stalk.
-    for z, y, bone in ((0.93, -0.152, cw), (0.80, -0.172, sw), (0.67, -0.182, {"hips": .4, "spine": .6})):
-        b.ball((0, y - 0.012, z), (0.040, 0.030, 0.040), black, 10, 7, bone)
-        b.ball((0, y - 0.030, z), (0.028, 0.018, 0.028), black, 8, 6, bone)
-    ruff(b, ruff_m, V((0, 0, 1.035)), 0.070, 0.205, 11, {"chest": 1}, lift=0.012)
+    for z, y, bone in ((0.925, -0.150, {"chest": .85, "spine": .15}),
+                       (0.800, -0.168, {"spine": .85, "hips": .15}),
+                       (0.675, -0.176, {"hips": .7, "spine": .3})):
+        b.ball((0, y - 0.008, z), (0.040, 0.024, 0.040), black, 10, 7, bone)
+        b.ball((0, y - 0.022, z), (0.027, 0.014, 0.027), black, 8, 6, bone)
+    ruff(b, ruff_m, V((0, 0, 1.040)), 0.070, 0.172, 11, {"chest": 1}, lift=0.012)
 
     for s, side in ((1, "L"), (-1, "R")):
         sh, el, wr = P.mirror(P.SHOULDER, s), P.mirror(P.ELBOW, s), P.mirror(P.WRIST, s)
