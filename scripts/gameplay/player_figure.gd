@@ -27,8 +27,9 @@ var _body_applied := false
 var pose_mirror: PoseMirror
 var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
-## Metres past the right wrist where a held ball is drawn (ModelDB.hold_reach).
-var hold_reach := 0.07
+## Launcher forearm: metres past the wrist, along the forearm, where a held
+## ball sits (ModelDB.launcher_reach). 0 = an ordinary hand.
+var launcher_reach := 0.0
 ## Pitcher before the pitch: moving the figure plays the mound shuffle.
 var shuffle_enabled := false
 ## Runners bank into turns.
@@ -47,7 +48,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	self.model_id = model_id
-	hold_reach = ModelDB.hold_reach(model_id)
+	launcher_reach = ModelDB.launcher_reach(model_id)
 	_install_motion()
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
@@ -81,6 +82,21 @@ func hand_world(side := "R", beyond := 0.0) -> Vector3:
 	return skeleton.global_transform * (p.origin + p.basis.y.normalized() * beyond)
 
 
+## Where a held ball is drawn in the throwing hand, and where throws and
+## pitches leave from: the palm, or the mouth of a launcher forearm, straight
+## on from the elbow through the wrist.
+func hold_world() -> Vector3:
+	if launcher_reach <= 0.0 or skeleton == null:
+		return hand_world("R", 0.07)
+	var fi := skeleton.find_bone("forearm.R")
+	var hi := skeleton.find_bone("hand.R")
+	if fi < 0 or hi < 0:
+		return hand_world("R", 0.07)
+	var elbow := bone_pose(fi).origin
+	var wrist := bone_pose(hi).origin
+	return skeleton.global_transform * (wrist + (wrist - elbow).normalized() * launcher_reach)
+
+
 ## Emitted once the skeleton has its final pose for the frame (clip plus the
 ## IK and pitch-height layers): the moment to put things in his hands.
 signal posed
@@ -101,7 +117,7 @@ func bone_pose(i: int) -> Transform3D:
 
 
 func _on_skeleton_updated() -> void:
-	for n in ["hand.L", "hand.R", "bat_socket", "tongue_tip"]:
+	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip"]:
 		var i := skeleton.find_bone(n)
 		if i >= 0:
 			_posed[i] = skeleton.get_bone_global_pose(i)

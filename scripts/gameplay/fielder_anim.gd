@@ -14,7 +14,7 @@ extends RefCounted
 ##  - gremlin: a ball over his head is caught with the tongue (the model's
 ##    `tongue` clip), then dropped into the glove.
 ##  - barehanded (Grok): no glove either; the left hand catches, and the
-##    ball rides and leaves from the mouth of his launcher (hold_reach).
+##    ball rides and leaves from the mouth of his launcher (hold_world()).
 ##  - Anyone who can't get the glove all the way to the ball (Stilts on a
 ##    grounder) has it pop up into the glove off the stilt.
 
@@ -112,7 +112,7 @@ func ball_anchor() -> Vector3:
 
 
 func _palm() -> Vector3:
-	return fig.hand_world("R", fig.hold_reach)
+	return fig.hold_world()
 
 
 ## Tratchuar's floating ball: a hand's width in front of his chest, bobbing.

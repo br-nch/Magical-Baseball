@@ -328,8 +328,9 @@ static func slump() -> Array:
 
 # ---------------------------------------------------------------- Grok
 
-## Grok's right forearm is a ball launcher and his bat hangs off his left
-## hand alone (see tools/blender/grok.py). He pitches like a pitching machine:
+## Grok's right forearm is a ball launcher (a rigid barrel: it points where
+## the forearm points) and her bat hangs off her left hand alone (see
+## tools/blender/grok.py). She pitches like a pitching machine:
 ## feed the ball into the hopper, square up, level the barrel at the plate,
 ## fire on RELEASE_FRAME and take the recoil. No leg kick, no arm slot.
 static func grok_clips() -> Dictionary:
@@ -346,7 +347,7 @@ static func grok_clips() -> Dictionary:
 	return out
 
 
-## Batting one-handed (left): the launcher tucks at his right side, barrel
+## Batting one-handed (left): the launcher tucks at her right side, barrel
 ## forward, turning with the chest. The left hand moves up the handle by the
 ## gap between the hands, so the bat ends up where a two-handed grip puts it.
 static func grok_one_hand(src: Dictionary) -> Dictionary:

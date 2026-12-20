@@ -3,7 +3,7 @@
 blender -b -P preview.py -- grok [outdir]
 Writes <outdir>/<kind>_<shot>.png (default art/previews/<kind>/). The bat goes on
 bat_socket in batting poses; a ball is shown where the game draws a held ball
-(0.07 m past the right wrist, or the model's HOLD) in throwing poses.
+(0.07 m past the right wrist, or the model's HOLD, along the forearm for a RIGID launcher) in throwing poses.
 """
 import math
 import os
@@ -43,11 +43,13 @@ def pose(name, f, gear):
     ball.hide_render = gear != "ball"
     P.attach_preview(bat, arm, "bat_socket")
     hand = arm.pose.bones["hand.R"]
-    tip = arm.matrix_world @ (hand.head + (hand.tail - hand.head).normalized() * reach)
+    along = hand.head - arm.pose.bones["forearm.R"].head if rigid else hand.tail - hand.head
+    tip = arm.matrix_world @ (hand.head + along.normalized() * reach)
     ball.location = tip
 
 
 reach = getattr(getattr(C, kind, None), "HOLD", 0.07)  # where the game draws a held ball
+rigid = getattr(getattr(C, kind, None), "RIGID", False)  # a launcher forearm: along the forearm
 T = (0, 0, 0.85)
 for label, ang in (("front", 0), ("quarter", 35), ("side", 90), ("back", 180), ("quarter_r", -40)):
     pose("idle", 0, "ball")

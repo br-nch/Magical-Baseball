@@ -60,7 +60,7 @@ Pictures: the select screen shows a headshot rendered live from each character's
 
 Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Spectral` (`scripts/gameplay/spectral.gd`): a newsreel flicker on their glow and clips stepped at 14 poses a second (swings stay smooth, they are driven frame by frame).
 
-Grok, the robot, has a ball launcher for a right forearm and one real hand. His file sets `barehanded` (no glove: the left hand catches) and his model hangs `bat_socket` off the left hand, so he swings one-handed. `ModelDB.HOLD_REACH` puts a held ball in the launcher's mouth, so throws and pitches leave from there, and `MotionClips.for_model()` swaps in his own pitching-machine deliveries (feed the hopper, level the barrel, fire, recoil) and a one-handed bunt.
+Grok, the robot, has a ball launcher for a right forearm and one real hand. Her file sets `barehanded` (no glove: the left hand catches) and her model hangs `bat_socket` off the left hand, so she swings one-handed. The launcher is one rigid barrel from the elbow, and `ModelDB.LAUNCHER_REACH` puts a held ball in its mouth, straight on from the elbow through the wrist (`PlayerFigure.hold_world()`), so throws and pitches leave from there. `MotionClips.for_model()` swaps in her own pitching-machine deliveries (feed the hopper, level the barrel, fire, recoil) and a one-handed bunt.
 
 Nine of the twenty files are placeholders (`placeholder = true`) on the standard model until their real characters are designed.
 
