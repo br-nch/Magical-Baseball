@@ -87,109 +87,79 @@ def hazard_image():
 
 # 1-bit sprites for the face screen ('#' is a lit cell)
 EYE = """
-##................
-..#...########....
-...############...
-...##############.
-..##..######..###.
-.#...########.....
-.....###..####....
-.....###..####....
-.....#########....
-......#######.....
-..................
-.......######.....
+..#..#................
+.#..#..##########.....
+#..#.##############...
+.#.##################.
+..###...########..####
+.##....##########...##
+.......###########....
+......#############...
+......#############...
+......#############...
+......#############...
+......#############...
+......#############...
+.......###########....
+........#########.....
+.........#######......
+......................
+.......###########....
 """
-WINK = """
-.................#
-................#.
-.......######..#..
-.....##########.#.
-...###......#####.
-..##..........###.
-.##.............#.
-#.................
-"""
-BROW_L = """
-.....########...
-..###........##.
-.#..............
-#...............
-"""
-BROW_R = """
-.....#######....
-.####.......###.
-#..............#
+BROW = """
+......########.......
+...###........###....
+.##..................
 """
 LIPS = """
-.................#
-.......###..###.#.
-....############..
-..##############..
-.#..............#.
-..###..#########..
-...##..########...
-....##########....
-......######......
+......###..###......
+....######.#######..
+..################..
+.#................#.
+..################..
+...##..##########...
+....############....
+......########......
 """
 HEART = """
-##.##
-#####
-.###.
-..#..
+.##.##.
+#######
+#######
+.#####.
+..###..
+...#...
 """
-
+def _rows(art):
+    return art.strip("\n").split("\n")
+def _mirror(art):
+    return "\n".join(r[::-1] for r in _rows(art))
 def _sprite(lit, art, x0, y0):
-    for y, row in enumerate(art.strip("\n").split("\n")):
+    for y, row in enumerate(_rows(art)):
         for x, ch in enumerate(row):
-            if ch == "#":
-                lit.add((x0 + x, y0 + y))
-
+            if ch == "#": lit.add((x0 + x, y0 + y))
 def face_image():
-    """The face screen: a monochrome LCD showing 1-bit anime pixel art, a
-    glamorous face with a side-swept fringe, one heavy-lidded winged eye, a
-    wink, a glossy smirk, a beauty mark, blush and a heart, in dark ink on a
-    lit panel like a pocket LCD. The hair is a polygon supersampled and
-    thresholded down to the 64x44 cell grid; the features are hand-placed
-    sprites. Every art pixel is one cell of the panel with a thin gap round
-    it, and the glass has a faint vignette and a diagonal glare."""
-    cols, rows, cell, S = 64, 44, 4, 4
-    hair = [(0, 0), (64, 0), (64, 34), (61.2, 34), (60.6, 16), (58, 9), (53, 6.5), (49, 8.5), (45, 5.5), (39, 5),
-            (34, 7.5), (30, 5), (24, 9), (20.5, 6.5), (14, 11.5), (9.5, 9), (5.5, 13), (3.4, 17), (2.8, 34), (0, 34)]
-    parts = (((23, 1.5), (18, 9.5)), ((37, 1), (32, 6.5)), ((51, 1), (47, 7.5)), ((9, 3), (5, 11)))
-
-    def inside(x, y):
-        hit = False
-        for (x0, y0), (x1, y1) in zip(hair, hair[1:] + hair[:1]):
-            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-                hit = not hit
-        return hit
-
-    def near(x, y, a, b, r):
-        (ax, ay), (bx, by) = a, b
-        t = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
-        return (x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2 < r * r
-
-    lit = set()  # inked cells. The hair: a side-swept fringe and two locks, 4x4 supersampled
-    for y in range(rows):
-        for x in range(cols):
-            n = sum(inside(px, py) and not any(near(px, py, a, b, .45) for a, b in parts)
-                    for px, py in ((x + (i + .5) / S, y + (j + .5) / S) for i in range(S) for j in range(S)))
-            if n * 255 >= 110 * S * S:
-                lit.add((x, y))
-    _sprite(lit, BROW_L, 10, 11)
-    _sprite(lit, EYE, 8, 17)
-    _sprite(lit, BROW_R, 39, 13)
-    _sprite(lit, WINK, 38, 19)
-    _sprite(lit, LIPS, 23, 31)
-    _sprite(lit, HEART, 54, 28)
-    lit.add((27, 29))                      # beauty mark
-    for x0 in (11, 14, 17, 43, 46, 49):    # blush
-        lit.update({(x0 + 1, 28), (x0, 29)})
-    for cx, cy, r in ((58, 39, 2), (7, 38, 1)):
+    """The face screen: a dark monochrome LCD showing 1-bit anime pixel art in
+    glowing orange, big glossy eyes with heavy upper lashes, thin brows, full
+    glossy lips, blush, a heart and sparkles. The features are hand-placed
+    sprites on a 64x44 cell grid; every art pixel is one cell of the panel with
+    a thin gap round it, and the glass has a faint vignette and a diagonal
+    glare."""
+    cols, rows, cell = 64, 44, 4
+    lit = set()
+    _sprite(lit, BROW, 8, 5); _sprite(lit, _mirror(BROW), 35, 5)
+    for x0, art in ((8, EYE), (34, _mirror(EYE))):
+        _sprite(lit, art, x0, 10)
+        il = x0 + (6 if art is EYE else 3)  # the iris's left column; light from her upper right on both
+        lit.difference_update({(il + 3 + i, 16 + j) for i in range(3) for j in range(3)} - {(il + 3, 16), (il + 5, 18)})
+        lit.difference_update({(il + 9, 22), (il + 10, 22), (il + 9, 23)})
+    _sprite(lit, LIPS, 22, 32)
+    _sprite(lit, HEART, 55, 32)
+    for x0 in (10, 13, 16, 46, 49, 52):
+        lit.update({(x0 + 1, 30), (x0, 31)})
+    for cx, cy, r in ((59, 6, 2), (4, 36, 1), (7, 40, 1)):
         lit.update({(cx + k, cy) for k in range(-r, r + 1)} | {(cx, cy + k) for k in range(-r, r + 1)})
 
-    on, off, gap = (14, 34, 34), (150, 228, 200), (104, 168, 146)  # dark ink on a lit panel, like a pocket LCD
+    on, off, gap = (255, 128, 16), (14, 10, 9), (5, 4, 4)  # glowing orange on a near-black panel
     w, h = cols * cell, rows * cell
     flat = []
     for y in range(h):
@@ -211,7 +181,7 @@ def face_image():
     tex.interpolation = "Closest"
     bsdf = tree.nodes["Principled BSDF"]
     tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 0.5
+    bsdf.inputs["Emission Strength"].default_value = 0.9
     bsdf.inputs["Roughness"].default_value = 0.25  # glass
     bsdf.inputs["Specular IOR Level"].default_value = 0.5
     return m
