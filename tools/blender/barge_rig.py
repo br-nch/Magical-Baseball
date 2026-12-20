@@ -9,6 +9,7 @@ Set BARGE_OBJ to the .obj path (default art/source/barge.obj) and BARGE_TEXTURES
 folder holding head.png, body.png and accent.png (default art/source/barge_textures).
 characters.py builds barge.glb from this (blender -b -P characters.py -- barge).
 """
+import math
 import os
 
 import bpy
@@ -21,10 +22,10 @@ from common import ROOT
 V = Vector
 SOURCE = os.environ.get("BARGE_OBJ", os.path.join(ROOT, "art", "source", "barge.obj"))
 
-# Joints measured from the model (metres, feet at z = 0, facing -Y).
+# Joints measured from the model (metres, feet at z = 0, facing -Y once turned round on import).
 JOINTS = dict(HIPS=(0, 0, 0.80), SPINE=(0, 0, 0.95), CHEST=(0, 0, 1.12), NECK=(0, 0, 1.40),
-              SHOULDER=(0.22, -0.03, 1.29), ELBOW=(0.395, 0.01, 1.10), WRIST=(0.51, 0.10, 0.96),
-              THIGH=(0.09, 0, 0.80), KNEE=(0.10, -0.01, 0.47), ANKLE=(0.11, 0, 0.09), TOE=(0.115, -0.14, 0.03))
+              SHOULDER=(0.22, 0.04, 1.29), ELBOW=(0.395, -0.01, 1.10), WRIST=(0.51, -0.10, 0.96),
+              THIGH=(0.09, 0, 0.80), KNEE=(0.10, -0.01, 0.47), ANKLE=(0.11, 0, 0.09), TOE=(0.115, -0.17, 0.03))
 HEAD_TOP = V((0, 0, 1.78))
 
 
@@ -155,6 +156,9 @@ def mesh():
     parts = {o.name: o for o in bpy.data.objects if o.type == "MESH"}
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    for ob in parts.values():  # the supplied model faces +Y; ours face -Y
+        ob.rotation_euler = (0, 0, math.pi)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     mats = _materials()
     kinds = {"Object": ("hair", "BargeHair"), "Object_1": ("eye", "BargeHead"), "Object_2": ("eye", "BargeHead"),
              "Object_7": ("body", "BargeBody"), "Object_8": ("head", "BargeHead"),
