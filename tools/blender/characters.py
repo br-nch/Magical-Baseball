@@ -1,6 +1,6 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds hedgehog, stilts, gremlin and triple_t
+blender -b -P characters.py            builds every character
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -23,6 +23,7 @@ import occasius
 import seamus
 import sterling
 import tratchuar
+import wilbur
 from common import MODELS, ROOT, Builder, _linear, _multiply, export_glb, mat, reset
 
 V = Vector
@@ -394,6 +395,9 @@ def table_for(kind):
         table["jaw"] = ("head", *goose.JAW)
     if kind == "sterling":
         sterling.add_sockets(table)
+    if kind == "wilbur":  # he bats one-handed, with his human hand
+        palm = P.palm(1)
+        table["bat_socket"] = ("hand.L", palm, palm + V((0, -0.08, 0)))
     if kind == "stilts":
         up = V((0, 0, STILT))
         table = {n: (p, h + up if n != "root" else h, t + up if n != "root" else t)
@@ -460,6 +464,8 @@ def tongue_amount(frame):
 
 def key(arm, kind, table, p, at, name):
     R, H = P.solve(p, table)
+    if kind == "wilbur":
+        R["bat_socket"] = R["hand.L"]
     if kind == "stilts":  # solve() measures hips from the player's height
         for side in ("L", "R"):
             yaw = p[f"toe{side}"][0]
@@ -521,6 +527,8 @@ def animate(arm, kind, table):
         clips.update(goose.clips())
     if kind == "sterling":
         clips.update(sterling.clips())
+    if kind == "wilbur":
+        clips.update(wilbur.clips(clips))
     for name, keys in clips.items():
         action = bpy.data.actions.new(name)
         arm.animation_data.action = action
@@ -562,7 +570,8 @@ def build(kind):
             "tratchuar": tratchuar.mesh,
             "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
             "goose": goose.mesh,
-            "sterling": sterling.mesh}[kind]()
+            "sterling": sterling.mesh,
+            "wilbur": wilbur.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     P.ROLLS = sterling.rolls() if kind == "sterling" else {}
@@ -578,7 +587,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling", "wilbur"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
