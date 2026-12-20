@@ -68,6 +68,10 @@ A broad knight-catcher sealed in blackened steel plate with oil-painted sunset d
 
 A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mustache, glowing eyes, a tipped striped pillbox, DOOLEY and an unlucky 13 on his back, wisps where his feet should be and a ball and chain on one leg. Every material is a shade of blue with film grain painted in and a faint glow, so he ignores team colours. He has his own bat (`ghost_bat.glb`) and tiny flat glove (`ghost_glove.glb`). Built by `tools/blender/ghost.py`.
 
+## Goose (`characters/goose.glb`)
+
+One hostile Canada goose in a ballcap, about 0.8 m to the top of the cap. Standard sockets and animation names: the wings are the arms, so the wingtips grip the standard bat and wear `goose_glove.glb` (the standard glove at 60%). The long neck rides on the `head` bone from its base, so turning the head swings the whole neck. A `jaw` bone opens the lower bill: it honks during `pitch` (open from about 0.17 to 0.67 s) and in its own `honk` clip (1.33 s, neck thrust out, wings spread, bill open from 0.17 to 1.27 s). Only the cap uses `TeamPrimary` and `TeamSecondary`; feather scallops, the chinstrap and the furious eye are painted on. Its strike zone is the smallest on the roster. Built by `tools/blender/goose.py`.
+
 ## Sterling (`characters/sterling.glb`)
 
 A butler on the player's own skeleton: black tailcoat with tails to the knee, starched shirt front and black bow tie painted on, white gloves, pressed trousers with a satin stripe, slicked hair greying at the temples and one eyebrow permanently raised. The waistcoat is `TeamPrimary` and its buttons `TeamSecondary`; everything else keeps its own colours. Standard bat and animation names, his own white glove (`sterling_glove.glb`, on `glove_socket`) and a silver platter (`sterling_platter.glb`).
@@ -78,6 +82,10 @@ A butler on the player's own skeleton: black tailcoat with tails to the knee, st
 - `serve` (0.87 s): presents the platter low and forward with a slight bow; it is furthest out from 0.33 to 0.53 s, the moment to count a tag or a delivered force out.
 
 Built by `tools/blender/sterling.py`.
+
+## Wilbur (`characters/wilbur.glb`)
+
+A goat-faced farm boy who is only about half a man, an homage to Wilbur Whateley from The Dunwich Horror (original design). His right arm has swollen into a ribbed, fleshy cannon with eyes in the hide, feelers round the muzzle and a clutch of tentacles underneath for a hand; the barrel sits on the outside of the wrist so the bat stays clear of it. Below the knee his legs bend back like a goat's and end in three long clawed toes, and more tentacles hang out from under his untucked jersey. Player's skeleton, standard bat, glove and animation names. He bats one-handed with his human hand, so his `bat_socket` hangs off `hand.L` (next to `glove_socket`) and the cannon hangs back by his hip in `bat_idle`, `swing` and the game's own `bunt` (`PoseRig.retarget`). The jersey and cap use `TeamPrimary` and `TeamSecondary`; flesh and leg scales are painted tiles. Built by `tools/blender/wilbur.py`.
 
 ## Home Run (`characters/home_run.glb`)
 
