@@ -90,3 +90,9 @@ A goat-faced farm boy who is only about half a man, an homage to Wilbur Whateley
 ## Home Run (`characters/home_run.glb`)
 
 A yellow-skinned, balding, paunchy everyman dad and offense-first catcher: a round belly under an untucked jersey, a flat-sided thumb-shaped head, two lonely wisps on top, big touching bulging eyes, a tiny nose and a tan bulging muzzle with a wide grin. Standard bat, glove, sockets and animation names, plus the catcher's looping `crouch` (shared with Occasius). The jersey, pants and socks use `TeamPrimary` and `TeamSecondary`; skin, hair and shoes are fixed colours. Built by `tools/blender/home_run.py`.
+
+## Pierrot (`characters/pierrot.glb`)
+
+The sad clown of the commedia dell'arte, on the player's own skeleton with the standard bat, glove, sockets and animation names. A loose white blouse with three black pom-poms and a pleated ruff, billowing sleeves, wide white trousers and black slippers. White greasepaint face with high sad brows and one painted tear; a black skullcap shows under the ballcap, snug where the house head has hair. Only the ballcap takes team colours (`TeamPrimary` crown, `TeamSecondary` brim, button and sparkle); the costume is always white. Built by `tools/blender/pierrot.py`.
+
+`tools/blender/preview.py -- <id>` renders a sign-off sheet (front, face, back, batting, pitching, swing) to `art/previews/<id>.png`, and `characters.py -- <id>` rebuilds just that character.

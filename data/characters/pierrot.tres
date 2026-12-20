@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"pierrot"
+display_name = "Pierrot"
+number = 4
+slap_power = 3
+charge_power = 2
+contact = 5
+bunting = 7
+velocity = 2
+control = 10
+stamina = 7
+changeup = 10
+speed = 5
+arm = 4
+glove = 6
+reach = 5
+sure_hands = 8
+natural_positions = Array[String](["P"])
+bats = 0
+trajectory = 1
+hit_direction = 2
+spread = 0
+skin_color = Color(0.96, 0.95, 0.93, 1)
+model_id = "pierrot"
