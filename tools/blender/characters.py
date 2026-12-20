@@ -1,6 +1,7 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds every character
+blender -b -P characters.py            builds every character and their props
+blender -b -P characters.py -- pierrot  builds just the ones named
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -22,6 +23,7 @@ import ghost
 import grok
 import home_run
 import occasius
+import pierrot
 import seamus
 import sterling
 import tratchuar
@@ -587,6 +589,7 @@ def build(kind):
             "goose": goose.mesh,
             "sterling": sterling.mesh,
             "wilbur": wilbur.mesh,
+            "pierrot": pierrot.mesh,
             "grok": grok.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
@@ -603,14 +606,13 @@ def build(kind):
 
 
 KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
-         "ghost", "goose", "sterling", "wilbur", "home_run", "grok")
+         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot", "grok")
 
 
 def main():
-    """blender -b -P characters.py [-- kind ...]: build some (default: all)."""
-    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # blender -b -P characters.py -- pierrot
     for kind in KINDS:
-        if wanted and kind not in wanted:
+        if only and kind not in only:
             continue
         reset()
         bpy.context.scene.render.fps = P.FPS
@@ -621,7 +623,7 @@ def main():
             pb.matrix_basis.identity()
         export_glb(os.path.join(OUT, f"{kind}.glb"), [arm, mesh], animations=True)
         print("BUILT", kind)
-    if wanted:
+    if only:
         return
     reset()
     export_glb(os.path.join(OUT, "triple_t_bat.glb"), [log_guy.club()])

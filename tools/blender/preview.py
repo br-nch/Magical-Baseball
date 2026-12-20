@@ -1,9 +1,6 @@
-"""Turnaround and pose renders of one character, for review.
+"""A character sheet for sign-off: front, face close-up, back, and four poses.
 
-blender -b -P preview.py -- grok [outdir]
-Writes <outdir>/<kind>_<shot>.png (default art/previews/<kind>/). The bat goes on
-bat_socket in batting poses; a ball is shown where the game draws a held ball
-(0.07 m past the right wrist, or the model's HOLD, along the forearm for a RIGID launcher) in throwing poses.
+blender -b -P preview.py -- pierrot      writes art/previews/pierrot.png
 """
 import math
 import os
@@ -11,57 +8,83 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
+import numpy as np
 from mathutils import Vector
 
 import characters as C
 import player as P
-from common import PREVIEWS, Builder, mat, reset, shoot, studio
+from common import PREVIEWS, reset, shoot, studio
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["grok"]
-quick = "--quick" in args  # small and fast, for checking
-args = [a for a in args if a != "--quick"]
-kind = args[0]
-out = args[1] if len(args) > 1 else os.path.join(PREVIEWS, kind)
-os.makedirs(out, exist_ok=True)
-
+V = Vector
+kind = sys.argv[sys.argv.index("--") + 1]
+TILE = 700
 reset()
 bpy.context.scene.render.fps = P.FPS
-arm, body, made = C.build(kind)
-bat = P.build_bat()
-ball = P.build_ball()
-cam = studio((450, 500) if quick else (900, 1000), sky="8a93a3")
-if quick:
-    bpy.context.scene.eevee.taa_render_samples = 4
-floor = Builder()
-floor.loft([{"c": (0, 0, -0.06), "r": 1.6}, {"c": (0, 0, 0), "r": 1.6}], mat("floor", "6f9440", grain="leather"), 48)
-floor.make("Floor", smooth=False)
+arm, mesh, made = C.build(kind)
+bat, glove = P.build_bat(), P.build_glove()
+cam = studio((TILE, TILE * 8 // 7), sky="8d97a6")
+tmp = os.path.join(PREVIEWS, "_" + kind)
 
 
-def pose(name, f, gear):
-    P.play(arm, made, name, f)
-    bat.hide_render = gear != "bat"
-    ball.hide_render = gear != "ball"
+def pose(name, frame, gear):
+    arm.animation_data.action = made[name][0]
+    bpy.context.scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    bat.hide_render, glove.hide_render = gear != "bat", gear != "glove"
     P.attach_preview(bat, arm, "bat_socket")
-    hand = arm.pose.bones["hand.R"]
-    along = hand.head - arm.pose.bones["forearm.R"].head if rigid else hand.tail - hand.head
-    tip = arm.matrix_world @ (hand.head + along.normalized() * reach)
-    ball.location = tip
+    P.attach_preview(glove, arm, "glove_socket")
 
 
-reach = getattr(getattr(C, kind, None), "HOLD", 0.07)  # where the game draws a held ball
-rigid = getattr(getattr(C, kind, None), "RIGID", False)  # a launcher forearm: along the forearm
-T = (0, 0, 0.85)
-for label, ang in (("front", 0), ("quarter", 35), ("side", 90), ("back", 180), ("quarter_r", -40)):
-    pose("idle", 0, "ball")
+def around(ang, dist=4.4, h=1.3, lens=62, label=""):
     a = math.radians(ang)
-    shoot(cam, (4.4 * math.sin(a), -4.4 * math.cos(a), 1.4), T, os.path.join(out, f"turn_{label}.png"), lens=62)
-pose("idle", 0, "none")
-shoot(cam, (0.55, -1.7, 1.45), (0, 0, 1.27), os.path.join(out, "face.png"), lens=70)
-for name, f, gear in (("bat_idle", 0, "bat"), ("swing", 5, "bat"), ("swing", 9, "bat"), ("swing", 15, "bat"),
-                      ("throw", 8, "ball"), ("throw", 12, "ball"), ("catch", 8, "none"), ("run", 4, "none")):
-    pose(name, f, gear)
-    shoot(cam, (2.2, -4.0, 1.5), T, os.path.join(out, f"{name}_{f:02d}.png"), lens=58)
-for f in (8, 12):  # the launcher from his right side, aiming and in recoil
-    pose("throw", f, "ball")
-    shoot(cam, (-4.2, -1.2, 1.3), T, os.path.join(out, f"throw_side_{f:02d}.png"), lens=58)
-print("PREVIEWS", out)
+    path = os.path.join(tmp, label + ".png")
+    shoot(cam, (dist * math.sin(a), -dist * math.cos(a), h), (0, 0, 0.80), path, lens=lens)
+    return path
+
+
+shots = []
+pose("idle", 0, "glove")
+shots.append(around(15, label="front"))
+shots.append(None)  # the close-up takes two tiles
+shots.append(around(180, label="back"))
+pose("bat_idle", 0, "bat")
+shots.append(around(-40, label="bat_idle"))
+pose("pitch", 14, "glove")
+shots.append(around(-60, label="pitch_set"))
+pose("pitch", 29, "glove")
+shots.append(around(-35, label="pitch_release"))
+pose("swing", 9, "bat")
+shots.append(around(-20, label="swing"))
+
+# Face close-up, two tiles wide.
+pose("idle", 0, "glove")
+bpy.context.scene.render.resolution_x = TILE * 2
+head = arm.matrix_world @ arm.pose.bones["head"].head
+close = os.path.join(tmp, "close.png")
+shoot(cam, (head.x + 0.35, head.y - 1.9, head.z + 0.22), (head.x, head.y, head.z + 0.16), close, lens=60)
+
+
+def load(path):
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    return np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+
+
+th = TILE * 8 // 7
+sheet = np.ones((2 * th, 4 * TILE, 4), dtype=np.float32)
+layout = [(0, 0, shots[0]), (0, 1, close), (0, 3, shots[2]), (1, 0, shots[3]),
+          (1, 1, shots[4]), (1, 2, shots[5]), (1, 3, shots[6])]
+for r, c, path in layout:
+    px = load(path)
+    h, w = px.shape[:2]
+    y = (1 - r) * th  # Blender images start at the bottom
+    sheet[y:y + h, c * TILE:c * TILE + w] = px
+img = bpy.data.images.new("sheet", 4 * TILE, 2 * th, alpha=True)
+img.pixels = sheet.ravel()
+img.filepath_raw = os.path.join(PREVIEWS, f"{kind}.png")
+img.file_format = "PNG"
+img.save()
+for name in os.listdir(tmp):
+    os.remove(os.path.join(tmp, name))
+os.rmdir(tmp)
+print("SHEET", img.filepath_raw)
