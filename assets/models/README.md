@@ -98,6 +98,6 @@ An all-consuming green ooze from a pulp horror paperback, about 1 m tall (Gremli
 - `pseudopod` (child of `bat_socket`, +Y along the club): his bat is part of his body. Its scale is keyed `1` in `bat_idle` and `swing` and tucked to a nub `(0.55, 0.06, 0.55)` in every other clip, so don't attach `bat.glb`. To grow the club on its own, multiply the bone's Y scale after the AnimationPlayer has run (a `SkeletonModifier3D` is simplest); the club is 0.72 m from the palm at scale 1.
 - `pseudopod_tip` at the end of the club, for contact and ball effects.
 - `belly_socket` (on the spine), the middle of the goo, for a swallowed pitch.
-- `mask` (on the head) carries the mask. It must not grow with him: set its scale to `1 / body scale`, after the AnimationPlayer like the club.
+- `mask` (on the head) carries the mask, high on the front of the goo above the arms. The goo is all on the body bones, so turning the head slides the mask round his body (facing the pitcher while he bats) without twisting the goo. It must not grow with him: set its scale to `1 / body scale`, after the AnimationPlayer like the club.
 
 Scale the whole model uniformly for his growth; the strike zone in `strike_zones.json` scales with it, and the club's extra stretch goes on top. He uses the standard glove. Built by `tools/blender/blobber.py`; review renders by `tools/blender/blobber_preview.py` (`art/previews/blobber.png`, `blobber_growth.png`).

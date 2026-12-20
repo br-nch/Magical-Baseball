@@ -15,8 +15,11 @@ player's skeleton, with two extra bones for the bat:
                  grow the club separately from the body.
   pseudopod_tip  at the end of the club (rides along with the stretch).
 and belly_socket on the spine, the middle of the goo, for things he eats.
-  mask           on the head, holding the smiley mask. Set its scale to
-                 1 / (his body scale) so the mask keeps its size as he grows.
+  mask           on the head, holding the smiley mask high on the front of the
+                 goo, above the arms. The goo itself is all on the body bones,
+                 so turning the head slides the mask round the body (it looks
+                 at the pitcher while he bats) without twisting the goo. Set
+                 its scale to 1 / (his body scale) so it keeps its size as he grows.
 """
 import math
 import random
@@ -34,8 +37,8 @@ JOINTS = dict(
     THIGH=(0.14, 0, 0.28), KNEE=(0.17, -0.012, 0.18), ANKLE=(0.19, 0, 0.08), TOE=(0.20, -0.15, 0.03))
 HEAD_TOP = V((0, 0, 1.0))
 BELLY = V((0, 0, 0.40))
-MASK = V((0, -0.300, 0.66))  # centre of the smiley mask, on the front of the goo
-MASK_R = 0.15
+MASK = V((0, -0.255, 0.79))  # centre of the smiley mask, high on the front of the goo, above the arms
+MASK_R = 0.13
 POD = 0.72  # club length out from the palm at scale 1 (the standard bat reaches 0.67)
 TUCKED = (0.55, 0.06, 0.55)  # pseudopod scale when he isn't batting
 GOO = "4fc226"
@@ -132,7 +135,7 @@ def shell(goo):
     b, arms = Builder(), Builder()
     for x in (b, arms):
         x.detail, x.boxy = True, 1.0
-    hw, sw, cw, hd = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
+    hw, sw, cw = {"hips": 1}, {"spine": 1}, {"chest": 1}
 
     # The heap: slumped, wider at the bottom, its peak sagging a little to one side.
     b.loft([{"c": c, "r": r, "w": w} for c, r, w in (
@@ -142,10 +145,10 @@ def shell(goo):
         ((0, 0.00, 0.320), (0.41, 0.37), {"hips": .5, "spine": .5}),
         ((0, -0.01, 0.460), (0.385, 0.35), sw),
         ((0, -0.01, 0.600), (0.345, 0.32), {"spine": .3, "chest": .7}),
-        ((0.01, 0.00, 0.730), (0.285, 0.27), {"chest": .6, "head": .4}),
-        ((0.03, 0.01, 0.850), (0.205, 0.20), hd),
-        ((0.05, 0.02, 0.930), (0.120, 0.12), hd),
-        ((0.06, 0.02, 0.965), (0.030, 0.03), hd),
+        ((0.01, 0.00, 0.730), (0.285, 0.27), cw),
+        ((0.03, 0.01, 0.850), (0.205, 0.20), cw),
+        ((0.05, 0.02, 0.930), (0.120, 0.12), cw),
+        ((0.06, 0.02, 0.965), (0.030, 0.03), cw),
     )], goo, segments=28)
     # A puddle he leaves wherever he stands.
     b.ball((0.02, 0.0, 0.008), (0.56, 0.52, 0.016), goo, 32, 6, {"root": 1})
@@ -315,7 +318,7 @@ def mask():
     b.detail, b.boxy = True, 1.0
     w = {"mask": 1}
     rings, segs, depth, thick = 10, 48, 0.035, 0.012
-    tilt = Matrix.Rotation(math.radians(-18), 3, "X")  # the goo leans back here
+    tilt = Matrix.Rotation(math.radians(-32), 3, "X")  # the goo leans back here
 
     def at(u, v, back=0.0):
         """u, v across the face (-1..1); the dish bulges toward -Y in the middle."""
