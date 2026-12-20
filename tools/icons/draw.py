@@ -217,7 +217,7 @@ def ghost():
     return i.done()
 
 def barge():
-    """Golden face under a flat-topped azure cylinder of hair with a gold band, gold beads."""
+    """Golden face under a flat-topped azure cylinder of hair with a gold band, coral beads."""
     i = Ic()
     i.r(6,0,18,23,'2476c0'); i.r(12,0,18,23,'1c5ea0')                    # hair cylinder (behind)
     i.r(7,1,17,3,'5cbaf2'); i.r(6,5,18,6,'e8b84a'); i.r(6,7,18,7,'c89a30')   # lit top, gold band
@@ -231,7 +231,7 @@ def barge():
     i.r(7,13,10,13,'1c3c96'); i.r(14,13,17,13,'1c3c96')                  # brows
     i.r(11,16,13,18,'c88028')                                            # nose
     i.r(8,19,16,19,'d83c38'); i.r(9,20,15,20,'e8584a'); i.px(17,18,'d83c38')   # smirk
-    i.r(7,22,17,23,'e8b84a'); i.pts('b88a28',8,22,10,22,12,22,14,22,16,22)     # beads
+    i.r(7,22,17,23,'e8503e'); i.pts('c03a2c',8,22,10,22,12,22,14,22,16,22)     # beads
     return i.done()
 
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],

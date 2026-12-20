@@ -13,7 +13,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
-import barge
+import barge_rig
 import butterfingers
 import entity
 import log_guy
@@ -374,7 +374,8 @@ HEDGEHOG_JOINTS = dict(SHOULDER=(0.155, 0, 0.895), ELBOW=(0.315, 0.015, 0.725), 
 def table_for(kind):
     joints = {"gremlin": GREMLIN_JOINTS, "hedgehog": HEDGEHOG_JOINTS, "triple_t": log_guy.JOINTS,
               "entity": entity.JOINTS,
-              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS}.get(kind, {})
+              "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
+              "barge": barge_rig.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -385,6 +386,8 @@ def table_for(kind):
         table["tongue_tip"] = ("chest", MOUTH, MOUTH + V((0, -0.05, 0)))
     if kind == "entity":
         table["head"] = ("chest", V(entity.JOINTS["NECK"]), entity.HEAD_TOP)
+    if kind == "barge":
+        table["head"] = ("chest", V(barge_rig.JOINTS["NECK"]), barge_rig.HEAD_TOP)
     if kind == "butterfingers":
         table["head"] = ("chest", V(butterfingers.JOINTS["NECK"]), butterfingers.HEAD_TOP)
     if kind == "stilts":
@@ -489,7 +492,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t", "entity", "butterfingers"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "barge"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -543,7 +546,7 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "barge": barge.mesh}[kind]()
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "barge": barge_rig.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     arm = P.build_armature()

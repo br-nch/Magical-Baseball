@@ -70,4 +70,6 @@ A lanky, moth-eaten 1910s ballplayer glowing a cold spectral blue: handlebar mus
 
 ## Barge
 
-A golden-skinned slugger with a flat-topped cylinder of azure hair and a gold band (about 2.1 m with the hair), a full ring of gold beads and a smirk painted into the face. Standard skeleton, animations, bat and glove. The jersey dress is `TeamPrimary`; its hem and belt bands, collar, sleeve bands and the pants stripe are `TeamSecondary`. Skin, hair, beads and pants are her own colours. Built by `tools/blender/barge.py`; rebuild just her with `blender -b -P tools/blender/characters.py -- barge`, and render her preview sheet with `blender -b -P tools/blender/preview.py -- barge art/previews/barge.png`.
+Built from a mesh Isaac supplied (an OBJ, not committed to the repo), imported unchanged by `tools/blender/barge_rig.py`, given flat colours by part (skin, hair, dress, beads, eyes, shoes) and skinned to the standard skeleton. The skeleton's joints are moved to sit inside the model, like the other non-standard bodies, so the shared animations, bat and glove sockets all work. About 2.1 m tall with the hair. The mesh is dense (about 5 MB as a glb), much heavier than the other characters. Her dress is a fixed green with no team colours.
+
+Rebuild just her with `BARGE_OBJ=path/to/model.obj blender -b -P tools/blender/characters.py -- barge` and render her preview sheet with `BARGE_OBJ=... blender -b -P tools/blender/preview.py -- barge art/previews/barge.png`.
