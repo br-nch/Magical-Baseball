@@ -288,6 +288,9 @@ def bone_table():
     return t
 
 
+ROLLS = {}  # bone name -> the direction its Z axis should face, for extra sockets
+
+
 def build_armature():
     arm = bpy.data.armatures.new("Armature")
     ob = bpy.data.objects.new("Armature", arm)
@@ -299,7 +302,7 @@ def build_armature():
         eb.head, eb.tail = head, tail
         if parent:
             eb.parent = arm.edit_bones[parent]
-        eb.align_roll(V((0, 0, 1)) if name == "bat_socket" or name.startswith("pseudopod") or name == "mask" else V((0, -1, 0)))
+        eb.align_roll(ROLLS.get(name, V((0, 0, 1)) if name == "bat_socket" or name.startswith("pseudopod") or name == "mask" else V((0, -1, 0))))
     bpy.ops.object.mode_set(mode="OBJECT")
     return ob
 

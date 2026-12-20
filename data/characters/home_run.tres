@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"home_run"
+display_name = "Home Run"
+number = 4
+slap_power = 7
+charge_power = 9
+contact = 6
+bunting = 2
+velocity = 4
+control = 3
+stamina = 4
+changeup = 3
+speed = 2
+arm = 5
+glove = 5
+reach = 5
+sure_hands = 5
+natural_positions = Array[String](["C", "1B"])
+bats = 0
+trajectory = 2
+hit_direction = 0
+spread = 1
+model_id = "home_run"
