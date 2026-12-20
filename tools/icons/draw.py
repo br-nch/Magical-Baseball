@@ -216,6 +216,26 @@ def ghost():
     i.p([(3,7),(20,6),(19,8),(4,9)], '1c2c58')                          # brim
     return i.done()
 
+def pierrot():
+    """White greasepaint, sad arched brows, one black tear, skullcap under a ballcap, ruff."""
+    i = Ic()
+    i.r(2,9,4,17,'1c1c22'); i.r(19,9,21,17,'141418')                   # skullcap down over the ears
+    i.p([(4,8),(12,8),(12,21),(8,21),(4,17)], 'f6f4f0')                 # white face
+    i.p([(12,8),(19,8),(19,17),(16,21),(12,21)], 'dedcdc')
+    i.r(4,8,19,8,'1c1c22')                                               # skullcap edge
+    i.pts('22222c', 5,13, 6,12, 7,11, 8,11, 9,12,  14,12, 15,11, 16,11, 17,12, 18,13)  # sad arched brows
+    i.r(6,14,9,14,'22222c'); i.r(14,14,17,14,'22222c')                 # heavy-lidded eyes
+    i.px(8,15,'22222c'); i.px(15,15,'22222c')
+    i.r(11,14,12,17,'c8c6c6')                                           # nose
+    i.px(16,16,'22222c'); i.r(15,17,17,18,'22222c'); i.px(16,19,'22222c')               # the tear
+    i.r(10,20,13,20,'8a1622'); i.px(9,21,'8a1622'); i.px(14,21,'8a1622')  # downturned mouth
+    i.p([(3,22),(20,22),(18,23),(5,23)], 'fafaf6'); i.pts('c8c8c8', 6,23, 10,23, 14,23)  # ruff
+    i.p([(3,8),(3,5),(6,2),(11,1),(16,2),(20,5),(20,8)], 'b8452f')     # ballcap (team colour)
+    i.p([(11,1),(16,2),(20,5),(20,8),(11,8)], 'a03a26')
+    i.p([(1,8),(22,8),(20,10),(3,10)], '8c3020')
+    i.pts('d6ad52', 11,3, 10,4, 11,4, 12,4, 11,5)                        # sparkle
+    return i.done()
+
 DIG = {'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
 '3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
 '6':['111','100','111','101','111'],'7':['111','001','001','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111']}
@@ -236,4 +256,5 @@ def placeholder(num=None):
     return i.done()
 
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
-        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost}
+        'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost,
+        'pierrot': pierrot}

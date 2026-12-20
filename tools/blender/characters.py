@@ -1,6 +1,7 @@
 """Three test characters, each pasted in from its own "source medium".
 
-blender -b -P characters.py            builds every character
+blender -b -P characters.py            builds every character and their props
+blender -b -P characters.py -- pierrot  builds just the ones named
 They share the player's bone names and animation names, so they play the same.
 """
 import math
@@ -22,6 +23,7 @@ import player as P
 import ghost
 import home_run
 import occasius
+import pierrot
 import seamus
 import sterling
 import tratchuar
@@ -592,6 +594,7 @@ def build(kind):
             "goose": goose.mesh,
             "sterling": sterling.mesh,
             "wilbur": wilbur.mesh,
+            "pierrot": pierrot.mesh,
             "blobber": blobber.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
@@ -607,9 +610,15 @@ def build(kind):
     return arm, mesh, made
 
 
+KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
+         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot", "blobber")
+
+
 def main():
-    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for kind in only or ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling", "wilbur", "home_run", "blobber"):
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # blender -b -P characters.py -- pierrot
+    for kind in KINDS:
+        if only and kind not in only:
+            continue
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
