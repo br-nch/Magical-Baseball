@@ -86,3 +86,7 @@ Built by `tools/blender/sterling.py`.
 ## Wilbur (`characters/wilbur.glb`)
 
 A goat-faced farm boy who is only about half a man, an homage to Wilbur Whateley from The Dunwich Horror (original design). His right arm has swollen into a ribbed, fleshy cannon with eyes in the hide, feelers round the muzzle and a clutch of tentacles underneath for a hand; the barrel sits on the outside of the wrist so the bat stays clear of it. Below the knee his legs bend back like a goat's and end in three long clawed toes, and more tentacles hang out from under his untucked jersey. Player's skeleton, standard bat, glove and animation names. He bats one-handed with his human hand, so his `bat_socket` hangs off `hand.L` (next to `glove_socket`) and the cannon hangs back by his hip in `bat_idle`, `swing` and the game's own `bunt` (`PoseRig.retarget`). The jersey and cap use `TeamPrimary` and `TeamSecondary`; flesh and leg scales are painted tiles. Built by `tools/blender/wilbur.py`.
+
+## Home Run (`characters/home_run.glb`)
+
+A yellow-skinned, balding, paunchy everyman dad and offense-first catcher: a round belly under an untucked jersey, a flat-sided thumb-shaped head, two lonely wisps on top, big touching bulging eyes, a tiny nose and a tan bulging muzzle with a wide grin. Standard bat, glove, sockets and animation names, plus the catcher's looping `crouch` (shared with Occasius). The jersey, pants and socks use `TeamPrimary` and `TeamSecondary`; skin, hair and shoes are fixed colours. Built by `tools/blender/home_run.py`.

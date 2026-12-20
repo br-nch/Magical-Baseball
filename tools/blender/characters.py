@@ -19,6 +19,7 @@ import goose
 import log_guy
 import player as P
 import ghost
+import home_run
 import occasius
 import seamus
 import sterling
@@ -445,6 +446,13 @@ def retarget(kind, p):
             if h.y < 0.1:
                 h.y -= 0.11 * max(1 - (h.x / 0.40) ** 2, 0)
             p[f"foot{side}"].x *= 0.85
+    if kind == "home_run":  # hold things out past the belly
+        for side in ("L", "R"):
+            h = p[f"hand{side}"]
+            if h.y < 0.1:
+                h.y -= (0.30 if h.z < 1.1 else 0.13) * max(1 - (h.x / 0.5) ** 2, 0.35)
+            h.x *= 1.06
+            p[f"elbow{side}"].x += (1 if side == "L" else -1) * 0.6
     if kind == "stilts":
         for side in ("L", "R"):
             p[f"hand{side}"].z += STILT
@@ -521,7 +529,7 @@ def animate(arm, kind, table):
         clips["tongue"] = clips["catch"]
     if kind == "tratchuar":
         clips.update(tratchuar.clips())
-    if kind == "occasius":
+    if kind in ("occasius", "home_run"):  # the catchers' squat
         clips.update(occasius.clips())
     if kind == "goose":
         clips.update(goose.clips())
@@ -568,7 +576,7 @@ def build(kind):
             "entity": entity.mesh,
             "butterfingers": butterfingers.mesh,
             "tratchuar": tratchuar.mesh,
-            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh,
+            "seamus": seamus.mesh, "occasius": occasius.mesh, "ghost": ghost.mesh, "home_run": home_run.mesh,
             "goose": goose.mesh,
             "sterling": sterling.mesh,
             "wilbur": wilbur.mesh}[kind]()
@@ -587,7 +595,7 @@ def build(kind):
 
 
 def main():
-    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling", "wilbur"):
+    for kind in ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius", "ghost", "goose", "sterling", "wilbur", "home_run"):
         reset()
         bpy.context.scene.render.fps = P.FPS
         arm, mesh, _ = build(kind)
