@@ -1,11 +1,12 @@
 """Barge, from a supplied OBJ, fitted to the player's skeleton and animations.
 
-The supplied mesh is not edited: it is imported, merged into one object, given
-flat materials by part, and skinned to the standard bones. The skeleton's joints
+The supplied mesh is not edited: it is imported, merged into one object, painted with
+the supplied textures (on its own UVs), and skinned to the standard bones. The skeleton's joints
 are moved to sit inside the model (see JOINTS), so the shared animations play
 on it the way they do on the other characters.
 
-Set BARGE_OBJ to the .obj path, or leave it to default to art/source/barge.obj.
+Set BARGE_OBJ to the .obj path (default art/source/barge.obj) and BARGE_TEXTURES to a
+folder holding head.png, body.png and accent.png (default art/source/barge_textures).
 characters.py builds barge.glb from this (blender -b -P characters.py -- barge).
 """
 import os
@@ -26,23 +27,41 @@ JOINTS = dict(HIPS=(0, 0, 0.80), SPINE=(0, 0, 0.95), CHEST=(0, 0, 1.12), NECK=(0
               THIGH=(0.09, 0, 0.80), KNEE=(0.10, -0.01, 0.47), ANKLE=(0.11, 0, 0.09), TOE=(0.115, -0.14, 0.03))
 HEAD_TOP = V((0, 0, 1.78))
 
-COLOURS = {  # flat colours by part
-    "BargeSkin": "f6ce30", "BargeHair": "4a78d8", "BargeDress": "3aa04a", "BargeBeads": "d83a3a",
-    "BargeEyes": "f4f2ea", "BargeFeatures": "2a1c1c", "BargeShoes": "c03a30",
-}
-DRESS_TOP, HEM, SHOE = 1.27, 0.27, 0.11
 
 
-def _flat(name, hex_color):
+TEXTURES = os.environ.get("BARGE_TEXTURES", os.path.join(ROOT, "art", "source", "barge_textures"))
+
+
+def _textured(name, image_path=None, colour=None):
+    """A material painted by an image (the model's own UVs), or one flat colour from it."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    rgb = [((c / 255 + 0.055) / 1.055) ** 2.4 if c / 255 > 0.04045 else c / 255 / 12.92
-           for c in (int(hex_color[i:i + 2], 16) for i in (0, 2, 4))]
     bsdf = m.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
-    bsdf.inputs["Roughness"].default_value = 0.9
-    m.diffuse_color = (*rgb, 1)
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    img = bpy.data.images.load(image_path)
+    img.pack()
+    if colour:  # the hair has no texture of its own: use the flat colour of the supplied swatch
+        px = img.pixels
+        lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        colour = (lin(px[0]), lin(px[1]), lin(px[2]), 1.0)  # the swatch's sRGB colour
+        bsdf.inputs["Base Color"].default_value = colour
+        m.diffuse_color = colour
+        return m
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     return m
+
+
+def _materials():
+    """Head, body and accent textures as supplied; the hair uses the accent swatch's blue."""
+    return {
+        "BargeHead": _textured("BargeHead", os.path.join(TEXTURES, "head.png")),
+        "BargeBody": _textured("BargeBody", os.path.join(TEXTURES, "body.png")),
+        "BargeAccent": _textured("BargeAccent", os.path.join(TEXTURES, "accent.png")),
+        "BargeHair": _textured("BargeHair", os.path.join(TEXTURES, "accent.png"), colour=True),
+    }
 
 
 def _smooth(x):
@@ -136,10 +155,10 @@ def mesh():
     parts = {o.name: o for o in bpy.data.objects if o.type == "MESH"}
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    mats = {k: _flat(k, c) for k, c in COLOURS.items()}
-    kinds = {"Object": ("hair", "BargeHair"), "Object_1": ("eye", "BargeEyes"), "Object_2": ("eye", "BargeEyes"),
-             "Object_7": ("body", "BargeSkin"), "Object_8": ("head", "BargeSkin"),
-             "Object_9": ("face", "BargeFeatures")}
+    mats = _materials()
+    kinds = {"Object": ("hair", "BargeHair"), "Object_1": ("eye", "BargeHead"), "Object_2": ("eye", "BargeHead"),
+             "Object_7": ("body", "BargeBody"), "Object_8": ("head", "BargeHead"),
+             "Object_9": ("face", "BargeAccent")}
     for name, ob in parts.items():
         part, base = kinds[name]
         me = ob.data
@@ -150,16 +169,7 @@ def mesh():
         v = np.array([list(p.co) for p in me.vertices])
         W = _weights(v, "body" if part == "body" else "head" if part == "head" else "other")
         for poly in me.polygons:
-            c = np.mean([v[i] for i in poly.vertices], axis=0)
-            m = base
-            if part == "body":
-                if c[2] >= 1.385:
-                    m = "BargeBeads"
-                elif c[2] < SHOE:
-                    m = "BargeShoes"
-                elif HEM <= c[2] < DRESS_TOP and abs(c[0]) < (0.27 if c[2] < 1.1 else 0.20):
-                    m = "BargeDress"
-            poly.material_index = names.index(m)
+            poly.material_index = names.index(base)
         for bone, w in W.items():  # vertex groups merge by name when the parts are joined
             vg = ob.vertex_groups.new(name=bone)
             for i in np.nonzero(w > 0.002)[0]:
