@@ -27,6 +27,7 @@ const BAT_TIMING_ERR := 0.064   # seconds of swing timing error
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
+var _use_star := false   # star swing / special pitch on this one
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
 
@@ -52,6 +53,10 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PRE_PITCH:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
+				if _use_star and m.phase_time > 0.5:
+					_use_star = false
+					if not m.star_armed:
+						held |= InputFrame.Y
 			else:
 				# walk and lean to the spot that sends it toward the target
 				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
@@ -60,7 +65,10 @@ func poll(m) -> InputFrame:
 				f.stick = Vector2(d.x, -d.y) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
 					# A and B both: tap for the plain pitch, hold to charge
-					if m.phase_time < _pitch_delay + _pitch_hold:
+					if _use_star:
+						_use_star = false
+						held |= InputFrame.Y
+					elif m.phase_time < _pitch_delay + _pitch_hold:
 						sustained |= _pitch_button
 		MatchController.Phase.WINDUP:
 			if batting and _power and m.phase_time >= _charge_start:
@@ -86,13 +94,10 @@ func poll(m) -> InputFrame:
 				var c: Fielder = m.controlled
 				if m.holder == c:
 					_throw_delay -= 1.0 / 60.0
-					var b: int = m.default_throw_base()
-					if b >= 0 and _throw_delay <= 0.0:
-						var bp: Vector3 = m.base_pos(b)
-						if Vector2(bp.x - c.position.x, bp.z - c.position.z).length() > 2.5:
+					if _throw_delay <= 0.0 and m.pending_throw < 0:
+						var b: int = m.best_throw_base()
+						if b >= 0 and b != m.run_to_base:
 							held |= MatchController.THROW_BUTTONS[b]
-						else:
-							f.stick = Vector2(bp.x - c.position.x, -(bp.z - c.position.z)).normalized()
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
 					if c != m.throw_receiver and m.play_time > _reaction:
@@ -128,6 +133,7 @@ func _on_phase(m) -> void:
 			# one in three swings is a power swing, started during the windup
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)
+			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
@@ -135,6 +141,18 @@ func _on_phase(m) -> void:
 			# hold off until the pitch has been read (see _decide)
 			_decided = false
 			_take = true
+
+
+## How likely the CPU is to spend a star on this pitch: mostly saved for
+## runners in scoring position, two-strike pitches and the last inning.
+func _star_chance(m) -> float:
+	var scoring: bool = m.state.bases[1] != -1 or m.state.bases[2] != -1
+	var p := 0.02
+	if m.state.batting_team() == team:
+		p += 0.17 if scoring else 0.0
+	else:
+		p += (0.04 if scoring else 0.0) + (0.04 if m.state.strikes == 2 else 0.0)
+	return p * (2.0 if m.state.inning >= m.state.innings_total else 1.0)
 
 
 ## Partway through the flight the batter reads where the pitch is heading

@@ -22,6 +22,8 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
 
+START (or Esc) pauses: resume, or quit to the main menu. A controller stays with its player; if one drops out mid-game the game pauses until you plug it back in or resume (on the keyboard, or a spare controller).
+
 Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.
 
 How pitching works: there is no aiming reticle. Before the pitch the stick sets roughly where the pitch goes and the pitcher's body shows it: left/right walks him along the mound (pitch goes in or out), up makes him stand tall on his toes and release high (high pitch), down makes him crouch and release low (low pitch). Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.

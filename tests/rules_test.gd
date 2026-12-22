@@ -206,6 +206,18 @@ func _run() -> void:
 			press.pressed = 0
 		_check("throw to first from %.1f m: he runs it to the bag" % dist, m.state.outs == 1)
 
+	# the CPU's throw: the lead runner if he can be had, else one who can
+	_set_situation([0, 1, -1], 0)
+	_hit(15.0, -5.0, 10.0)
+	m.ball.has_bounced = true
+	m.fair_locked = true
+	m._on_catch(m.fielder_by_pos["SS"])
+	_check("CPU goes for the lead runner it can get", m.best_throw_base() == 3, str(m.best_throw_base()))
+	for r in m.runners:
+		if r.heading >= 2:
+			r.position = m.base_pos(r.start_base).lerp(m.base_pos(r.heading), 0.95)
+	_check("CPU takes the out at first when the others are nearly in", m.best_throw_base() == 1, str(m.best_throw_base()))
+
 	# runner passing the runner ahead is out
 	_set_situation([0, -1, -1], 0)
 	_hit(15.0, -5.0, -10.0)
