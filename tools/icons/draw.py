@@ -216,6 +216,22 @@ def ghost():
     i.p([(3,7),(20,6),(19,8),(4,9)], '1c2c58')                          # brim
     return i.done()
 
+def grok():
+    """Putty box head, dark face screen with two amber lamp eyes, a red cap and the antenna through it."""
+    i = Ic()
+    i.r(2,12,3,17,'4a4c54'); i.r(20,12,21,17,'3c3e46')                 # bolt ears
+    i.r(4,8,12,22,'d6ccb2'); i.r(12,8,19,22,'bcb298')                   # box head
+    i.r(5,11,18,20,'3a3c42')                                            # bezel
+    i.r(6,12,17,19,'1e2a26')                                            # screen
+    for y in (13, 15, 17): i.r(6,y,17,y,'26342f')                       # scanlines
+    for x0 in (7, 13):
+        i.r(x0,13,x0+3,16,'ffa828'); i.r(x0+1,14,x0+2,15,'fff0c8')      # lamp eyes
+    for x in (8, 10, 12, 14): i.px(x,18,'f08c28')                       # LED mouth
+    i.r(4,4,19,8,'c43a2a'); i.r(12,4,19,8,'a82e22')                      # cap crown
+    i.r(6,3,17,3,'c43a2a')
+    i.p([(2,8),(16,8),(15,10),(3,10)], '8c2418')                         # brim
+    i.r(15,0,15,3,'4a4c54'); i.px(15,0,'ffb030'); i.px(16,0,'ffb030')     # antenna
+
 def pierrot():
     """White greasepaint, sad arched brows, one black tear, skullcap under a ballcap, ruff."""
     i = Ic()
@@ -258,4 +274,4 @@ def placeholder(num=None):
 REAL = {'stilts': stilts, 'gremlin': gremlin, 'sonnet': sonnet, 'triple_t': triple_t,
         'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost, 'barge': barge}
         'entity': entity, 'butterfingers': butterfingers, 'tratchuar': tratchuar, 'seamus': seamus, 'occasius': occasius, 'ghost': ghost,
-        'pierrot': pierrot}
+        'pierrot': pierrot, 'grok': grok}

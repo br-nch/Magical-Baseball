@@ -93,6 +93,14 @@ static func all() -> Dictionary:
 	}
 
 
+## The clips for one body: all() with that model's own versions swapped in.
+static func for_model(model_id: String) -> Dictionary:
+	var clips := all()
+	if model_id == "grok":
+		clips.merge(grok_clips(), true)
+	return clips
+
+
 # ---------------------------------------------------------------- pitcher
 
 ## Set position: ball hidden in the glove at the chest, eyes in on the plate.
@@ -316,3 +324,80 @@ static func slump() -> Array:
 			footL = Vector3(0.12, 0, 0.10), footR = Vector3(-0.12, 0, 0.10)})
 	var b := P({off = Vector3(0, 0, -0.06), chest = Vector3(0, 17, 0), head = Vector3(6, 38, 0)}, a)
 	return [[0, a], [40, b], [80, a]]
+
+
+# ---------------------------------------------------------------- Grok
+
+## Grok's right forearm is a ball launcher (a rigid barrel: it points where
+## the forearm points) and her bat hangs off her left hand alone (see
+## tools/blender/grok.py). She pitches like a pitching machine:
+## feed the ball into the hopper, square up, level the barrel at the plate,
+## fire on RELEASE_FRAME and take the recoil. No leg kick, no arm slot.
+static func grok_clips() -> Dictionary:
+	var out := {
+		"pitch_fastball": {keys = grok_delivery("fastball")},
+		"pitch_control": {keys = grok_delivery("control")},
+		"pitch_changeup": {keys = grok_delivery("changeup")},
+		"pitch_special": {keys = grok_delivery("special")},
+	}
+	var b := []
+	for k in bunt():
+		b.append([k[0], grok_one_hand(k[1])])
+	out["bunt"] = {keys = b, linear = true}
+	return out
+
+
+## Batting one-handed (left): the launcher tucks at her right side, barrel
+## forward, turning with the chest. The left hand moves up the handle by the
+## gap between the hands, so the bat ends up where a two-handed grip puts it.
+static func grok_one_hand(src: Dictionary) -> Dictionary:
+	var p := src.duplicate()
+	var r := PoseRig.rot(p["chest"])
+	var c := Vector3(0, 0, 0.85) + (p["off"] as Vector3)
+	p["handL"] = (p["handL"] as Vector3) + (p["gripL"] as Vector3).normalized() * 0.075
+	p["handR"] = c + r * Vector3(-0.30, -0.12, -0.10)
+	p["elbowR"] = r * Vector3(-1, 0.6, -0.3)
+	p["fistR"] = r * Vector3(0, -1, 0.25)
+	p["gripR"] = r * Vector3(-1, 0, 0)
+	return p
+
+
+static func grok_delivery(kind: String) -> Array:
+	var s := set_pose()
+	var feet := {footL = Vector3(0.19, -0.12, 0.10), footR = Vector3(-0.19, 0.08, 0.10),
+			toeL = Vector3(8, 0, 0), toeR = Vector3(-12, 0, 0)}
+	# the left hand drops the ball into the hopper on top of the barrel
+	var feed := P({off = Vector3(0, 0, -0.05), chest = Vector3(0, 8, 0), head = Vector3(0, 6, 0),
+			handR = Vector3(-0.24, -0.32, 0.82), elbowR = Vector3(-1, 0.4, -0.4), fistR = Vector3(0, -1, 0), gripR = Vector3(-1, 0, 0),
+			handL = Vector3(-0.10, -0.26, 1.04), elbowL = Vector3(1, 0.2, -0.3), fistL = Vector3(-0.3, -0.3, -1), gripL = Vector3(-1, 0, 0),
+			footL = Vector3(0.17, -0.02, 0.10), footR = Vector3(-0.17, 0.02, 0.10)})
+	# barrel level at the plate, left hand bracing under it
+	var aim := P(feet.merged({off = Vector3(0, -0.03, -0.08), hips = Vector3(0, 6, 0), chest = Vector3(-6, 4, 0), head = Vector3(0, -2, 0),
+			handR = Vector3(-0.20, -0.44, 0.98), elbowR = Vector3(-1, 0.3, -0.4), fistR = Vector3(0, -1, 0.02), gripR = Vector3(-1, 0, 0),
+			handL = Vector3(0.08, -0.34, 0.88), elbowL = Vector3(1, 0.2, -0.6), fistL = Vector3(-0.4, -0.6, 0.6)}))
+	var hum := P({off = Vector3(0, -0.03, -0.10), chest = Vector3(-6, 6, 0)}, aim)   # a beat to spin up
+	var kick := P({off = Vector3(0, 0.04, -0.07), chest = Vector3(-6, -6, 0), head = Vector3(0, -10, 0),
+			handR = Vector3(-0.21, -0.32, 1.08), fistR = Vector3(0, -0.72, 0.68),
+			handL = Vector3(0.10, -0.28, 0.86)}, aim)
+	var finish := P({off = Vector3(0, -0.05, -0.10), hips = Vector3(0, 14, 0), chest = Vector3(0, 18, 0), head = Vector3(0, -6, 0),
+			handL = Vector3(0.30, -0.30, 0.76), fistL = Vector3(0.3, -0.2, 1), gripL = Vector3(0, -1, 0.3), elbowL = Vector3(1, 0.2, -0.6),
+			handR = Vector3(-0.30, -0.28, 0.72), elbowR = Vector3(-1, 0.4, -0.4), fistR = Vector3(0, -1, 0), gripR = Vector3(-1, 0, 0),
+			footL = Vector3(0.20, -0.10, 0.10), footR = Vector3(-0.20, -0.02, 0.10),
+			toeL = Vector3(10, 0, 0), toeR = Vector3(-10, 0, 0)})
+	match kind:
+		"control":
+			# a softer pop: half the kick
+			var soft := PoseRig.mix(aim, kick, 0.45)
+			return [[0, s], [6, feed], [12, aim], [16, hum], [18, aim], [21, soft], [30, aim], [44, finish]]
+		"changeup":
+			# looks the same until the release, then a sputter: the barrel droops
+			var sputter := P({handR = Vector3(-0.22, -0.40, 0.90), fistR = Vector3(0, -0.85, -0.5), head = Vector3(0, 6, 0)}, PoseRig.mix(aim, kick, 0.3))
+			return [[0, s], [6, feed], [12, aim], [16, hum], [18, aim], [22, sputter], [32, sputter], [46, finish]]
+		"special":
+			# the barrel goes once round overhead before it levels off
+			var up := P({off = Vector3(0, 0, -0.04), chest = Vector3(-4, -4, 0), head = Vector3(0, -10, 0),
+					handR = Vector3(-0.26, -0.06, 1.40), elbowR = Vector3(-1, 0.2, 0), fistR = Vector3(0, 0, 1), gripR = Vector3(-1, 0, 0),
+					handL = Vector3(0.28, -0.20, 0.80)})
+			var back := P({handR = Vector3(-0.34, 0.26, 1.10), fistR = Vector3(0, 1, 0.2), elbowR = Vector3(-1, -0.2, -0.4)}, up)
+			return [[0, s], [4, feed], [8, up], [11, back], [15, aim], [17, hum], [18, aim], [21, kick], [30, aim], [44, finish]]
+	return [[0, s], [6, feed], [12, aim], [16, hum], [18, aim], [21, kick], [30, aim], [44, finish]]

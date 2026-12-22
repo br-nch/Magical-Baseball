@@ -16,6 +16,8 @@ const DRILLS := {
 	"gremlin_gb": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
 	"wizard": [&"tratchuar", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-10.0, -1.0, -16.0), false, 1.0],
 	"entity": [&"entity", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
+	"grok": [&"grok", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
+	"grok_liner": [&"grok", Vector3(-8, 0, -18), Vector3(0, 1.0, 0), Vector3(-10.0, 2.3, -22.0), false, -1.0],
 	"tag": [&"bev", Vector3(0, 0, -20), Vector3(-14, 1.6, -18), Vector3(13.0, 1.5, -1.5), false, -1.0],
 }
 var out := "/tmp/drill"
