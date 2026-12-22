@@ -56,6 +56,21 @@ func _init() -> void:
 	good.sure_hands = 10
 	fails += _check(bad.error_chance(0.0) > good.error_chance(0.0), "sure hands lowers errors")
 	fails += _check(good.error_chance(1.0) > good.error_chance(0.0), "hard chances err more")
+	# quick-start teams stay full as placeholders turn into real characters
+	var stand_ins: Array[CharacterData] = []
+	for c in all:
+		if c.placeholder:
+			stand_ins.append(c)
+	for n in [1, stand_ins.size()]:
+		for i in n:
+			stand_ins[i].placeholder = false
+		var quick := RosterFactory.generic_team("Q", "Q", Color.RED, Color.WHITE, 11)
+		var who := {}
+		for c in quick.lineup:
+			who[c.id] = true
+		fails += _check(who.size() == 9 and quick.positions.size() == 9, "quick team is full with %d fewer placeholders" % n)
+		for c in stand_ins:
+			c.placeholder = true
 	print("character_test: %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	quit(1 if fails > 0 else 0)
 

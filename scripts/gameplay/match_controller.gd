@@ -44,6 +44,7 @@ const CATCH_HEIGHT := 1.95
 const PATH_DT := 0.05
 const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
+const THROW_MIN_DIST := 2.5   # closer to the base than this, the fielder runs instead of throwing
 const ON_BASE := 0.35
 const THROW_SPEED := 20.5
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
@@ -1351,8 +1352,10 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if fld_in.just(THROW_BUTTONS[b]):
 				queued_throw = b
 	if holder and queued_throw >= 0 and transfer_time <= FielderAnim.THROW_WIND:
-		if _flat_dist(holder.position, base_pos(queued_throw)) > 2.5:
-			if _should_run_it(queued_throw):
+		var bag_dist := _flat_dist(holder.position, base_pos(queued_throw))
+		if bag_dist > BASE_TOUCH:
+			# too close to throw, or nobody's closer: he runs it there himself
+			if bag_dist <= THROW_MIN_DIST or _should_run_it(queued_throw):
 				if run_to_base != queued_throw:
 					_log("%s runs it to %d" % [holder.pos_name, queued_throw])
 				run_to_base = queued_throw
@@ -1906,7 +1909,8 @@ func _check_outs() -> void:
 		var on_base := _flat_dist(r.position, base_pos(r.base_from)) < ON_BASE and not r.must_retag
 		if not on_base and _flat_dist(hp, r.position) < TAG_RADIUS:
 			holder.anim.start_tag(r.position)
-			_make_out(r, "TAGGED OUT!", false)
+			# a runner who still had to advance is a force out even when he's tagged
+			_make_out(r, "TAGGED OUT!", r.forced)
 			if phase != Phase.IN_PLAY:
 				return
 
@@ -1921,7 +1925,9 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 	hud.flash(msg, Color(1, 0.4, 0.4), 1.2)
 	_log("OUT: " + msg)
 	if state.outs >= 3:
-		var nullify := by_force or (r.is_batter and r.base_from == 0)
+		# no run counts when the third out is a force, the batter short of
+		# first, or his fly being caught (however far he had run by then)
+		var nullify := by_force or (r.is_batter and (r.base_from == 0 or fly_out))
 		_end_play(nullify)
 
 
@@ -2021,7 +2027,7 @@ func _foul_ball() -> void:
 		# a foul bunt with two strikes is strike three
 		state.strikes = 3
 		state.outs += 1
-		hud.flash("FOUL BUNT - STRIKEOUT!", Color(1, 0.4, 0.4), 1.4)
+		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (foul bunt)")
 		_batter_done()
 		_pause_result(1.4)
