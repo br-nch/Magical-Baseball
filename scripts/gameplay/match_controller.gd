@@ -10,6 +10,7 @@ extends Node3D
 
 signal game_finished
 signal restart_requested
+signal pause_requested
 
 enum Phase { INTRO, PRE_PITCH, WINDUP, PITCH_FLIGHT, PITCH_RESULT, IN_PLAY, PLAY_OVER, GAME_OVER }
 
@@ -602,6 +603,9 @@ func _physics_process(dt: float) -> void:
 	var fld_in := frames[fld_team()]
 	if _flip_aim and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT]:
 		fld_in.stick.x = -fld_in.stick.x
+	for i in 2:
+		if inputs[i] is PlayerInput and frames[i].just(InputFrame.START) and phase != Phase.GAME_OVER:
+			pause_requested.emit()
 	phase_time += dt
 	match phase:
 		Phase.INTRO:
@@ -750,7 +754,7 @@ func _swing(charged: bool) -> void:
 		batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
 	if charged and swing_power >= 1.0:
 		hud.flash("FULL POWER!", Color(1.0, 0.85, 0.2), 0.6)
-	_log("SWING %s hold=%.2f power=%.2f" % ["power" if charged else "contact", charge_hold, swing_power])
+	_log("SWING %s%s hold=%.2f power=%.2f" % ["star " if star_armed else "", "power" if charged else "contact", charge_hold, swing_power])
 
 
 ## Seconds either side of perfect that still make contact.
@@ -1749,14 +1753,51 @@ func _path_progress(r: Runner) -> float:
 	return a + clampf(_flat_dist(pa, r.position) / maxf(seg, 0.01), 0.0, 1.0)
 
 
-## The base the lead runner still in motion is heading for, or -1.
-func default_throw_base() -> int:
+## The base this runner is on his way to, or -1 if he's safely on one.
+func runner_target(r: Runner) -> int:
+	if not r.live() or _settled(r):
+		return -1
+	return r.start_base if r.must_retag else r.heading
+
+
+## By how many seconds the ball (thrown or carried by the holder) would beat
+## this runner to the base he is on his way to. Negative: he'd be safe.
+func out_margin(r: Runner) -> float:
+	var b := runner_target(r)
+	if b < 0 or holder == null:
+		return -INF
+	var bp := base_pos(b)
+	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1)
+	var carry := maxf(0.0, _flat_dist(holder.position, bp) - BASE_TOUCH)
+	var ball_t := carry / holder.speed
+	if carry > THROW_MIN_DIST - BASE_TOUCH and not _should_run_it(b):
+		var cover := _cover_man(b, holder)
+		var flight := _flat_dist(holder.position, bp) / (THROW_SPEED * holder.character.arm_mult())
+		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.speed
+		ball_t = maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t)
+	return runner_t - ball_t
+
+
+## Where the CPU sends the ball: the furthest-along runner it can still get,
+## or with two outs the surest out. If nobody can be had, an outfielder gets
+## it in ahead of the lead runner and an infielder holds on to it (-1).
+func best_throw_base() -> int:
 	var best := -1
+	var best_margin := 0.0
+	var lead := -1
 	for r in runners:
-		if r.live() and not _settled(r):
-			var target := r.start_base if r.must_retag else r.heading
-			if target > best:
-				best = target
+		var b := runner_target(r)
+		if b < 0:
+			continue
+		lead = maxi(lead, b)
+		var margin := out_margin(r)
+		if margin < 0.0:
+			continue
+		if best == -1 or (margin > best_margin if state.outs >= 2 else b > best):
+			best = b
+			best_margin = margin
+	if best == -1 and holder and _flat_dist(holder.position, stage.mound_position()) > stage.base_dist * 1.2:
+		return lead
 	return best
 
 

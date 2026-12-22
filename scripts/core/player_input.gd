@@ -1,23 +1,58 @@
 class_name PlayerInput
 extends InputSource
-## Local player: the Nth connected controller, plus a keyboard fallback.
+## Local player: a controller of their own, plus a keyboard fallback.
 ## Player 1 keyboard: WASD stick, J=A, K=B, U=X, I=Y, O=RB, Enter=Start.
 ## Player 2 keyboard: arrows, Num1=A, Num2=B, Num4=X, Num5=Y, Num6=RB, NumEnter=Start.
 
 const DEADZONE := 0.22
 
-var player_index := 0
+## Which controller each player holds (device id, -1 = none). A controller
+## stays with its player: when one drops out, nobody else's changes hands.
+static var seats: Array[int] = [-1, -1]
 
+var player_index := 0
+var _ignored := 0   # buttons that don't count until they're let go
 
 func _init(index: int) -> void:
 	player_index = index
 
 
 func joypad_id() -> int:
-	var pads := Input.get_connected_joypads()
-	if player_index < pads.size():
-		return pads[player_index]
-	return -1
+	return seats[player_index]
+
+
+## Deal the connected controllers out afresh, in order.
+static func reseat(pads: Array[int] = Input.get_connected_joypads()) -> void:
+	seats = [-1, -1]
+	fill_seats(pads)
+
+
+## Give players without a controller a connected one nobody is using.
+static func fill_seats(pads: Array[int] = Input.get_connected_joypads()) -> void:
+	for i in seats.size():
+		if seats[i] != -1:
+			continue
+		for id in pads:
+			if not id in seats:
+				seats[i] = id
+				break
+
+
+## Returns the player who was holding that controller, or -1.
+static func pad_lost(id: int) -> int:
+	var who := seats.find(id)
+	if who >= 0:
+		seats[who] = -1
+	return who
+
+
+## After a pause: buttons pressed since the last poll (the ones that worked
+## the pause menu) don't count until they are let go.
+func ignore_new_presses() -> void:
+	var before := _prev
+	_ignored = 0
+	_ignored = poll(null).held & ~before
+	_prev = before
 
 
 func describe() -> String:
@@ -52,7 +87,8 @@ func poll(_match) -> InputFrame:
 	if kb[1] != Vector2.ZERO:
 		stick = kb[1]
 	f.stick = stick
-	return finish(f, held)
+	_ignored &= held
+	return finish(f, held & ~_ignored)
 
 
 func _keyboard(held: int) -> Array:

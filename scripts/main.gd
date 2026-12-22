@@ -24,6 +24,8 @@ var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var opts := {}
 var settings := {}
 var stat_lab: StatLab
+var pause_menu: PauseMenu
+var mode_now := ""   # what match_node was started as
 var _shot_timer := 0.0
 var _shot_n := 0
 var _elapsed := 0.0
@@ -34,6 +36,8 @@ func _ready() -> void:
 	Portraits.warm_up()
 	stat_lab = StatLab.new()
 	add_child(stat_lab)
+	PlayerInput.reseat()
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	settings = GameModes.load_settings()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -66,6 +70,7 @@ func _ready() -> void:
 ## Everything the main menu can start. Ids match GameModes.MENU.
 func _launch(id: String) -> void:
 	_close_menu()
+	PlayerInput.reseat()
 	# fresh edge detection so the button that picked the mode isn't read as a swing
 	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
 	match id:
@@ -102,6 +107,7 @@ func _show_lineups(mode: String, away: TeamData, home: TeamData) -> void:
 	lineups.done.connect(func(a: TeamData, h: TeamData) -> void:
 		lineups.queue_free()
 		lineups = null
+		_use_spare_pads(mode)
 		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
 		_start_game(mode, a, h))
 
@@ -134,6 +140,7 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 			sources = [p_inputs[0], BotInput.new(1)]
 		_:
 			sources = [p_inputs[0], p_inputs[1]]
+	mode_now = mode
 	match_node = MatchController.new()
 	match_node.log_events = opts.has("log")
 	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
@@ -144,6 +151,7 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 	if opts.has("leadoff"):
 		match_node.state.batter_idx = [int(opts["leadoff"]), int(opts["leadoff"])]
 	match_node.restart_requested.connect(_on_restart.bind(mode))
+	match_node.pause_requested.connect(_pause)
 	if mode == "bots" and opts.has("quit-after"):
 		match_node.game_finished.connect(func() -> void: get_tree().quit())
 	add_child(match_node)
@@ -177,7 +185,63 @@ func _on_restart(mode: String) -> void:
 	_show_menu()
 
 
+## Stop a game somebody is playing (not the one behind the menu).
+func _pause(note := "") -> void:
+	if not mode_now in ["cpu", "2p"] or stat_lab.is_open or match_node.phase == MatchController.Phase.GAME_OVER:
+		return
+	if pause_menu:
+		pause_menu.note = note
+		return
+	pause_menu = PauseMenu.new(note)
+	add_child(pause_menu)
+	pause_menu.resumed.connect(_resume)
+	pause_menu.quit_to_menu.connect(func() -> void:
+		_close_pause()
+		_show_menu())
+	get_tree().paused = true
+
+
+func _resume() -> void:
+	_close_pause()
+	_use_spare_pads(mode_now)
+	for p in p_inputs:
+		p.ignore_new_presses()
+
+
+## Anyone missing a controller carries on with a spare one if there is one
+## (alone against the CPU, any controller will do).
+func _use_spare_pads(mode: String) -> void:
+	if mode == "cpu" and PlayerInput.seats[0] == -1:
+		PlayerInput.reseat()
+	else:
+		PlayerInput.fill_seats()
+
+
+func _close_pause() -> void:
+	if pause_menu:
+		pause_menu.queue_free()
+		pause_menu = null
+	get_tree().paused = false
+
+
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if connected:
+		PlayerInput.fill_seats()
+		if pause_menu and pause_menu.note != "" and PlayerInput.seats[0] != -1 and (mode_now == "cpu" or PlayerInput.seats[1] != -1):
+			pause_menu.note = "Controller connected"
+		return
+	var who := PlayerInput.pad_lost(device)
+	if who == 0 or (who == 1 and mode_now == "2p"):
+		_pause("Player %d's controller is unplugged" % (who + 1))
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE and not pause_menu:
+		_pause()
+
+
 func _show_menu() -> void:
+	PlayerInput.reseat()
 	_close_menu()
 	_start_game("attract")
 	if menu:

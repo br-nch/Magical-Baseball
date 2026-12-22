@@ -20,7 +20,7 @@ func _input(event: InputEvent) -> void:
 		toggle = true
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK:
 		toggle = true
-	if toggle and match_node and is_instance_valid(match_node):
+	if toggle and not get_tree().paused and match_node and is_instance_valid(match_node):
 		if is_open:
 			close()
 		else:

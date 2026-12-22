@@ -8,16 +8,16 @@ signal back
 
 const SECTIONS := [
 	["PITCHING", [
-		["STICK", "Before the pitch: left/right walks the mound, up stands tall (high), down crouches (low)"],
+		["STICK", "Before: walk the mound, stand tall (high) or crouch (low)"],
 		["A", "Tap for a control pitch"],
 		["A", "Hold, let go when the ring is smallest: fastball"],
-		["B", "Tap for a changeup. Hold and let go on the smallest ring: nastier changeup"],
+		["B", "Tap: changeup. Hold, let go on smallest ring: nastier one"],
 		["Y", "Special pitch (uses a star)"],
 		["STICK", "After the release: bend the pitch"]]],
 	["BATTING", [
 		["STICK", "Put the dot (sweet spot) on the ball. Dashed circle = can hit"],
-		["A", "Once the ball is thrown: swing. Early pulls, late goes the other way"],
-		["A", "Hold before the pitch is thrown, let go to swing: power swing"],
+		["A", "Once it's thrown: swing. Early pulls, late goes opposite"],
+		["A", "Hold before the throw, let go to swing: power swing"],
 		["B", "Hold to bunt"],
 		["Y", "Arm a star swing (three a game)"]]],
 	["FIELDING", [
@@ -30,6 +30,7 @@ const SECTIONS := [
 		["X", "All runners go. Hold: they keep going base to base"],
 		["B", "All runners back"]]],
 	["ANY TIME", [
+		["START", "Pause, or quit to the menu"],
 		["RB", "Power"],
 		["F1", "Stat Lab"]]],
 ]
