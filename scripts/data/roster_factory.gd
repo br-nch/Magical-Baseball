@@ -100,6 +100,8 @@ static func generic_team(team_name: String, short: String, primary: Color, secon
 	var ids: Array[StringName] = []
 	while ids.size() < 9 and not pool.is_empty():
 		ids.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	if ids.size() < 9:
+		ids.append_array(random_ids(rng, 9 - ids.size(), ids))
 	return team_from_ids(team_name, short, primary, secondary, ids)
 
 

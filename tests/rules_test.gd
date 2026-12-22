@@ -41,6 +41,36 @@ func _hit(speed: float, launch: float, spray: float, bunt := false) -> void:
 	m._launch_hit({"speed": speed, "launch": launch, "spray": spray, "quality": 0.5})
 
 
+## Walks a runner over home plate.
+func _send_home(r: Runner) -> void:
+	r.base_from = 3
+	r.heading = 4
+	r.position = m.base_pos(4) + Vector3(-0.01, 0, 0)
+	m._move_runner(r, 1.0 / 60.0)
+
+
+## Two outs: the runner from third scores, then the runner who started on
+## `from` is tagged between bases. Returns the runs left on the board.
+func _tag_for_third_out(bases: Array, from: int) -> int:
+	_set_situation(bases, 2)
+	m.state.score = [0, 0]
+	_hit(15.0, -5.0, 20.0)
+	m.ball.has_bounced = true
+	m.fair_locked = true
+	var tagged: Runner
+	for r in m.runners:
+		if r.start_base == 3:
+			_send_home(r)
+		elif r.start_base == from and not r.is_batter:
+			tagged = r
+	tagged.position = m.base_pos(from).lerp(m.base_pos(from + 1), 0.5)
+	var f: Fielder = m.fielder_by_pos["SS"]
+	f.position = tagged.position + Vector3(0.3, 0, 0)
+	m._on_catch(f)
+	m._check_outs()
+	return m.state.score[0] if tagged.out and m.state.outs == 3 else -1
+
+
 func _process(_dt: float) -> bool:
 	frames += 1
 	if frames < 5:
@@ -136,6 +166,45 @@ func _run() -> void:
 			bobbled = true
 			break
 	_check("bobbled on foul ground: foul", bobbled and m.phase == MatchController.Phase.PITCH_RESULT and not m.ball_touched)
+
+	# runs on the third out: none on a caught fly, even with the batter already past first
+	_set_situation([-1, -1, 2], 2)
+	m.state.score = [0, 0]
+	_hit(25.0, 60.0, 0.0)
+	for r in m.runners:
+		if r.is_batter:
+			r.base_from = 1
+			r.heading = 1
+			r.position = m.base_pos(1)
+		else:
+			_send_home(r)
+	_check("run is on the board before the catch", m.state.score[0] == 1)
+	m._on_catch(m.fielder_by_pos["CF"])
+	_check("caught fly for the third out: no run", m.state.outs == 3 and m.state.score[0] == 0, str(m.state.score))
+	# none when a forced runner is tagged for the third out
+	_check("forced runner tagged for the third out: no run", _tag_for_third_out([0, -1, 2], 1) == 0)
+	# but it stands when the tagged runner wasn't forced
+	_check("unforced runner tagged for the third out: run counts", _tag_for_third_out([-1, 1, 2], 2) == 1)
+
+	# a throw button close to the bag: he steps on it himself
+	for dist in [1.3, 2.0, 2.4]:
+		_set_situation([-1, -1, -1], 0)
+		_hit(15.0, -5.0, 30.0)
+		m.ball.has_bounced = true
+		m.fair_locked = true
+		var near_bag: Fielder = m.fielder_by_pos["1B"]
+		near_bag.position = m.base_pos(1) + Vector3(-0.3, 0, -1).normalized() * dist
+		m._on_catch(near_bag)
+		m.transfer_time = 0.0
+		var press := InputFrame.new()
+		press.held = InputFrame.B
+		press.pressed = InputFrame.B
+		for i in 120:
+			if m.phase != MatchController.Phase.IN_PLAY or m.state.outs > 0:
+				break
+			m._tick_in_play(1.0 / 60.0, InputFrame.new(), press)
+			press.pressed = 0
+		_check("throw to first from %.1f m: he runs it to the bag" % dist, m.state.outs == 1)
 
 	# runner passing the runner ahead is out
 	_set_situation([0, -1, -1], 0)
