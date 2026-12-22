@@ -46,7 +46,7 @@ func _init(sk: Skeleton3D, model_kind: String, anim: AnimationPlayer) -> void:
 		parent[n] = sk.get_bone_name(p) if p >= 0 else ""
 	tail_hand["L"] = head.get("glove_socket", head["hand.L"])
 	tail_hand["R"] = head.get("bat_socket", head["hand.R"])
-	if parent.get("bat_socket", "hand.R") != "hand.R":  # Wilbur bats with his left hand
+	if parent.get("bat_socket", "hand.R") != "hand.R":  # Wilbur and Grok bat with the left hand
 		tail_hand["R"] = head["hand.R"] + (head["hand.R"] - head["forearm.R"]).normalized() * 0.065
 	track_prefix = String(anim.get_parent().get_path_to(sk)) if anim else "Armature/Skeleton3D"
 	if anim and anim.has_animation("idle"):

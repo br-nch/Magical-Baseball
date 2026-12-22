@@ -44,6 +44,17 @@ static func glove_scene_path(model_id: String) -> String:
 	return "res://assets/models/glove.glb"
 
 
+## Launcher forearms (Grok): one rigid barrel from elbow to muzzle, so a held
+## ball sits this many metres past the right wrist along the forearm, in the
+## muzzle's mouth (and throws and pitches leave from there). Everyone else
+## holds the ball in the palm (PlayerFigure.hold_world).
+const LAUNCHER_REACH := {"grok": 0.21}
+
+
+static func launcher_reach(model_id: String) -> float:
+	return LAUNCHER_REACH.get(model_id, 0.0)
+
+
 ## Bodies that are see-through spirits: they flicker and animate a little
 ## choppily, like an old newsreel (see Spectral).
 const SPECTRAL := ["ghost"]
