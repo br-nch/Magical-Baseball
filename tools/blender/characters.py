@@ -15,6 +15,7 @@ from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 import barge_rig
+import blobber
 import butterfingers
 import entity
 import goose
@@ -383,7 +384,7 @@ def table_for(kind):
               "entity": entity.JOINTS,
               "butterfingers": butterfingers.JOINTS, "occasius": occasius.JOINTS,
               "barge": barge_rig.JOINTS,
-              "goose": goose.JOINTS, "grok": grok.JOINTS}.get(kind, {})
+              "goose": goose.JOINTS, "grok": grok.JOINTS, "blobber": blobber.JOINTS}.get(kind, {})
     saved = {k: getattr(P, k) for k in joints}
     for k, v in joints.items():
         setattr(P, k, V(v))
@@ -406,6 +407,8 @@ def table_for(kind):
     if kind == "wilbur":  # he bats one-handed, with his human hand
         palm = P.palm(1)
         table["bat_socket"] = ("hand.L", palm, palm + V((0, -0.08, 0)))
+    if kind == "blobber":
+        table = blobber.extra_bones(table)
     if kind == "grok":  # she bats with her only hand, the left
         table["bat_socket"] = ("hand.L", P.palm(1), P.palm(1) + V((0, -0.08, 0)))
     if kind == "stilts":
@@ -422,6 +425,8 @@ def retarget(kind, p):
     """Move the player's hand and foot targets to suit a different body."""
     if kind == "entity":
         return entity.retarget(p)
+    if kind == "blobber":
+        return blobber.retarget(p)
     if kind == "butterfingers":
         return entity.retarget(p, butterfingers.SHOULDERS, (1.2, 1.4, 1.35, 1.6), 1.5, 1.6)
     if kind == "barge":  # her shoulders sit higher than the player's: carry the hands up with them
@@ -495,6 +500,10 @@ def key(arm, kind, table, p, at, name):
             yaw = p[f"toe{side}"][0]
             H[f"stilt.{side}"] = H[f"foot.{side}"]
             R[f"stilt.{side}"] = P.rot(yaw)
+    for bone, (parent, head, _) in table.items():  # extra bones ride on their parent
+        if bone not in R:
+            R[bone] = R[parent]
+            H[bone] = H[parent] + R[parent] @ (head - table[parent][1])
     if kind == "gremlin":
         for bone in ("tongue", "tongue_tip"):
             R[bone] = R["chest"]
@@ -523,6 +532,9 @@ def key(arm, kind, table, p, at, name):
         if bone == "tongue":
             pb.scale = (shown, 1 + 23 * out if out > 0 else shown, shown)  # bone Y runs along the tongue
             pb.keyframe_insert("scale", frame=at)
+        if bone == "pseudopod":
+            pb.scale = blobber.pod_scale(name)
+            pb.keyframe_insert("scale", frame=at)
         if bone == "tongue_tip":
             pb.location = rest.inverted() @ V((0, -0.05 * (1 + 23 * out), 0))
             pb.keyframe_insert("location", frame=at)
@@ -532,7 +544,7 @@ def key(arm, kind, table, p, at, name):
 
 def hips_fix(kind, table, p):
     """solve() roots the hips at the player's hip height; correct for other bodies."""
-    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose", "barge"):
+    if kind in ("gremlin", "triple_t", "entity", "butterfingers", "goose", "barge", "blobber"):
         p["off"] = p["off"] + (table["hips"][1] - P.HIPS)
     return p
 
@@ -602,7 +614,8 @@ def build(kind):
             "wilbur": wilbur.mesh,
             "pierrot": pierrot.mesh,
             "barge": barge_rig.mesh,
-            "grok": grok.mesh}[kind]()
+            "grok": grok.mesh,
+            "blobber": blobber.mesh}[kind]()
     original = P.bone_table
     P.bone_table = lambda: table
     P.ROLLS = sterling.rolls() if kind == "sterling" else {}
@@ -618,7 +631,7 @@ def build(kind):
 
 
 KINDS = ("hedgehog", "stilts", "gremlin", "triple_t", "entity", "butterfingers", "tratchuar", "seamus", "occasius",
-         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot", "barge", "grok")
+         "ghost", "goose", "sterling", "wilbur", "home_run", "pierrot", "barge", "grok", "blobber")
 
 
 def main():

@@ -73,6 +73,10 @@
     "barge": {
       "bottom": 0.41,
       "top": 1.05
+    },
+    "blobber": {
+      "bottom": 0.12,
+      "top": 0.44
     }
   }
 }

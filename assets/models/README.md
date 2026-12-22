@@ -106,3 +106,14 @@ A boxy factory robot in putty-coloured enamel, about 1.55 m to the top of the ca
 Built from a mesh Isaac supplied (an OBJ, not committed to the repo), imported unchanged by `tools/blender/barge_rig.py`, painted with the textures Isaac supplied (head, body and a small accent swatch, on the model's own UVs; the hair is the swatch's flat blue) and skinned to the standard skeleton. The skeleton's joints are moved to sit inside the model, like the other non-standard bodies, so the shared animations, bat and glove sockets all work. About 2.1 m tall with the hair. The mesh is dense (about 5 MB as a glb), much heavier than the other characters. The textures are embedded in the glb; the source images are not committed. Her dress is a fixed green with no team colours.
 
 Rebuild just her with `BARGE_OBJ=path/to/model.obj BARGE_TEXTURES=path/to/folder blender -b -P tools/blender/characters.py -- barge` and render her preview sheet with `BARGE_OBJ=... BARGE_TEXTURES=... blender -b -P tools/blender/preview.py -- barge art/previews/barge.png`.
+
+## Blobber (`characters/blobber.glb`)
+
+An all-consuming green ooze from a pulp horror paperback, about 1 m tall (Gremlin size). A deliberate style break: one smooth, high-resolution (about 80k triangles), glossy skin of clear green goo (`BlobberGoo`, flat colour, alpha 0.38, faint glow), with opaque things he has eaten floating inside: two baseballs, a bone and a red cap. His face is a round white mask with a smiley face (`BlobberMask`) pressed into the front of the goo. Never takes team colours. Same bones, sockets and animation names as the player, on gremlin-sized joints, plus:
+
+- `pseudopod` (child of `bat_socket`, +Y along the club): his bat is part of his body. Its scale is keyed `1` in `bat_idle` and `swing` and tucked to a nub `(0.55, 0.06, 0.55)` in every other clip, so don't attach `bat.glb`. To grow the club on its own, multiply the bone's Y scale after the AnimationPlayer has run (a `SkeletonModifier3D` is simplest); the club is 0.72 m from the palm at scale 1.
+- `pseudopod_tip` at the end of the club, for contact and ball effects.
+- `belly_socket` (on the spine), the middle of the goo, for a swallowed pitch.
+- `mask` (on the chest) carries the mask, on the flat front of the goo between his arms. It is a decoration, not his eyes, so it never turns with the head. It must not grow with him: set its scale to `1 / body scale`, after the AnimationPlayer like the club.
+
+Scale the whole model uniformly for his growth; the strike zone in `strike_zones.json` scales with it, and the club's extra stretch goes on top. He uses the standard glove. Built by `tools/blender/blobber.py`; review renders by `tools/blender/blobber_preview.py` (`art/previews/blobber.png`, `blobber_growth.png`).
