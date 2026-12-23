@@ -22,6 +22,7 @@ const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutra
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
+const BOW_READ_ERR := 0.35      # share of a pitch's sideways swing the batter takes for where it's going
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
 const BAT_TIMING_ERR := 0.1   # seconds of swing timing error (moves with MatchController.SWING_WINDOW)
 var _cursor_err := Vector2.ZERO
@@ -197,6 +198,7 @@ func _decide(m) -> void:
 	var t_rem: float = maxf(0.0, dur - m.pitch_t)
 	var heading := Vector2(m.aim.x + m.break_off.x + m.break_vel.x * t_rem, m.aim.y + m.break_off.y + m.break_vel.y * t_rem)
 	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
+	seen.x += float(m.pitch.get("bow", 0.0)) * BOW_READ_ERR
 	var looks_strike: bool = m.in_zone(seen)
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
