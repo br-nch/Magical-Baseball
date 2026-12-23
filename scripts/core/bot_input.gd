@@ -97,7 +97,11 @@ func poll(m) -> InputFrame:
 					_throw_delay -= 1.0 / 60.0
 					if _throw_delay <= 0.0 and m.pending_throw < 0:
 						var b: int = m.best_throw_base()
-						if b >= 0 and b != m.run_to_base:
+						if b >= 0 and m.better_to_carry(b):
+							var to: Vector3 = m.base_pos(b) - c.position
+							if Vector2(to.x, to.z).length() > 0.3:
+								f.stick = Vector2(to.x, -to.z).normalized()
+						elif b >= 0 and b != m.run_to_base:
 							held |= MatchController.THROW_BUTTONS[b]
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)

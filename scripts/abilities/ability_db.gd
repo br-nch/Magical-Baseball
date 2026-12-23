@@ -38,6 +38,7 @@ const PLANNED_POWERS: Array[StringName] = []
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
 	&"tongue_grab": ["TONGUE GRAB", "The dive button shoots his tongue out instead. Aim it with the stick."],
+	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
 }
 
 
@@ -61,6 +62,8 @@ static func create_power(id: StringName) -> Power:
 			return null
 		&"tongue_grab":
 			return TongueGrab.new()
+		&"platter_run":
+			return PlatterRun.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)
