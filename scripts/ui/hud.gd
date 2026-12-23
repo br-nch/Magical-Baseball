@@ -17,6 +17,7 @@ const CONTROLS := {
 	"batting": [["A", "Swing"], ["hold:A", "Charge"], ["hold:B", "Bunt"], ["Y", "Star"], ["RB", "Power"]],
 	"pitching": [["S", "Aim"], ["A", "Pitch"], ["hold:A", "Fastball"], ["B", "Change"], ["Y", "Special"], ["RB", "Power"]],
 	"fielding": [["S", "Run"], ["LT", "Dive"], ["RT", "Jump"], ["B", "1st"], ["Y", "2nd"], ["X", "3rd"], ["A", "Home"]],
+	"fielding_power": [["RB", "Power"], ["S", "Run"], ["B", "1st"], ["Y", "2nd"], ["X", "3rd"], ["A", "Home"]],   # he has the ball and a power to use with it
 	"running": [["X", "Go"], ["hold:X", "Keep going"], ["B", "Back"]],
 }
 

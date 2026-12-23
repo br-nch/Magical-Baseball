@@ -219,6 +219,16 @@ func start_dive(dir: Vector3) -> void:
 	f.dive_move.start_pose(self)
 
 
+## Upright at once, whatever his body was in the middle of, a ball he was just
+## closing the glove on already in it.
+func stand_up() -> void:
+	hold_t = maxf(hold_t, 0.08)
+	dive_t = -1.0
+	reach_w = 0.0
+	fig.body_shift = Vector3.ZERO
+	fig.body_tilt = Vector2.ZERO
+
+
 # ------------------------------------------------------------------ per tick
 
 ## Call every physics tick after the fielder has moved. `ball` may be null

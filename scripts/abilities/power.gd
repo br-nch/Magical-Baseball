@@ -94,3 +94,10 @@ func on_catch(_f: Fielder, _match) -> void:
 
 func modify_throw_speed(speed: float, _f: Fielder) -> float:
 	return speed
+
+
+## The CPU is holding a fielded ball with him and may act. Steer with
+## input.stick and return the buttons to press; leave both alone to let the
+## CPU play on as usual.
+func cpu_with_ball(_f: Fielder, _match, _input: InputFrame) -> int:
+	return 0

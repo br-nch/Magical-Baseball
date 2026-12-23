@@ -25,3 +25,4 @@ hit_direction = 1
 spread = 1
 model_id = "entity"
 natural_positions = Array[String](["RF", "LF", "CF"])
+powers = Array[StringName]([&"jumpscare"])

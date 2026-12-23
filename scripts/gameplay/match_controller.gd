@@ -1899,7 +1899,7 @@ func out_margin(r: Runner) -> float:
 	if b < 0 or holder == null:
 		return -INF
 	var bp := base_pos(b)
-	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1)
+	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1) + r.startled
 	var carry := maxf(0.0, _flat_dist(holder.position, bp) - BASE_TOUCH)
 	var run_t := _carry_time_to(b)
 	var ball_t := run_t
@@ -2047,6 +2047,9 @@ func _launch_throw(b: int) -> void:
 
 
 func _move_runner(r: Runner, dt: float) -> void:
+	if r.startled > 0.0:
+		r.startled -= dt
+		return
 	var target := base_pos(r.heading)
 	var to := target - r.position
 	to.y = 0
@@ -2394,4 +2397,6 @@ func _update_hud() -> void:
 				role = "batting" if batting else "pitching"
 			Phase.IN_PLAY:
 				role = "running" if batting else "fielding"
+				if role == "fielding" and holder and holder.power and holder.power.is_active_power():
+					role = "fielding_power"
 		hud.set_controls(p, role, not (inputs[p] is BotInput))
