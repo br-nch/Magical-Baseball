@@ -6,6 +6,7 @@
 ##   --p2cpu          you vs CPU, skip the menu and character select
 ##   --2p             two players, skip the menu and character select
 ##   --select=cpu|2p  straight to character select
+##   --first=1|2      which player wins the coin flip (default: a fair coin)
 ##   --lineups=cpu|2p straight to the lineup screen with random teams
 ##   --tutorial       straight to the tutorial (the controls card)
 ##   --menu=options   open the menu on the options page
@@ -90,7 +91,7 @@ func _launch(id: String) -> void:
 func _show_select(mode: String) -> void:
 	_close_menu()
 	_start_game("attract")
-	select = CharacterSelect.new(mode == "cpu")
+	select = CharacterSelect.new(mode == "cpu", int(opts.get("first", "0")) - 1)
 	add_child(select)
 	select.done.connect(func(away: TeamData, home: TeamData) -> void:
 		_close_select()

@@ -8,9 +8,9 @@ extends RefCounted
 
 const MENU := [
 	{"id": "cpu", "title": "VERSUS CPU", "enabled": true,
-		"blurb": "Take turns with the computer picking players, nine each, then play it."},
+		"blurb": "Flip for first pick, draft nine each, then play it."},
 	{"id": "2p", "title": "TWO PLAYERS", "enabled": true,
-		"blurb": "Two controllers, one screen. Take turns picking players, nine each; nobody plays for both teams. Player 1 is the away side and picks first."},
+		"blurb": "Two controllers, one screen. Flip for first pick, then draft nine each."},
 	{"id": "tutorial", "title": "TUTORIAL", "enabled": true,
 		"blurb": "Every control on one card, then a practice game."},
 	{"id": "draft", "title": "DRAFT", "enabled": false,
