@@ -104,6 +104,7 @@ const PITCH_PERFECT_AT := 0.6      # seconds of holding for the tightest ring
 const PITCH_PERFECT_WINDOW := 0.05
 const PITCH_FALLOFF := 0.4         # seconds off the sweet spot until it's no faster than a control pitch
 const PITCH_AUTO_RELEASE := 1.3
+const PITCH_READY_AT := 0.4         # seconds into PRE_PITCH before the pitcher may throw
 ## Swing charge works the same way: hold A and let go (that's the swing) when
 ## the ring closing on your swing ring is smallest. A tap is a slap swing.
 ## Contact vs power is decided by when A goes down: pressed after the pitch
@@ -201,6 +202,7 @@ var tip_to := Vector3.ZERO
 var controlled: Fielder
 var holder: Fielder
 var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
+var pull_wait: Array[Fielder] = []   # pull-catch fielders the ball was hit right next to: no pull until it has left their range
 var throw_target := -1
 var throw_receiver: Fielder
 var pending_throw := -1        # base the holder is winding up to throw to
@@ -719,6 +721,11 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
+	if phase != Phase.PRE_PITCH:
+		return   # the batter's power made him throw
+	var bat_pw := power_of(batter_char())
+	if bat_pw:
+		bat_pw.tick_at_bat(self)
 	# left/right walks the pitcher along the mound, up/down sets the height
 	# (slower while charging); up is always high
 	var mv := Vector2(fld_in.stick.x, -fld_in.stick.y) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
@@ -727,7 +734,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_place_pitcher()
 	if fld_in.just(InputFrame.RB):
 		_use_power(pitcher().character)
-	if phase_time < 0.4:
+	if phase_time < PITCH_READY_AT:
 		return
 	# A and B charge the same way with the same ring, so the batter can't
 	# tell which is coming: tap = plain pitch (control / changeup), hold and
@@ -736,13 +743,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		pitch_hold += dt
 		_update_charge_ring()
 		if fld_in.let_go(pitch_button) or not fld_in.is_held(pitch_button) or pitch_hold >= PITCH_AUTO_RELEASE:
-			pitch_charging = false
-			charge_ring.visible = false
-			var tap := pitch_hold < PITCH_TAP_MAX
-			if pitch_button == InputFrame.A:
-				_start_windup("control" if tap else "fastball", 0.0 if tap else pitch_quality(pitch_hold))
-			else:
-				_start_windup("changeup", 0.0 if tap else pitch_quality(pitch_hold))
+			_let_go_pitch()
 		return
 	var kind := ""
 	if fld_in.just(InputFrame.A) or fld_in.just(InputFrame.B):
@@ -757,6 +758,28 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
 	if kind != "":
 		_start_windup(kind)
+
+
+## Throws what's being charged, as far as it has got.
+func _let_go_pitch() -> void:
+	pitch_charging = false
+	charge_ring.visible = false
+	var tap := pitch_hold < PITCH_TAP_MAX
+	if pitch_button == InputFrame.A:
+		_start_windup("control" if tap else "fastball", 0.0 if tap else pitch_quality(pitch_hold))
+	else:
+		_start_windup("changeup", 0.0 if tap else pitch_quality(pitch_hold))
+
+
+## The pitcher throws right now, ready or not (Goose's honk).
+func force_pitch() -> void:
+	if phase != Phase.PRE_PITCH:
+		return
+	_log("forced to pitch")
+	if pitch_charging:
+		_let_go_pitch()
+	else:
+		_start_windup("control")
 
 
 func _place_pitcher() -> void:
@@ -968,6 +991,7 @@ func _update_charge_ring() -> void:
 
 
 func _start_windup(kind: String, quality := 0.0) -> void:
+	hud.sub_label.text = ""
 	var p := pitcher()
 	# a charged fastball tires the arm faster
 	var cost := 2 if kind == "fastball" and quality > 0.7 else 1
@@ -1322,6 +1346,10 @@ func _begin_play() -> void:
 	fair_locked = false
 	ball_touched = false
 	pulled_by = null
+	pull_wait.clear()
+	for f in fielders:
+		if _in_pull_range(f):
+			pull_wait.append(f)
 	ball.allow_exit = true
 	runs_this_play = 0
 	idle_time = 0.0
@@ -1700,16 +1728,18 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 
 
 ## Pull catches (CharacterData.pull_catch_range): a ball passing near him is
-## drawn into his hand instead of needing to reach the glove radius.
+## drawn into his hand instead of needing to reach the glove radius. It has to
+## come to him: a catcher doesn't pull in a hit on its way off the bat.
 func _pull_toward(f: Fielder, reach: float) -> bool:
-	var range := f.character.pull_catch_range
-	if range <= 0.0:
+	if not _in_pull_range(f):
+		pull_wait.erase(f)
 		return false
-	if ball_touched and throw_receiver != f:
+	if ball_touched:
+		if throw_receiver != f:
+			return false
+	elif f in pull_wait:
 		return false
-	var d := _flat_dist(ball.position, f.position)
-	# reaches up for flies as well as out for grounders
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
+	if _flat_dist(ball.position, f.position) < reach:
 		return false
 	if pulled_by != f:
 		pulled_by = f
@@ -1718,6 +1748,13 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
 	return true
+
+
+func _in_pull_range(f: Fielder) -> bool:
+	var range := f.character.pull_catch_range
+	# reaches up for flies as well as out for grounders
+	return range > 0.0 and _flat_dist(ball.position, f.position) <= range \
+			and ball.position.y - f.position.y <= f.character.catch_height(CATCH_HEIGHT) + range * 0.6
 
 
 func _on_catch(f: Fielder) -> void:
