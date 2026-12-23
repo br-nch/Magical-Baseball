@@ -15,7 +15,7 @@ const DRILLS := {
 	"gremlin": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 1.0, 0), Vector3(-8.0, 4.2, -17.0), false, 1.0],
 	# a number at the end: the dive button, that many seconds in, straight at the ball's line
 	"tongue_gb": [&"gremlin", Vector3(-4, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, -1.0, 1.1],
-	"tongue_liner": [&"gremlin", Vector3(-8.5, 0, -20), Vector3(0, 1.0, 0), Vector3(-15.0, 4.3, -24.0), false, 1.0, 0.58],
+	"tongue_liner": [&"gremlin", Vector3(-8.5, 0, -20), Vector3(0, 1.0, 0), Vector3(-15.0, 2.6, -24.0), false, 1.0, 0.58],
 	"tongue_miss": [&"gremlin", Vector3(-4, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, -1.0, 0.7],
 	"gremlin_gb": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
 	"wizard": [&"tratchuar", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-10.0, -1.0, -16.0), false, 1.0],
@@ -80,6 +80,7 @@ func _next() -> void:
 	var d: Array = DRILLS[names[cur]]
 	f = Fielder.new()
 	root.add_child(f)
+	f.power = AbilityDB.create_power(CharacterDB.get_character(d[0]).power_id)
 	f.setup(CharacterDB.instance(d[0]), "SS", d[1], team)
 	f.face_point(d[2])
 	ball.launch(d[2], d[3])

@@ -12,7 +12,11 @@ const HOLD := 0.16         # s it stays out, still sticky
 const BACK := 0.3          # s to come back empty
 const LENGTH := 4.5        # m from his feet to the tip
 const WIDTH := 0.6         # m either side of it that sticks
+const TILT_SPEED := 14.0   # m/s the tip rises or drops to the ball's height
 const AIM_WIDTH := 1.2     # m either side in which it tilts up or down to the ball
+
+
+var _tip_up := 0.0         # height of the tip above his feet, fully out
 
 
 func _init() -> void:
@@ -53,19 +57,20 @@ func cpu_goes(_f: Fielder, away: float, up: float, t: float, _run: float) -> boo
 
 
 func start_pose(a: FielderAnim) -> void:
+	_tip_up = TongueRig.mouth_world(a.fig).y - a.f.position.y
 	a.fig.play("idle")
 
 
 ## Where the tip is, `t` seconds in: out along dive_dir from the mouth, tilted
 ## to the height of a ball that is close to its line.
-func tip(f: Fielder, t: float, mouth: Vector3, ball: Ball) -> Vector3:
+func tip(f: Fielder, t: float, mouth: Vector3, ball: Ball, dt: float) -> Vector3:
 	var end := f.position + f.dive_dir * LENGTH
-	end.y = mouth.y
 	if ball:
 		var to := ball.position - f.position
 		var along := to.dot(f.dive_dir)
 		var off := Vector2(to.x, to.z).distance_to(Vector2(f.dive_dir.x, f.dive_dir.z) * along)
 		if along > 0.5 and off < AIM_WIDTH and to.y < max_height:
-			end.y = mouth.y + (ball.position.y - mouth.y) * LENGTH / maxf(along, 1.0)
-	end.y = clampf(end.y, f.position.y + Ball.RADIUS, f.position.y + max_height)
+			var up := mouth.y + (ball.position.y - mouth.y) * LENGTH / maxf(along, 1.0) - f.position.y
+			_tip_up = move_toward(_tip_up, clampf(up, Ball.RADIUS, max_height), TILT_SPEED * dt)
+	end.y = f.position.y + _tip_up
 	return mouth.lerp(end, length(t) / LENGTH)

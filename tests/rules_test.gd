@@ -381,7 +381,7 @@ func _run() -> void:
 	# Gremlin's dive button is his tongue: longer, but thin, and quick to throw from
 	var imp: Fielder = m.fielder_by_pos["SS"]
 	var plain := imp.dive_move
-	imp.dive_move = DiveMove.for_character(CharacterDB.instance(&"gremlin"))
+	imp.dive_move = AbilityDB.create_power(CharacterDB.instance(&"gremlin").power_id).dive_move()
 	_check("Gremlin's dive is his tongue", imp.dive_move is TongueMove and CharacterDB.instance(&"gremlin").pull_catch_range == 0.0)
 	_check("tongue reaches 4 m", _tries_for(Vector3(4.0, 0.5, 0), MatchController.DIVE_BUTTON))
 	_check("no extra wait to throw after the tongue", m.transfer_time <= 0.4, "%.2f" % m.transfer_time)

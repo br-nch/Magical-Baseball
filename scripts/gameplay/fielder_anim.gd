@@ -128,14 +128,14 @@ func _float_spot() -> Vector3:
 
 
 ## Out while he's shooting it, then in again with the ball if it got one.
-func _tick_tongue(ball: Ball) -> void:
+func _tick_tongue(dt: float, ball: Ball) -> void:
 	var mouth := TongueRig.mouth_world(fig)
 	if hold == Hold.TONGUE:
 		tongue.out = true
 		tongue.tip = catch_from.lerp(mouth, clampf(hold_t / TONGUE_REEL, 0.0, 1.0))
 	elif f.diving() and not f.has_ball:
 		tongue.out = true
-		tongue.tip = (f.dive_move as TongueMove).tip(f, f.dive_t, mouth, ball)
+		tongue.tip = (f.dive_move as TongueMove).tip(f, f.dive_t, mouth, ball, dt)
 	else:
 		tongue.out = false
 
@@ -230,7 +230,7 @@ func tick(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r: float
 	elif hold != Hold.NONE and throw_t < 0.0:
 		hold = Hold.NONE
 	if tongue:
-		_tick_tongue(ball)
+		_tick_tongue(dt, ball)
 	_tick_arms(dt, ball, has_ball, may_catch, catch_r, catch_h)
 	_tick_body(dt)
 

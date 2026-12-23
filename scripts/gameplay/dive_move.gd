@@ -18,9 +18,7 @@ var lays_out := true      # the whole body goes down (false: he stays on his fee
 var ends_on_catch := false   # free to move and throw as soon as he has it
 
 
-static func for_character(c: CharacterData) -> DiveMove:
-	if c.powers.has(&"tongue_grab"):
-		return TongueMove.new()
+static func for_character(_c: CharacterData) -> DiveMove:
 	return DiveMove.new()
 
 

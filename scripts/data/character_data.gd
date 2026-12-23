@@ -52,7 +52,7 @@ const BATS_NAMES := ["Right", "Left", "Switch"]
 const DIRECTION_NAMES := ["Pull", "Straightaway", "Opposite field"]
 const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 
-@export var id: StringName = &""              # file name, used for best friend / rival links
+@export var id: StringName = &""              # file name, used in relationships.json
 @export var display_name := "Player"
 ## Full name with nickname, shown on the select screen's info page
 ## ('"Dead Ball" Dooley'). Blank = the display name is the whole name.
@@ -102,10 +102,6 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export var trajectory := Trajectory.LINE
 @export var hit_direction := HitDirection.STRAIGHT
 @export var spread := Spread.NORMAL
-
-@export_group("Chemistry")
-@export var best_friend: StringName = &""     # character id; effects come later
-@export var rival: StringName = &""
 
 @export_group("Abilities")
 @export var star_swing_id: StringName = &"moonshot"
