@@ -10,6 +10,7 @@ var _take := false
 var _power := false       # power swing: hold A from the windup, let go at the swing moment
 var _charge_start := 0.0  # seconds into the windup to start holding
 var _pitch_delay := 1.0
+var _honk_after := 0.0   # Goose: seconds past the first chance to honk (INF = not this pitch)
 var _pitch_button := InputFrame.A
 var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
 var _aim_goal := Vector2.ZERO
@@ -55,6 +56,9 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PRE_PITCH:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
+				var honk := m.power_of(m.batter_char()) as HonkPower
+				if honk and honk.ready(m) and m.phase_time > MatchController.PITCH_READY_AT + HonkPower.GRACE + _honk_after:
+					held |= InputFrame.RB
 				if _use_star and m.phase_time > 0.5:
 					_use_star = false
 					if not m.star_armed:
@@ -136,6 +140,10 @@ func _on_phase(m) -> void:
 	match m.phase:
 		MatchController.Phase.PRE_PITCH:
 			_pitch_delay = rng.randf_range(0.8, 1.6)
+			_honk_after = rng.randf_range(0.2, 2.0) if rng.randf() < 0.6 else INF
+			if m.power_of(m.batter_char()) is HonkPower and rng.randf() < 0.5:
+				# he forgets himself against Goose, or there'd never be time to honk
+				_pitch_delay = MatchController.PITCH_READY_AT + HonkPower.GRACE + rng.randf_range(0.5, 2.0)
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.A, InputFrame.B][rng.randi_range(0, 3)]
 			# two in three pitches are charged, released near the sweet spot
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)

@@ -24,5 +24,6 @@ natural_positions = Array[String](["CF", "LF", "2B"])
 trajectory = 0
 hit_direction = 1
 spread = 2
+powers = Array[StringName]([&"honk"])
 model_id = "goose"
 headshot_frame = Vector2(0.68, 0.2)

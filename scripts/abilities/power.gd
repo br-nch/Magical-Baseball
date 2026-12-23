@@ -50,6 +50,11 @@ func on_pitch_over() -> void:
 	pass
 
 
+## Every tick he's at bat while the pitcher still has the ball.
+func tick_at_bat(_match) -> void:
+	pass
+
+
 func modify_hit(_hit: Dictionary) -> void:
 	pass
 
