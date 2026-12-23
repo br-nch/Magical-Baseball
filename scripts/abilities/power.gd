@@ -76,6 +76,12 @@ func modify_field_speed(speed: float, _f: Fielder) -> float:
 	return speed
 
 
+## How fast he'll cover ground with a ball he has fielded, for judging whether
+## to run it or throw it.
+func carry_speed(f: Fielder) -> float:
+	return f.speed
+
+
 ## Player-controlled movement: `want` is the velocity the stick asks for this
 ## tick, and what's returned is how he really moves (skidding, wide turns...).
 func steer(want: Vector3, _f: Fielder, _dt: float) -> Vector3:
