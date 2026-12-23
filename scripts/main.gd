@@ -122,16 +122,12 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 	_end_tutorial()
 	if match_node:
 		match_node.queue_free()
-	var picked := away != null
 	if away == null:
 		var t: Dictionary = GameModes.TEAMS[0]
 		away = RosterFactory.generic_team(t.name, t.short, t.primary, t.secondary, 11)
 	if home == null:
 		var t: Dictionary = GameModes.TEAMS[1]
-		home = RosterFactory.generic_team(t.name, t.short, t.primary, t.secondary, 22)
-	if not picked and (settings.test_chars or opts.has("testchars")):
-		RosterFactory.add_test_characters(away)
-		RosterFactory.add_test_characters(home)
+		home = RosterFactory.generic_team(t.name, t.short, t.primary, t.secondary, 22, away.ids())
 	var sources: Array[InputSource] = []
 	match mode:
 		"bots", "attract":
