@@ -17,7 +17,7 @@ class Pad extends InputSource:
 var m: MatchController
 var pads := [Pad.new(), Pad.new()]
 var pw: PitchEater
-var fails := 0
+var fails := 1   # taken back at the end of _run, so a script error can't pass
 const DT := 1.0 / 60.0
 
 
@@ -132,3 +132,4 @@ func _run() -> void:
 	m._launch_hit({"speed": 20.0, "launch": -5.0, "spray": 0.0, "quality": 0.5})
 	var r: Runner = m.runners[-1]
 	_check(absf(r.position.x) <= MatchController.BATTER_X and r.figure.body_size() == PitchEater.MAX_SIZE, "runs from the usual spot at full size")
+	fails -= 1

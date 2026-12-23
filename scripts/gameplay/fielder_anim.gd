@@ -15,10 +15,12 @@ extends RefCounted
 ##    `tongue` clip), then dropped into the glove.
 ##  - barehanded (Grok): no glove either; the left hand catches, and the
 ##    ball rides and leaves from the mouth of his launcher (hold_world()).
+##  - Sterling: out of the glove the ball goes onto his silver platter and
+##    rides there, held high, while he runs. Tags and force outs are served.
 ##  - Anyone who can't get the glove all the way to the ball (Stilts on a
 ##    grounder) has it pop up into the glove off the stilt.
 
-enum Hold { NONE, GLOVE, TRANSFER, HAND, THROWING, MAGIC, TONGUE }
+enum Hold { NONE, GLOVE, TRANSFER, HAND, THROWING, MAGIC, TONGUE, PLATTER }
 
 const LOOKAHEAD := 0.5        # s of ball flight the glove reacts to
 const STEP := 1.0 / 30.0
@@ -70,6 +72,7 @@ func reset() -> void:
 	tag_t = -1.0
 	throw_t = -1.0
 	tongue_t = -1.0
+	fig.show_platter(false)
 	fig.body_shift = Vector3.ZERO
 	fig.body_tilt = Vector2.ZERO
 	if fig.ik:
@@ -104,6 +107,8 @@ func ball_anchor() -> Vector3:
 			return fig.glove_world() if k < 0.55 else _palm()
 		Hold.HAND, Hold.THROWING:
 			return _palm()
+		Hold.PLATTER:
+			return _palm().lerp(fig.platter_world(), clampf(hold_t / 0.1, 0.0, 1.0))
 		Hold.MAGIC:
 			return _float_spot()
 		Hold.TONGUE:
@@ -163,6 +168,7 @@ func start_throw(to: Vector3) -> float:
 	throw_t = 0.0
 	if hold != Hold.MAGIC:
 		hold = Hold.THROWING
+	fig.show_platter(false)
 	if dive_t >= 0.0:
 		dive_t = maxf(dive_t, DIVE_FALL + DIVE_DOWN)   # scramble up
 	fig.face(throw_dir)
@@ -176,8 +182,18 @@ func released() -> void:
 
 
 func start_tag(at: Vector3) -> void:
+	if hold == Hold.PLATTER:
+		fig.face(at - f.position)
+		serve()
+		return
 	tag_t = 0.0
 	tag_point = at
+
+
+## Out made with the ball on the platter: he presents it with a slight bow.
+func serve() -> void:
+	if hold == Hold.PLATTER:
+		fig.play("serve", 0.15)
 
 
 ## The fielder has the ball and nothing to show: put it in the throwing hand.
@@ -188,6 +204,7 @@ func give_ball() -> void:
 
 func drop_ball() -> void:
 	hold = Hold.NONE
+	fig.show_platter(false)
 
 
 ## A dive from the button. Fielder moves him along the ground; this lays the
@@ -222,6 +239,10 @@ func tick(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r: float
 			hold = Hold.TRANSFER
 		elif hold == Hold.TRANSFER and hold_t >= transfer_len:
 			hold = Hold.HAND
+			if fig.platter_node:
+				hold = Hold.PLATTER
+				hold_t = 0.0
+				fig.show_platter(true)
 	elif hold != Hold.NONE and throw_t < 0.0:
 		hold = Hold.NONE
 	if tongue_t >= 0.0:
@@ -257,6 +278,9 @@ func _tick_arms(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r:
 		return
 	if not has_ball and f.busy() and not magic() and fig.ik:
 		_tick_stretch(ball if may_catch else null)
+		return
+	if hold == Hold.PLATTER:
+		_relax(dt, 16.0)   # arms free for the platter
 		return
 	if not has_ball and may_catch and ball and ball.state == Ball.State.LIVE:
 		_track(dt, ball, catch_r, catch_h)

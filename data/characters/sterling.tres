@@ -25,3 +25,4 @@ trajectory = 1
 hit_direction = 2
 spread = 0
 model_id = "sterling"
+powers = Array[StringName]([&"platter_run"])
