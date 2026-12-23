@@ -23,5 +23,4 @@ stamina = 8
 trajectory = 2
 hit_direction = 0
 spread = 1
-rival = &"gremlin"
 model_id = "triple_t"

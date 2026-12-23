@@ -173,6 +173,7 @@ var swing_charged := false
 var swing_power := 0.0       # 0..1 charge timing quality (charged swings)
 var bunting := false
 var star_armed := false
+var bat_mood := {"contact": 1.0, "power": 1.0}   # friends and enemies around this at-bat (Relationships.batting)
 var plate_pos := Vector3.ZERO
 var arrived := false
 var tip_t := -1.0            # time since a held foul tip left the bat (-1 = none)
@@ -387,7 +388,7 @@ func _disc(radius: float, c: Color) -> MeshInstance3D:
 
 
 func bunt_reach() -> float:
-	return BUNT_REACH * batter_char().bunt_mult()
+	return BUNT_REACH * batter_char().bunt_mult() * float(bat_mood.contact)
 
 
 ## How far from the reticle's center the ball can be and still be hit,
@@ -396,7 +397,7 @@ func swing_reach() -> float:
 	var c := batter_char()
 	if bunting:
 		return bunt_reach()
-	var reach := SWING_REACH * c.contact_mult()
+	var reach := SWING_REACH * c.contact_mult() * float(bat_mood.contact)
 	if swing_charged or charging:
 		reach *= 0.82
 	if star_armed:
@@ -467,6 +468,7 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 
 func _begin_pitch() -> void:
 	_set_phase(Phase.PRE_PITCH)
+	_read_bat_mood()
 	if loose_bat:
 		loose_bat.queue_free()
 		loose_bat = null
@@ -529,6 +531,17 @@ func _begin_pitch() -> void:
 	_show_markers(true)
 	control_ring.visible = false
 	hud.sub_label.text = ""
+
+
+## Works out what the runners and the pitcher mean to the batter.
+func _read_bat_mood() -> void:
+	var on_base: Array[CharacterData] = []
+	for idx in state.bases:
+		if idx >= 0:
+			on_base.append(teams[bat_team()].lineup[idx])
+	bat_mood = Relationships.batting(batter_char(), on_base, pitcher().character)
+	if bat_mood.contact != 1.0 or bat_mood.power != 1.0:
+		_log("bat mood: contact x%.2f power x%.2f" % [bat_mood.contact, bat_mood.power])
 
 
 ## Each human gets their own view of the pitch: the batter from behind the
@@ -772,7 +785,7 @@ func _swing(charged: bool) -> void:
 
 ## Seconds either side of perfect that still make contact.
 func _swing_window(charged: bool, star: bool) -> float:
-	var window := SWING_WINDOW * batter_char().contact_mult()
+	var window := SWING_WINDOW * batter_char().contact_mult() * float(bat_mood.contact)
 	window *= 0.75 if charged else CONTACT_WINDOW_BONUS
 	if star:
 		window *= 1.2
@@ -1049,6 +1062,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	# a half-charged power swing is only partly harder than a contact swing
 	# (and still has the power swing's smaller reach and window)
 	speed *= lerpf(c.slap_power_mult(), c.charge_power_mult() * 1.12, swing_power) if swing_charged else c.slap_power_mult()
+	speed *= float(bat_mood.power)
 	# carry: anything in the air jumps off the bat more (well-struck a bit more
 	# again), so fly balls reach the deep grass of the big park and the
 	# outfielders can play back (grounders are untouched)
@@ -1818,7 +1832,7 @@ func out_margin(r: Runner) -> float:
 	var ball_t := carry / holder.speed
 	if carry > THROW_MIN_DIST - BASE_TOUCH and not _should_run_it(b):
 		var cover := _cover_man(b, holder)
-		var flight := _flat_dist(holder.position, bp) / (THROW_SPEED * holder.character.arm_mult())
+		var flight := _flat_dist(holder.position, bp) / _throw_speed(holder, cover)
 		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.speed
 		ball_t = maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t)
 	return runner_t - ball_t
@@ -1890,14 +1904,19 @@ func _tick_pending_throw(dt: float) -> void:
 		_launch_throw(b)
 
 
+func _throw_speed(from: Fielder, to: Fielder) -> float:
+	return THROW_SPEED * from.character.arm_mult() * float(Relationships.throwing(from.character, to.character).speed)
+
+
 ## Throws to the fielder closest to covering base b, leading him to where he
 ## will be on his way to the bag when the ball gets there.
 func _launch_throw(b: int) -> void:
 	run_to_base = -1
 	var from := holder.hand_pos()
-	var spd := THROW_SPEED * holder.character.arm_mult()
 	throw_target = b
 	throw_receiver = _cover_man(b, holder)
+	var spd := _throw_speed(holder, throw_receiver)
+	var mood := Relationships.throwing(holder.character, throw_receiver.character)
 	var bp := base_pos(b)
 	var aim := bp
 	if throw_receiver:
@@ -1910,9 +1929,9 @@ func _launch_throw(b: int) -> void:
 			aim = rp + to_base.normalized() * minf(left, throw_receiver.speed * t_arrive) if left > 0.0 else rp
 	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
 	# a little scatter on every throw, and now and then a wild one (Sure Hands)
-	var miss := holder.character.throw_scatter()
+	var miss := holder.character.throw_scatter() * float(mood.scatter)
 	var long_throw := clampf(_flat_dist(from, to) / 40.0, 0.0, 1.0)
-	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6:
+	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6 * float(mood.error):
 		miss = rng.randf_range(2.5, 4.5)
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
 	var miss_dir := rng.randf() * TAU
