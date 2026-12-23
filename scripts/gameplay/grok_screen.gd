@@ -73,14 +73,14 @@ static func on(fig: PlayerFigure) -> GrokScreen:
 func show_thinking(step: int) -> void:
 	var dots := step % 4
 	_show("think%d" % dots, func(img: Image) -> void:
-		_stamp(img, EYE_UP, 11, 8, 1)
-		_stamp(img, EYE_UP, 43, 8, 1)
+		_stamp(img, EYE_UP, 6, 7, 2)
+		_stamp(img, EYE_UP, 38, 7, 2)
 		for i in 3:
 			var x := 16 + i * 13
 			if i < dots:
-				img.fill_rect(Rect2i(x * CELL, 28 * CELL, 6 * CELL, 6 * CELL), INK)
+				img.fill_rect(Rect2i(x * CELL, 29 * CELL, 7 * CELL, 7 * CELL), INK)
 			else:
-				img.fill_rect(Rect2i((x + 2) * CELL, 30 * CELL, 2 * CELL, 2 * CELL), INK))
+				img.fill_rect(Rect2i((x + 2) * CELL, 31 * CELL, 3 * CELL, 3 * CELL), INK))
 
 
 func show_no() -> void:
@@ -107,6 +107,7 @@ func _show(key: String, draw: Callable) -> void:
 		for y in ROWS:
 			for x in img.get_width():
 				_gap(img, x, y * CELL + CELL - 1)
+		img.generate_mipmaps()   # clean from across the plate too
 		_cache[key] = ImageTexture.create_from_image(img)
 	_mat.albedo_texture = _cache[key]
 	if _mat.emission_enabled:

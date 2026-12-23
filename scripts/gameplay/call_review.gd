@@ -41,6 +41,7 @@ static func ruling(was_strike_: bool, balls: int, strikes: int) -> String:
 
 func _ready() -> void:
 	m._pause_result(INF)   # the game waits here until the thread is done
+	m.hud.flash("", Color.WHITE, 0.0)
 	# whoever the call hurts does the asking
 	var asker := m.pitcher().character
 	if was_strike:
