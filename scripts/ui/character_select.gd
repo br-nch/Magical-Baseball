@@ -310,7 +310,7 @@ class View extends Control:
 				draw_texture_rect(shot, Rect2(p + Vector2(2, 0), Vector2(tile.x - 4, tile.x - 4)), false)
 			# name band along the bottom
 			draw_rect(Rect2(p + Vector2(0, tile.y - 22), Vector2(tile.x, 22)), Color(MenuStyle.INK, 0.85))
-			var name_col := MenuStyle.DIM if c.placeholder else MenuStyle.CHALK
+			var name_col := MenuStyle.CHALK
 			var label := c.display_name.to_upper()
 			var fs := 13
 			while fs > 9 and MenuStyle.text_width(label, fs, nf) > tile.x - 8:

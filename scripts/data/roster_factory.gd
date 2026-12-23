@@ -15,7 +15,6 @@ const POSITION_WANTS := [
 	["LF", {"speed": 1.0, "reach": 1.0, "glove": 1.0}],
 	["1B", {"reach": 2.0, "glove": 1.0, "sure_hands": 1.0}],
 ]
-const TEST_IDS := {"CF": &"sonnet", "1B": &"stilts", "2B": &"gremlin", "LF": &"triple_t", "SS": &"tratchuar", "P": &"butterfingers", "RF": &"entity", "3B": &"seamus", "C": &"occasius"}
 
 
 ## Nine ids in batting order. positions (code -> batting index) comes from the
@@ -88,21 +87,13 @@ static func fit_score(lineup: Array[CharacterData], positions: Dictionary) -> fl
 	return score
 
 
-## Nine random characters (placeholders first unless the pool runs out),
-## for the attract game and quick starts.
-static func generic_team(team_name: String, short: String, primary: Color, secondary: Color, seed_value: int) -> TeamData:
+## Nine random characters, for the attract game and quick starts. The same
+## seed gives the same nine. Pass the other team's ids as exclude so nobody
+## plays for both sides.
+static func generic_team(team_name: String, short: String, primary: Color, secondary: Color, seed_value: int, exclude: Array[StringName] = []) -> TeamData:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var pool: Array[StringName] = []
-	for c in CharacterDB.all():
-		if c.placeholder:
-			pool.append(c.id)
-	var ids: Array[StringName] = []
-	while ids.size() < 9 and not pool.is_empty():
-		ids.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	if ids.size() < 9:
-		ids.append_array(random_ids(rng, 9 - ids.size(), ids))
-	return team_from_ids(team_name, short, primary, secondary, ids)
+	return team_from_ids(team_name, short, primary, secondary, random_ids(rng, 9, exclude))
 
 
 ## Random nine from the whole roster (the CPU's pick on character select).
@@ -115,11 +106,3 @@ static func random_ids(rng: RandomNumberGenerator, count := 9, exclude: Array[St
 	while ids.size() < count and not pool.is_empty():
 		ids.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return ids
-
-
-## The art pipeline's finished characters, swapped into a team for trying them out.
-static func add_test_characters(t: TeamData) -> void:
-	for pos in TEST_IDS:
-		var c := CharacterDB.instance(TEST_IDS[pos])
-		if c and t.positions.has(pos):
-			t.lineup[t.positions[pos]] = c

@@ -143,6 +143,19 @@ func retarget(src: Dictionary) -> Dictionary:
 				var f: Vector3 = p["foot" + side]
 				f.x *= 1.3
 				p["foot" + side] = f
+		"blobber":
+			for side: String in ["L", "R"]:
+				var h: Vector3 = p["hand" + side]
+				if h.y < 0.1:
+					h.y -= 0.20 * maxf(1 - pow(h.x / 0.55, 2), 0)
+				h.x *= 1.12
+				h.z -= 0.34
+				p["hand" + side] = h
+				var f: Vector3 = p["foot" + side]
+				f.x *= 1.25
+				p["foot" + side] = f
+		"goose":
+			return _goose(p)
 		"tratchuar":
 			for side: String in ["L", "R"]:
 				var h: Vector3 = p["hand" + side]
@@ -179,6 +192,34 @@ func retarget(src: Dictionary) -> Dictionary:
 			for side: String in ["L", "R"]:
 				p["hand" + side] += Vector3(0, 0, STILT)
 				p["foot" + side] += Vector3(0, 0, STILT)
+	return p
+
+
+## Hands and feet onto the wings and short legs (goose.py retarget()).
+func _goose(p: Dictionary) -> Dictionary:
+	const REACH := 0.55  # wing reach over the player's arm reach
+	const STEP := 0.45   # leg length over the player's
+	var reach := func(h: Vector3) -> Vector3:
+		return Vector3(0, -0.02, 0.43) + (h - Vector3(0, 0, 0.955)) * REACH
+	var left: Vector3 = p["handL"]
+	var right: Vector3 = p["handR"]
+	if (left - right).length() < 0.16:  # both on the bat: keep the grip
+		var middle := (left + right) / 2
+		var moved: Vector3 = reach.call(middle)
+		p["handL"] = moved + (left - middle) * REACH
+		p["handR"] = moved + (right - middle) * REACH
+	else:
+		for side: String in ["L", "R"]:
+			var s := 1.0 if side == "L" else -1.0
+			var h: Vector3 = p["hand" + side]
+			# a hand hanging low at the side folds its wing back along the body
+			var rest := clampf((0.82 - h.z) / 0.14, 0, 1) * clampf((h.y + 0.28) / 0.14, 0, 1)
+			p["hand" + side] = (reach.call(h) as Vector3).lerp(Vector3(s * 0.165, 0.17, 0.33), rest)
+			p["elbow" + side] = (p["elbow" + side] as Vector3).lerp(Vector3(s, 0.2, 0.6), rest)
+	for side: String in ["L", "R"]:
+		var f: Vector3 = p["foot" + side]
+		p["foot" + side] = Vector3(f.x * 0.5, f.y * STEP, 0.045 + (f.z - 0.10) * STEP)
+	p["off"] = p["off"] * STEP
 	return p
 
 

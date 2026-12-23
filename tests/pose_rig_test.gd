@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the runtime pose solver against the clips the art pipeline baked:
 ## godot --headless --path . -s res://tests/pose_rig_test.gd
 
-const MODELS := ["player", "butterfingers", "stilts", "gremlin", "entity", "triple_t", "tratchuar", "hedgehog", "grok"]
+const MODELS := ["player", "butterfingers", "stilts", "gremlin", "entity", "triple_t", "tratchuar", "hedgehog", "grok", "blobber", "goose", "sterling"]
 
 
 func _init() -> void:
@@ -22,6 +22,8 @@ func _init() -> void:
 				if theirs.track_get_type(t) != Animation.TYPE_ROTATION_3D:
 					continue
 				var path := theirs.track_get_path(t)
+				if not PoseRig.SOLVED.has(String(path).get_slice(":", 1)):
+					continue   # extras the solver leaves alone, like Goose's bill
 				var mt := mine.find_track(path, Animation.TYPE_ROTATION_3D)
 				if mt < 0:
 					continue
