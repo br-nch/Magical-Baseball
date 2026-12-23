@@ -53,6 +53,8 @@ static func special_pitch_name(id: StringName) -> String:
 	return special_pitch(id).name
 
 
+## A new power with nothing remembered yet. During a game ask
+## MatchController.power_of instead, which keeps one per character.
 static func create_power(id: StringName) -> Power:
 	match id:
 		&"":

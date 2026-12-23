@@ -59,7 +59,7 @@ Every character is one file in `data/characters/<id>.tres` (open it in the Godot
   - Arm: Arm (throw speed)
   - Pitching: Velocity (every pitch, the fastball most), Control (how much a pitch bends in flight), Stamina. These three also show as their own stars on the select screen's pitching page. Changeup is a hidden pitch quirk players discover.
 - Profile (the select screen's info page): bats Right / Left / Switch (switch hitters take the side opposite the pitcher's arm), throws, hit height (ground ball / line drive / fly ball), hit direction (pull / straightaway / opposite field) and spread (tight / normal / spray).
-- Abilities: star swing, special pitch and `powers` (a list; see `AbilityDB`).
+- Abilities: star swing, special pitch and `powers` (a list, only the first is used so far; see `AbilityDB`). A power is a script extending `Power` (`scripts/abilities/power.gd`, which lists every hook: batting, pitching, running, fielding). The match keeps one per character for the whole game (`MatchController.power_of`), so a power can remember things in plain variables.
 
 Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
 
