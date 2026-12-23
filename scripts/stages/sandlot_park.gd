@@ -16,11 +16,11 @@ var donut_hole := 0.0
 var donut_bonus := 0
 var _spots := {}
 ## Game-side share of the art spots where outfielders stand. The art file places
-## them for looks. In the small park (40/58/50 m) they play back at about 86% of
-## the fence (CF ~50 m), so liners drop in front, and run a bit slower
-## (outfield_range). 40 three-inning bot games: BABIP .34, 2.2 HR, 4 runs a game.
+## them for looks. In the small park (40/58/50 m) they play back at about 80% of
+## the fence (CF ~47 m) and run a touch faster than the infielders
+## (outfield_range). 40 three-inning bot games: BABIP .35, 2.3 HR, 3.8 runs a game.
 ## The json may override either.
-var outfield_depth := 1.12
+var outfield_depth := 1.05
 ## The rise in right-center (h = height * (1 - d*d)^2 inside an ellipse).
 var hill_height := 0.0
 var hill_center := Vector2.ZERO
@@ -90,7 +90,7 @@ func _load_data() -> void:
 		left.reverse()
 		for q in left:
 			play_area.append(Vector2(q[0], q[1]))
-	outfield_range = 0.8
+	outfield_range = 1.1
 	outfield_depth = float(d.get("outfield_depth", outfield_depth))
 	outfield_range = float(d.get("outfield_range", outfield_range))
 	var sp: Dictionary = d.get("fielder_spots_xz", {})
