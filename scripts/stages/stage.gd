@@ -156,7 +156,7 @@ func ground_height(_x: float, _z: float) -> float:
 	return 0.0
 
 
-## The pitcher's mound, for standing on (the ball ignores it): a flat top
+## The pitcher's mound, for players and the ball alike: a flat top
 ## out to mound_flat metres from the rubber, sloping to the field at mound_edge.
 var mound_top := 0.26
 var mound_flat := 1.2
@@ -172,16 +172,17 @@ func mound_height(x: float, z: float) -> float:
 	return mound_top * (mound_edge - d) / (mound_edge - mound_flat)
 
 
-## Where a player's feet go: the terrain plus the mound.
+## The surface players stand on and the ball bounces and rolls on: the
+## terrain plus the mound.
 func stand_height(x: float, z: float) -> float:
 	return ground_height(x, z) + mound_height(x, z)
 
 
-## Slope of the terrain: (dh/dx, dh/dz).
+## Slope of that surface: (dh/dx, dh/dz).
 func ground_gradient(x: float, z: float) -> Vector2:
 	var e := 0.05
-	return Vector2(ground_height(x + e, z) - ground_height(x - e, z),
-		ground_height(x, z + e) - ground_height(x, z - e)) / (2.0 * e)
+	return Vector2(stand_height(x + e, z) - stand_height(x - e, z),
+		stand_height(x, z + e) - stand_height(x, z - e)) / (2.0 * e)
 
 
 func ground_normal(x: float, z: float) -> Vector3:

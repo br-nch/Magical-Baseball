@@ -38,6 +38,7 @@ const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centr
 const AIM_FROM_Y := 0.6         # plate height per metre back from the rubber
 const PITCH_SCATTER := 0.07     # metres: pitches only go roughly where you mean
 const WINDUP_TIME := 0.6
+const DIRT_HOP := 0.35           # how much of its drop a pitch in the dirt keeps coming back up
 const PITCH_RELEASE_AT := 0.97   # in the "pitch" animation
 const SWING_CONTACT_AT := 0.30   # in the "swing" animation
 const CATCH_RADIUS := 1.1
@@ -920,6 +921,18 @@ func _release_pitch() -> void:
 	_set_phase(Phase.PITCH_FLIGHT)
 
 
+## Where the pitch is headed at the plate, before the ground gets in the way
+## (can be below it). Balls and strikes are called on this.
+func pitch_heading() -> Vector2:
+	return aim + break_off
+
+
+## Where the ball actually crosses the plate: a pitch in the dirt hops up.
+func pitch_crossing() -> Vector2:
+	var p := _pitch_position(float(pitch.duration))
+	return Vector2(p.x, p.y)
+
+
 func _pitch_position(t: float) -> Vector3:
 	var dur: float = pitch.duration
 	var s := t / dur
@@ -929,6 +942,10 @@ func _pitch_position(t: float) -> Vector3:
 		p.y += float(pitch.arc) * 4.0 * s * (1.0 - s)
 		if float(pitch.wobble_amp) > 0.0:
 			p.x += sin(s * TAU * float(pitch.wobble_freq)) * float(pitch.wobble_amp) * sin(PI * s)
+	# a pitch steered into the dirt skips off it instead of going through
+	var floor_y := stage.stand_height(p.x, p.z) + Ball.RADIUS
+	if p.y < floor_y:
+		p.y = floor_y + (floor_y - p.y) * DIRT_HOP
 	return p
 
 
@@ -940,10 +957,12 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		break_off = (break_off + break_vel * dt).limit_length(0.9)
 	_batter_controls(dt, bat_in, true)
 	ball.position = _pitch_position(minf(pitch_t, dur + 0.12))
+	ball.spin_pitch(pitch.kind, break_vel, float(pitch.wobble_amp) > 0.0)
 	_drive_batter_anim()
 	if not arrived and pitch_t >= dur:
 		arrived = true
-		plate_pos = Vector3(aim.x + break_off.x, aim.y + break_off.y, 0.0)
+		var cross := pitch_crossing()
+		plate_pos = Vector3(cross.x, cross.y, 0.0)
 	if arrived and pitch_t >= dur + 0.035:
 		_resolve_pitch()
 
@@ -952,7 +971,7 @@ func _resolve_pitch() -> void:
 	if batter_anim:
 		batter_anim.hold(null)
 	var b2 := Vector2(plate_pos.x, plate_pos.y)
-	var strike_zone := in_zone(b2)
+	var strike_zone := in_zone(pitch_heading())   # hopping up into the zone off the dirt is no strike
 	_log("PLATE x=%.2f y=%.2f zone=%s aim=%.2f,%.2f" % [b2.x, b2.y, "in" if strike_zone else "out", aim.x, aim.y])
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
@@ -985,7 +1004,8 @@ func _resolve_pitch() -> void:
 		_strike("STRIKE")
 	else:
 		_ball()
-	_show_call(b2, strike_zone)
+	# a pitch in the dirt is marked down where it hit, not at the top of its hop
+	_show_call(Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS))), strike_zone)
 
 
 ## After a taken pitch the zone comes back with a dot where the ball crossed
