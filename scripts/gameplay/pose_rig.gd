@@ -111,6 +111,14 @@ static func _delta(rest_dir: Vector3, rest_hint: Vector3, new_dir: Vector3, new_
 	return _frame(new_dir, new_hint) * _frame(rest_dir, rest_hint).inverse()
 
 
+## R turned the shortest way so that a bone it carries along rest_dir points
+## along new_dir. Limbs only ever swing at the joint, never roll. (Rolling them
+## to face the elbow or knee pole spun them half a turn, twisting the skin,
+## whenever they passed the pole.)
+static func _swing(R: Basis, rest_dir: Vector3, new_dir: Vector3) -> Basis:
+	return Basis(Quaternion((R * rest_dir).normalized(), new_dir.normalized())) * R
+
+
 static func _two_bone(start: Vector3, target: Vector3, a: float, b: float, pole: Vector3) -> Array:
 	var d := target - start
 	var dist := clampf(d.length(), absf(a - b) + 1e-3, a + b - 1e-3)
@@ -266,8 +274,8 @@ func solve(p: Dictionary) -> Array:
 	place.call("head")
 	R["head"] = rot(p["head"])
 	for side: String in ["L", "R"]:
-		for limb in [["upper_arm.", "forearm.", "hand.", "hand", "elbow", Vector3(0, 1, 0)],
-				["thigh.", "shin.", "foot.", "foot", "knee", Vector3(0, -1, 0)]]:
+		for limb in [["upper_arm.", "forearm.", "hand.", "hand", "elbow"],
+				["thigh.", "shin.", "foot.", "foot", "knee"]]:
 			var up: String = limb[0] + side
 			var low: String = limb[1] + side
 			var end: String = limb[2] + side
@@ -276,9 +284,9 @@ func solve(p: Dictionary) -> Array:
 			var a: Vector3 = head[low] - head[up]
 			var b: Vector3 = head[end] - head[low]
 			var mt := _two_bone(H[up], p[limb[3] + side], a.length(), b.length(), pole)
-			R[up] = _delta(a, limb[5], mt[0] - H[up], pole)
+			R[up] = _swing(R[parent[up]], a, mt[0] - H[up])
 			H[low] = mt[0]
-			R[low] = _delta(b, limb[5], mt[1] - mt[0], pole)
+			R[low] = _swing(R[up], b, mt[1] - mt[0])
 			H[end] = mt[1]
 		var hand := "hand." + side
 		var rest_dir: Vector3 = tail_hand[side] - head[hand]
