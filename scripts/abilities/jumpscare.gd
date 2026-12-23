@@ -16,6 +16,7 @@ const NEAR_BASE := 2.7
 const GAP := 1.4               # m behind the runner: just out of tagging reach
 const STARTLE := 0.9           # s the runner is frozen once play resumes
 const PILE_UP := 8.0           # m: runners this close behind him freeze too, or they'd run past him and be out
+const CPU_SURE_OUT := 0.3     # s: the CPU saves the star if a throw beats some runner by this much
 
 var prey: Runner               # who he last appeared behind (the CPU chases him)
 
@@ -92,7 +93,7 @@ func on_fielder_reset(_f: Fielder) -> void:
 	prey = null
 
 
-## The CPU spends the star when no throw or run would get anybody, then goes
+## The CPU spends the star when no throw or run is sure to get anybody, then goes
 ## after the runner he scared for as long as he can still be caught.
 func cpu_with_ball(f: Fielder, m, input: InputFrame) -> int:
 	if prey and prey.live() and not _near_base(prey, m) and m._flat_dist(prey.position, f.position) < GAP * 2.0:
@@ -101,10 +102,9 @@ func cpu_with_ball(f: Fielder, m, input: InputFrame) -> int:
 		return 0
 	if prey or m.state.stars[m.fld_team()] <= 0:
 		return 0   # once a play is enough
-	var r := find_prey(m)
-	if r == null or (r.heading < 2 and m.state.outs < 2):
+	if find_prey(m) == null:
 		return 0
 	for o: Runner in m.runners:
-		if m.out_margin(o) >= 0.0:
+		if m.out_margin(o) >= CPU_SURE_OUT:
 			return 0
 	return InputFrame.RB
