@@ -112,6 +112,7 @@ var ball_on_bat := false
 var loose_bat: Node3D             # the bat dropped on the way to first
 var zone_node: Node3D
 var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
+var _reticle_on := false           # the reticle is up for this pitch (hidden while bunting)
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
 var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the plate
 ## Swing reticle: the dashed circle is the real contact reach, the dot in the
@@ -122,15 +123,20 @@ const SWING_WINDOW := 0.08        # seconds either side of perfect, before Conta
 const AIR_CARRY := 0.17          # extra exit speed for any ball in the air, so flies reach the deep grass
 const CARRY := 0.04              # more on top for a perfect one
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
-## Bunting: hold B and the dashed circle becomes the bunt's reach (bigger than
-## a swing's, there's no timing). Where the ball meets it decides the bunt:
+## Bunting: hold B and the swing reticle goes away; the bat itself is the aim,
+## its sweet spot always drawn at `cursor` (BatterAnimator). The bunt's reach
+## is a circle around that, never shown (bigger than a swing's, there's no
+## timing). Where the ball meets the bat decides the bunt:
 ## left / right of centre steers it down the third / first base line (the
 ## outer edge goes foul), under the ball pops it up, over the ball chops it
 ## into the dirt, and dead centre is a soft roller that stays near the plate.
 const BUNT_REACH := 0.32
 const BUNT_POP := 0.45             # this far above centre (fraction of the reach) pops it up
 const BUNT_CHOP := 0.5             # this far below centre chops it
-const BUNT_SPRAY := 52.0           # degrees off centre at the ring's edge (fair is 45)
+const BUNT_SPRAY := 52.0           # degrees off centre at the edge of the reach (fair is 45)
+const BUNT_AIM_X := 0.45           # the bat covers this far either side of the plate's middle
+const BUNT_AIM_LOW := 0.05         # and from this far under the strike zone
+const BUNT_AIM_HIGH := 0.2         # to this far over it
 const BUNT_CHARGE_TO := 0.5        # third baseman charges to this far from home (fraction of a base path)
 ## Foul tips: contact out on the rim of the reach is sometimes only a nick that
 ## goes sharp and straight back. Caught by the catcher it's a strike (and can be
@@ -436,7 +442,8 @@ func _start_half_inning() -> void:
 
 func _show_markers(on: bool) -> void:
 	zone_node.visible = on
-	cursor_ring.visible = on
+	_reticle_on = on
+	cursor_ring.visible = on and not bunting
 	aim_ring.visible = false   # no aiming reticle: the pitcher's spot on the mound sets the location
 
 
@@ -705,6 +712,9 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 		return
 	cursor = (cursor + bat_in.stick * CURSOR_SPEED * dt).clamp(Vector2(-0.75, zone_min.y - 0.4), Vector2(0.75, zone_max.y + 0.45))
 	bunting = bat_in.is_held(InputFrame.B) and not charging
+	if bunting:
+		# only as far as the bat really goes: with no circle, the bat has to show the aim
+		cursor = cursor.clamp(Vector2(-BUNT_AIM_X, zone_min.y - BUNT_AIM_LOW), Vector2(BUNT_AIM_X, zone_max.y + BUNT_AIM_HIGH))
 	if bat_in.just(InputFrame.RB):
 		_use_power(batter_char())
 	if not in_flight and bat_in.just(InputFrame.Y):
@@ -1102,8 +1112,8 @@ func _contact_bunt(b2: Vector2) -> void:
 	_launch_hit(hit)
 
 
-## How a bunt comes off the bat. off = where the ball met the bunt ring,
-## relative to its centre (metres); skill = CharacterData.bunt_mult();
+## How a bunt comes off the bat. off = where the ball met the bat,
+## relative to the sweet spot (metres); skill = CharacterData.bunt_mult();
 ## pace = pitch speed in m/s (harder pitches deaden less).
 static func bunt_result(off: Vector2, reach: float, skill: float, pace: float, r: RandomNumberGenerator) -> Dictionary:
 	var o := off / reach
@@ -1126,7 +1136,7 @@ static func bunt_result(off: Vector2, reach: float, skill: float, pace: float, r
 		launch = lerpf(-14.0, -32.0, u)
 		speed = lerpf(6.5, 9.5, u) * hard
 	else:
-		# a real bunt: soft off the centre of the ring, firmer off the edges
+		# a real bunt: soft off the sweet spot, firmer further out
 		launch = -3.0 + o.y * 10.0 + r.randf_range(-3.0, 3.0)
 		speed = (6.0 + 2.6 * o.length_squared()) * hard * lerpf(1.08, 0.92, good) + r.randf_range(-0.4, 0.4)
 	return {"speed": speed, "launch": launch, "spray": spray, "quality": 0.3, "kind": kind}
@@ -2207,7 +2217,8 @@ func _update_visuals() -> void:
 	var holding := charging
 	var reach := swing_reach() if phase != Phase.INTRO else SWING_REACH
 	cursor_ring.scale = Vector3.ONE * reach
-	sweet_spot.visible = not bunting
+	# no circle on a bunt; the first tick of a pitch waits to see if B is still held
+	cursor_ring.visible = _reticle_on and not bunting and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
 	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], reach)
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:

@@ -171,7 +171,10 @@ func retarget(src: Dictionary) -> Dictionary:
 					h.y -= 0.07
 				p["hand" + side] = h
 			var g: Vector3 = p["gripR"]
-			if g.y < -0.9 and absf(g.x) < 0.1:  # hands at rest: hold the wand upright
+			# squared to bunt (one hand above the other on the handle): wand level
+			var apart: Vector3 = (p["handR"] as Vector3) - (p["handL"] as Vector3)
+			var two_handed := apart.length() < 0.16 and apart.normalized().dot(g.normalized()) > 0.9
+			if g.y < -0.9 and absf(g.x) < 0.1 and not two_handed:  # hands at rest: hold the wand upright
 				p["gripR"] = Vector3(-0.30, -0.40, 0.87)
 				p["fistR"] = Vector3(0, -1, 0)
 		"triple_t":

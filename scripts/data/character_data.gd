@@ -63,7 +63,7 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export_range(1, 10) var slap_power := 5      # exit speed on a normal swing
 @export_range(1, 10) var charge_power := 5    # exit speed on a charged swing
 @export_range(1, 10) var contact := 5         # timing window and swing ring size
-@export_range(1, 10) var bunting := 5         # bunt ring size (folds into the Contact rating)
+@export_range(1, 10) var bunting := 5         # bunt reach (folds into the Contact rating)
 
 @export_group("Pitching")
 @export_range(1, 10) var velocity := 5        # speed of every pitch, the fastball most of all
