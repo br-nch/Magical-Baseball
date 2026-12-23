@@ -75,6 +75,11 @@ func cpu_uses_at_bat(_match, _would_take: bool, _looks_strike: bool, _rng: Rando
 	return false
 
 
+## Every tick he's at bat while the pitcher still has the ball.
+func tick_at_bat(_match) -> void:
+	pass
+
+
 func modify_hit(_hit: Dictionary) -> void:
 	pass
 

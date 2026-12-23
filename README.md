@@ -20,7 +20,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | B | hold to bunt | tap: changeup. Hold: the same shrinking ring as A; let go when it's smallest for a slower changeup that fades more (the batter can't tell A from B by the ring) | throw to first | all runners back |
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
-| RB | power (Blobber eats the pitch) | power | power | |
+| RB | power | power | power | |
 | LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
@@ -69,7 +69,7 @@ Grok, the robot, has a ball launcher for a right forearm and one real hand. Her 
 
 **Relationships** are pairs of character ids in `data/relationships.json`, under `friends` or `enemies` (list a pair once, it goes both ways; anyone unlisted is neutral). A friend on base makes the batter better (bigger swing ring and timing window, harder hits), an enemy on base makes them worse, and an enemy on the mound is a bonus of its own. Runners count as one mood: whichever kind there are more of. In the field, throws to a friend are faster and straighter, throws to an enemy slower and wilder. The numbers are the tables at the top of `scripts/data/relationships.gd`; `--log` prints the batter's mood. `tests/relationship_test.gd` checks the file and the effects.
 
-The roster is exactly eighteen, two teams of nine, so a full draft uses everybody. Goose plays with ordinary stats for now. Sterling runs three times as fast once the ball is on his platter (`PlatterRun`), but has one of the worst arms in the game.
+The roster is exactly eighteen, two teams of nine, so a full draft uses everybody. Goose can honk at bat (`HonkPower`, RB): once the pitcher has had three seconds to throw, a honk makes him throw at once, whatever he was charging as far as it had got, or a plain control pitch if he wasn't. Sterling runs three times as fast once the ball is on his platter (`PlatterRun`), but has one of the worst arms in the game.
 
 Blobber eats pitches (`PitchEater`): RB at bat, before the pitch (press again to change his mind) or while it is in the air, and he swallows it wherever it goes. It always counts as a strike, so with two strikes he is out, but he grows each time and stays that size all game, at the plate, on the bases and in the field. His strike zone grows with him and his bat grows faster. Bigger also means he covers a bit more in the field; his running speed never changes. The numbers are at the top of `scripts/abilities/pitch_eater.gd`. The balls he has eaten float in his belly. His bat is part of his model (`ModelDB.BODY_BATS`), so he never holds or tosses one.
 
