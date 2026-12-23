@@ -54,6 +54,7 @@ const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const THROW_MIN_DIST := 2.5   # closer to the base than this, the fielder runs instead of throwing
 const ON_BASE := 0.35
+const CARRY_EDGE := 0.25       # s a CPU fielder who is fast with the ball gives up to run it rather than throw
 const THROW_SPEED := 20.5
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
@@ -196,6 +197,7 @@ var tip_to := Vector3.ZERO
 var controlled: Fielder
 var holder: Fielder
 var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
+var pull_wait: Array[Fielder] = []   # pull-catch fielders the ball was hit right next to: no pull until it has left their range
 var throw_target := -1
 var throw_receiver: Fielder
 var pending_throw := -1        # base the holder is winding up to throw to
@@ -1317,6 +1319,10 @@ func _begin_play() -> void:
 	fair_locked = false
 	ball_touched = false
 	pulled_by = null
+	pull_wait.clear()
+	for f in fielders:
+		if _in_pull_range(f):
+			pull_wait.append(f)
 	ball.allow_exit = true
 	runs_this_play = 0
 	idle_time = 0.0
@@ -1418,6 +1424,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				_foul_ball()
 				return
 	elif holder:
+		holder.carry_time += dt
 		ball.position = holder.hand_pos()
 	# 2. fielders
 	_refresh_path()
@@ -1681,16 +1688,18 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 
 
 ## Pull catches (CharacterData.pull_catch_range): a ball passing near him is
-## drawn into his hand instead of needing to reach the glove radius.
+## drawn into his hand instead of needing to reach the glove radius. It has to
+## come to him: a catcher doesn't pull in a hit on its way off the bat.
 func _pull_toward(f: Fielder, reach: float) -> bool:
-	var range := f.character.pull_catch_range
-	if range <= 0.0:
+	if not _in_pull_range(f):
+		pull_wait.erase(f)
 		return false
-	if ball_touched and throw_receiver != f:
+	if ball_touched:
+		if throw_receiver != f:
+			return false
+	elif f in pull_wait:
 		return false
-	var d := _flat_dist(ball.position, f.position)
-	# reaches up for flies as well as out for grounders
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
+	if _flat_dist(ball.position, f.position) < reach:
 		return false
 	if pulled_by != f:
 		pulled_by = f
@@ -1699,6 +1708,13 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
 	return true
+
+
+func _in_pull_range(f: Fielder) -> bool:
+	var range := f.character.pull_catch_range
+	# reaches up for flies as well as out for grounders
+	return range > 0.0 and _flat_dist(ball.position, f.position) <= range \
+			and ball.position.y - f.position.y <= f.character.catch_height(CATCH_HEIGHT) + range * 0.6
 
 
 func _on_catch(f: Fielder) -> void:
@@ -1716,6 +1732,7 @@ func _on_catch(f: Fielder) -> void:
 	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
 	transfer_time = maxf(transfer_time, f.recover_left())   # after a dive he has to get up first
+	f.carry_time = -transfer_time
 	f.anim.on_catch(ball.position, transfer_time, f.last_speed > 2.0)
 	pulled_by = null
 	if f.power:
@@ -1898,13 +1915,34 @@ func out_margin(r: Runner) -> float:
 	var bp := base_pos(b)
 	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1)
 	var carry := maxf(0.0, _flat_dist(holder.position, bp) - BASE_TOUCH)
-	var ball_t := carry / holder.run_speed()
+	var run_t := _carry_time_to(b)
+	var ball_t := run_t
 	if carry > THROW_MIN_DIST - BASE_TOUCH and not _should_run_it(b):
 		var cover := _cover_man(b, holder)
 		var flight := _flat_dist(holder.position, bp) / _throw_speed(holder, cover)
 		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.run_speed()
 		ball_t = maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t)
+		if holder.carry_speed() > holder.speed:
+			ball_t = minf(ball_t, run_t)
 	return runner_t - ball_t
+
+
+## Seconds the ball holder needs to run the ball to base b himself.
+func _carry_time_to(b: int) -> float:
+	var d := maxf(0.0, _flat_dist(holder.position, base_pos(b)) - BASE_TOUCH)
+	return d / holder.run_speed() if holder.carry_speed() <= holder.speed else maxf(transfer_time, 0.0) + d / holder.carry_speed()
+
+
+## Should the CPU run it to base b instead of throwing? Only for someone faster
+## with the ball than without (Sterling): when he's about as quick as his own
+## throw, which can also miss.
+func better_to_carry(b: int) -> bool:
+	if holder == null or holder.carry_speed() <= holder.speed:
+		return false
+	var cover := _cover_man(b, holder)
+	var flight := _flat_dist(holder.position, base_pos(b)) / _throw_speed(holder, cover)
+	var cover_t := maxf(0.0, _flat_dist(cover.position, base_pos(b)) - BASE_TOUCH) / cover.run_speed()
+	return _carry_time_to(b) < maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t) + CARRY_EDGE
 
 
 ## Where the CPU sends the ball: the furthest-along runner it can still get,
@@ -1938,7 +1976,7 @@ func _cover_man(b: int, skip: Fielder = null) -> Fielder:
 	for f in fielders:
 		if f == skip:
 			continue
-		var t := maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.run_speed()
+		var t := _carry_time_to(b) if f == holder else maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.run_speed()
 		if t < best_t:
 			best_t = t
 			best = f
@@ -2068,6 +2106,7 @@ func _check_outs() -> void:
 			if not r.live():
 				continue
 			if r.forced and r.start_base + 1 == b and r.base_from < b:
+				holder.anim.serve()
 				_make_out(r, "FORCE OUT!", true)
 				if phase != Phase.IN_PLAY:
 					return
