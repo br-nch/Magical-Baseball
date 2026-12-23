@@ -8,11 +8,11 @@ extends SkeletonModifier3D
 const THRUST := 0.09     # s to throw the neck out
 const HOLD_TO := 0.55
 const DONE := 0.85
-const NECK_LEAN := 52.0  # degrees along REACH
-## The neck goes out over the plate as well as at the pitcher (+X), or the bat
+const NECK_LEAN := 40.0  # degrees along REACH
+## The neck goes out over the plate more than at the pitcher (+X), or the bat
 ## would hide the whole thing from the camera behind the plate.
-const REACH := Vector3(0.6, 0.0, 0.8)
-const FACE_YAW := 72.0   # degrees the head turns toward the pitcher (90 = square at him)
+const REACH := Vector3(0.2, 0.0, 0.98)
+const FACE_YAW := 52.0   # degrees the head turns toward the pitcher (90 = square at him); less shows the open beak
 const CHEST_LEAN := 16.0
 const BEAK_OPEN := 48.0
 const HOP := 0.16        # metres
