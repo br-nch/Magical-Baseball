@@ -77,6 +77,10 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PITCH_FLIGHT:
 			if batting and not _decided and m.pitch_t >= float(m.pitch.duration) * DECIDE_AT:
 				_decide(m)
+				var pw: Power = m.power_of(m.batter_char())
+				if pw and pw.cpu_uses_at_bat(m, _take, m.in_zone(m.pitch_heading()), rng):
+					_take = true
+					held |= InputFrame.RB
 			if batting:
 				var goal: Vector2 = m.pitch_crossing() + _cursor_err
 				f.stick = _steer(m.cursor, goal)

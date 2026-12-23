@@ -27,7 +27,53 @@ func activate(_match) -> bool:
 	return false
 
 
+## A new body for him was just built (batting, fielding or running): make it
+## look the part.
+func dress(_fig: PlayerFigure) -> void:
+	pass
+
+
 # ---- batting and pitching
+
+## He's in the box, waiting for the next pitch.
+func on_batter_ready(_match) -> void:
+	pass
+
+
+## How big he is next to his normal self. His strike zone follows.
+func body_size() -> float:
+	return 1.0
+
+
+## Extra length of a bat that is part of his body, on top of body_size().
+func bat_stretch() -> float:
+	return 1.0
+
+
+## How far from the aim the bat still makes contact (swings and bunts).
+func modify_bat_reach(reach: float) -> float:
+	return reach
+
+
+## True while he means to deal with this pitch himself: no swing, no bunt. Then
+## pull_pitch() runs every tick after the ball has moved, and on_pitch_taken()
+## when it arrives. It counts as a strike.
+func takes_pitch() -> bool:
+	return false
+
+
+func pull_pitch(_match) -> void:
+	pass
+
+
+func on_pitch_taken(_match) -> void:
+	pass
+
+
+## The CPU at bat has read the pitch: should it press RB now?
+func cpu_uses_at_bat(_match, _would_take: bool, _looks_strike: bool, _rng: RandomNumberGenerator) -> bool:
+	return false
+
 
 func modify_hit(_hit: Dictionary) -> void:
 	pass

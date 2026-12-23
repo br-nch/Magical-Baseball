@@ -34,6 +34,9 @@ var launcher_reach := 0.0
 var shuffle_enabled := false
 ## Runners bank into turns.
 var lean_into_turns := false
+var _built_scale := 1.0
+var _size: BodySize      # only on bodies that have grown (set_size)
+var _meals: Array[Node3D] = []
 var _last_pos := Vector3.ZERO
 var _last_yaw := 0.0
 var _lean := 0.0
@@ -42,6 +45,7 @@ var _lean := 0.0
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
 	var scene: PackedScene = load(ModelDB.scene_path(model_id))
 	model = scene.instantiate()
+	_built_scale = scale_factor
 	model.scale = Vector3.ONE * scale_factor
 	add_child(model)
 	_model_base = model.position
@@ -127,6 +131,65 @@ func _on_skeleton_updated() -> void:
 			_posed[i] = skeleton.get_bone_global_pose(i)
 	_posed_frame = Engine.get_process_frames()
 	posed.emit()
+
+
+## Grow the whole body to `size` times what it was built at, with a bat that is
+## part of it `club` times longer again.
+func set_size(size: float, club := 1.0) -> void:
+	model.scale = Vector3.ONE * _built_scale * size
+	_proportions.clear()
+	if _size == null and skeleton:
+		_size = BodySize.new()
+		_size.name = "BodySize"
+		skeleton.add_child(_size)
+		skeleton.move_child(_size, 0)
+	if _size:
+		_size.size = size
+		_size.club = club
+	for meal in _meals:
+		meal.scale = Vector3.ONE / model.scale.x
+
+
+func body_size() -> float:
+	return _size.size if _size else 1.0
+
+
+func bat_stretch() -> float:
+	return _size.club if _size else 1.0
+
+
+## Grow to a new size over `time`, with a wobble at the end.
+func swell(size: float, club: float, time: float) -> void:
+	var s0 := body_size()
+	var c0 := bat_stretch()
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void: set_size(lerpf(s0, size, k), lerpf(c0, club, k)), 0.0, 1.0, time) \
+			.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The middle of the belly (belly_socket on the model), else the chest.
+func belly_world() -> Vector3:
+	var i := skeleton.find_bone("belly_socket") if skeleton else -1
+	if i < 0:
+		return global_position + Vector3(0, proportions().hip, 0)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
+
+
+## A swallowed baseball floating in the belly, real size however big the body
+## is. `n` picks its spot, so the same balls sit in the same places all game.
+func add_meal(n: int) -> void:
+	var spot := _attach_node(Node3D.new(), "belly_socket")
+	if spot == null:
+		return
+	var a := n * 2.4
+	var r := 0.07 + 0.025 * (n % 4)
+	spot.position = Vector3(cos(a) * r, 0.05 * ((n * 3) % 5) - 0.12, sin(a) * r)
+	spot.rotation = Vector3(a, a * 1.7, 0)
+	spot.scale = Vector3.ONE / model.scale.x
+	var item: Node3D = (load(Ball.MODEL) as PackedScene).instantiate()
+	item.scale = Vector3.ONE * Ball.MODEL_SCALE
+	spot.add_child(item)
+	_meals.append(spot)
 
 
 var _proportions := {}
