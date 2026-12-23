@@ -98,6 +98,8 @@ static func for_model(model_id: String) -> Dictionary:
 	var clips := all()
 	if model_id == "grok":
 		clips.merge(grok_clips(), true)
+	elif model_id == "home_run":
+		clips.merge({"eat_donut": {keys = eat_donut()}, "stroll": {keys = stroll(), loop = true, linear = true}})
 	return clips
 
 
@@ -543,3 +545,70 @@ static func grok_delivery(kind: String) -> Array:
 			var back := P({handR = Vector3(-0.34, 0.26, 1.10), fistR = Vector3(0, 1, 0.2), elbowR = Vector3(-1, -0.2, -0.4)}, up)
 			return [[0, s], [4, feed], [8, up], [11, back], [15, aim], [17, hum], [18, aim], [21, kick], [30, aim], [44, finish]]
 	return [[0, s], [6, feed], [12, aim], [16, hum], [18, aim], [21, kick], [30, aim], [44, finish]]
+
+
+# ---------------------------------------------------------------- Home Run
+
+## Something held out in front of a body turned `yaw` degrees: x to his left,
+## -y ahead of him.
+static func _turned(yaw: float, v: Vector3) -> Vector3:
+	return Basis(Vector3(0, 0, 1), deg_to_rad(yaw)) * v
+
+
+## His power, from the batting stance and back to it: he turns out of the box
+## toward the camera with the bat planted like a cane, brings a donut out from
+## behind his back, admires it, finishes it in three bites, gulps and pats his
+## belly. DonutSnack puts the donut, the bites and the chewing on top and
+## goes by the same frame numbers.
+static func eat_donut() -> Array:
+	var stance := bat(Vector3(-0.19, -0.24, 0.88), Vector3(-0.45, 0.20, 0.87), {off = Vector3(-0.02, 0, -0.07),
+			hips = Vector3(-8, 6, 0), chest = Vector3(-22, 8, 0), head = Vector3(48, 4, 0),
+			elbowL = Vector3(0.2, -0.4, -1), elbowR = Vector3(-1, 0.4, -0.5),
+			footL = Vector3(0.25, -0.02, 0.10), footR = Vector3(-0.25, 0.0, 0.10), toeL = Vector3(14, 0, 0), toeR = Vector3(-10, 0, 0)})
+	var yaw := -48.0
+	# bat planted, free hand digging behind his back
+	var dig := P({off = Vector3(-0.02, 0, -0.03), hips = Vector3(-28, 2, 0), chest = Vector3(-36, 4, 4), head = Vector3(-30, 6, 0),
+			handR = _turned(yaw, Vector3(-0.42, -0.14, 0.70)), gripR = _turned(yaw, Vector3(-0.12, -0.22, -1)), fistR = _turned(yaw, Vector3(-0.3, -1, 0)),
+			elbowR = _turned(yaw, Vector3(-1, 0.5, 0)),
+			handL = _turned(yaw, Vector3(0.24, 0.24, 0.66)), elbowL = _turned(yaw, Vector3(1, 0.6, 0)),
+			gripL = _turned(yaw, Vector3(-1, 0, 0)), fistL = _turned(yaw, Vector3(0, 0, -1)),
+			footL = Vector3(0.22, -0.06, 0.10), footR = Vector3(-0.22, 0.0, 0.10), toeL = Vector3(-18, 0, 0), toeR = Vector3(-46, 0, 0)})
+	var hold := {gripL = _turned(yaw, Vector3(-1, 0, 0)), fistL = _turned(yaw, Vector3(0, -0.35, 1)), elbowL = _turned(yaw, Vector3(1, -0.1, -0.5))}
+	# there you are
+	var admire := P({off = Vector3(-0.02, 0, -0.02), hips = Vector3(-34, -4, 0), chest = Vector3(yaw, -6, -3), head = Vector3(-46, 10, 7),
+			handL = _turned(yaw, Vector3(0.15, -0.47, 0.86))}.merged(hold), dig)
+	var gaze := P({handL = _turned(yaw, Vector3(0.13, -0.45, 0.90)), head = Vector3(-46, 7, -7)}, admire)
+	var bite := func(deep: float, lean: float) -> Dictionary:
+		return P({chest = Vector3(yaw, 6 + lean, 0), head = Vector3(-52, 10 + lean, 0), off = Vector3(-0.02, 0, -0.04),
+				handL = _turned(yaw, Vector3(0.02, -0.40 - lean * 0.004, 0.80 + deep))}, admire)
+	var chew := func(side: float) -> Dictionary:
+		return P({chest = Vector3(yaw, 0, side * 2), head = Vector3(-52 + side * 5, 0, side * 6), off = Vector3(-0.02, 0, -0.025),
+				handL = _turned(yaw, Vector3(0.12, -0.45, 0.80))}, admire)
+	var shove := P({handL = _turned(yaw, Vector3(0.02, -0.32, 0.98)), head = Vector3(-52, -8, 0), chest = Vector3(yaw, -2, 0)}, bite.call(0.10, 0.0))
+	var munch := P({handL = _turned(yaw, Vector3(0.18, -0.38, 0.78))}, chew.call(1.0))
+	# down it goes, chin up, hand on a happy belly
+	var belly := {fistL = _turned(yaw, Vector3(-0.8, -0.4, 0)), gripL = _turned(yaw, Vector3(0, 0, 1)), elbowL = _turned(yaw, Vector3(1, 0, -0.3))}
+	var gulp := P({off = Vector3(-0.02, 0, 0.0), chest = Vector3(yaw, -10, 0), head = Vector3(-50, -20, 0),
+			handL = _turned(yaw, Vector3(0.0, -0.37, 0.78))}.merged(belly), admire)
+	var pat := P({handL = _turned(yaw, Vector3(0.02, -0.42, 0.70)), chest = Vector3(yaw, -8, 0), head = Vector3(-50, -8, 0)}, gulp)
+	return [[0, stance], [7, dig], [14, admire], [19, gaze], [24, bite.call(0.0, 6.0)], [28, chew.call(1.0)], [32, bite.call(0.03, 6.0)],
+			[36, chew.call(-1.0)], [40, shove], [45, munch], [50, gulp], [54, pat], [58, gulp], [68, stance]]
+
+
+## No hurry, that ball's gone: chest out, eyes on the outfield (on his left all
+## the way to first), one arm swinging, the other waving to the crowd.
+static func stroll() -> Array:
+	var keys := []
+	for i in 9:
+		var a := TAU * i / 8.0
+		var s := cos(a)          # +1 = left foot forward
+		var lift := sin(a)       # which foot is in the air
+		var wave := sin(a * 2.0)
+		keys.append([i * 2, P({off = Vector3(0.018 * lift, 0, 0.012 - 0.03 * absf(s)), hips = Vector3(-10 * s, -5, 3 * lift),
+				chest = Vector3(9 * s, -11, -2 * lift), head = Vector3(34, -14, 4 * lift),
+				footL = Vector3(0.12, -0.27 * s, 0.10 + 0.09 * maxf(-lift, 0.0)), footR = Vector3(-0.12, 0.27 * s, 0.10 + 0.09 * maxf(lift, 0.0)),
+				toeL = Vector3(14, 22 * maxf(-s, 0.0) - 14 * maxf(s, 0.0), 0), toeR = Vector3(-14, 22 * maxf(s, 0.0) - 14 * maxf(-s, 0.0), 0),
+				handL = Vector3(0.42, 0.20 * s - 0.04, 0.66 + 0.04 * absf(s)), elbowL = Vector3(1, 0.6, 0),
+				handR = Vector3(-0.36 + 0.15 * wave, -0.10, 1.42), elbowR = Vector3(-1, 0.1, -0.4),
+				gripR = Vector3(1, 0, 0), fistR = Vector3(0.35 * wave, 0, 1)})])
+	return keys

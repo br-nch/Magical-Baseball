@@ -208,6 +208,13 @@ func _start_blend() -> void:
 	_blend_t = 0.0
 
 
+## Called into action partway through a clip of his own (Home Run's donut):
+## ease out of it instead of jumping.
+func _leave_other_clip() -> void:
+	if mode == Mode.STANCE and fig.current != "bat_idle":
+		_start_blend()
+
+
 ## Batting stance, idling. A light lean toward the reticle reads as "tracking".
 func stance() -> void:
 	mode = Mode.STANCE
@@ -225,6 +232,7 @@ func stance() -> void:
 func start_charge() -> void:
 	if mode == Mode.SWING:
 		return
+	_leave_other_clip()
 	mode = Mode.CHARGE
 	fig.current = "swing"
 	fig.anim.speed_scale = 1.0
@@ -278,6 +286,7 @@ func swing(time_to_contact: float, kind: String, power := 0.0) -> void:
 		_tt = maxf(time_to_contact, 0.03)
 		return
 	_use_ref(_swing_ref)
+	_leave_other_clip()
 	_coil0 = charge if mode == Mode.CHARGE else 0.0
 	var from_bunt := mode == Mode.BUNT
 	mode = Mode.SWING

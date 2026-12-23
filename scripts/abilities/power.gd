@@ -27,7 +27,32 @@ func activate(_match) -> bool:
 	return false
 
 
+## How likely the CPU is to press the power button before this pitch (0..1).
+func cpu_chance(_match) -> float:
+	return 0.0
+
+
 # ---- batting and pitching
+
+## He has just stepped in for a pitch (match.batter_fig is new every pitch).
+func on_batter_ready(_match) -> void:
+	pass
+
+
+## He put it in play and is on his way: r is him as a runner.
+func on_batter_runs(_r: Runner, _match) -> void:
+	pass
+
+
+## His at-bat is finished, however it went (after any runs are counted).
+func on_at_bat_over(_match) -> void:
+	pass
+
+
+## Extra runs when he hits a home run.
+func home_run_bonus(_match) -> int:
+	return 0
+
 
 func modify_hit(_hit: Dictionary) -> void:
 	pass
@@ -41,6 +66,11 @@ func modify_pitch(_pitch: Dictionary) -> void:
 
 func modify_run_speed(speed: float, _runner: Runner) -> float:
 	return speed
+
+
+## The clip his body plays while he runs.
+func run_clip(_runner: Runner) -> String:
+	return "sprint"
 
 
 # ---- fielding

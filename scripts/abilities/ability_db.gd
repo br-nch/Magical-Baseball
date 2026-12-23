@@ -38,6 +38,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
+	&"donut": ["DONUT", "RB before a pitch: he eats a donut. A homer in that at-bat scores an extra run, but on any other hit he strolls to first."],
 }
 
 
@@ -59,6 +60,8 @@ static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
+		&"donut":
+			return DonutPower.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)

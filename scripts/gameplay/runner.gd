@@ -43,6 +43,10 @@ func current_speed() -> float:
 	return power.modify_run_speed(spd, self) if power else spd
 
 
+func run_clip() -> String:
+	return power.run_clip(self) if power else "sprint"
+
+
 func live() -> bool:
 	return not out and not scored
 

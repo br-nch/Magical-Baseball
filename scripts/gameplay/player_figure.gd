@@ -5,7 +5,7 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch", "stroll"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
 
