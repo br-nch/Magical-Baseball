@@ -41,6 +41,25 @@ func _run() -> void:
 	_check("and B leaves it", main.menu != null)
 	await _tap(JOY_BUTTON_A)
 	_check("1 Player opens character select", main.select != null)
+	main._close_select()
+
+	# the START that ends a screen must not pause the game it starts
+	var ids := RosterFactory.random_ids(RandomNumberGenerator.new(), 9)
+	var teams: Array[TeamData] = []
+	for t in GameModes.TEAMS:
+		teams.append(RosterFactory.team_from_ids(t.name, t.short, t.primary, t.secondary, ids))
+	main._show_lineups("cpu", teams[0], teams[1])
+	await _frames(3)
+	await _tap(JOY_BUTTON_START)
+	_check("START on the lineups starts the game", main.mode_now == "cpu" and main.lineups == null)
+	_check("without pausing it", main.pause_menu == null)
+	await _tap(JOY_BUTTON_START)
+	_check("the next START pauses", main.pause_menu != null)
+	main._close_pause()
+	main._launch("tutorial")
+	await _frames(3)
+	await _tap(JOY_BUTTON_START)
+	_check("nor does the START that begins practice", main.mode_now == "cpu" and main.pause_menu == null)
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)
 

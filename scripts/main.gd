@@ -71,8 +71,7 @@ func _ready() -> void:
 func _launch(id: String) -> void:
 	_close_menu()
 	PlayerInput.reseat()
-	# fresh edge detection so the button that picked the mode isn't read as a swing
-	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	_fresh_inputs()
 	match id:
 		"cpu", "2p":
 			_show_select(id)
@@ -80,6 +79,14 @@ func _launch(id: String) -> void:
 			_start_tutorial()
 		"quit":
 			get_tree().quit()
+
+
+## New inputs for a new game. A button still down from the screen before (the A
+## or START that got here) doesn't count until it's let go.
+func _fresh_inputs() -> void:
+	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	for p in p_inputs:
+		p.ignore_new_presses()
 
 
 ## Character select over the attract game, then the game with those lineups.
@@ -104,7 +111,7 @@ func _show_lineups(mode: String, away: TeamData, home: TeamData) -> void:
 		lineups.queue_free()
 		lineups = null
 		_use_spare_pads(mode)
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game(mode, a, h))
 
 
@@ -159,7 +166,7 @@ func _start_tutorial() -> void:
 	add_child(tutorial)
 	# the practice game skips character select
 	tutorial.play.connect(func() -> void:
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game("cpu"))
 	tutorial.back.connect(_show_menu)
 
