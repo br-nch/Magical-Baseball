@@ -18,12 +18,12 @@ var _decided := false
 const DECIDE_AT := 0.4          # fraction of the flight before the batter commits
 
 ## CPU tuning (aimed at roughly MLB-like K% and BB%)
-const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutral count
+const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutral count
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
-const BAT_TIMING_ERR := 0.064   # seconds of swing timing error
+const BAT_TIMING_ERR := 0.1   # seconds of swing timing error (moves with MatchController.SWING_WINDOW)
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
@@ -61,7 +61,7 @@ func poll(m) -> InputFrame:
 			else:
 				# walk and lean to the spot that sends it toward the target
 				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
-						clampf((m.zone_center().y - _aim_goal.y) / MatchController.AIM_FROM_Y, -MatchController.MOUND_BACK, MatchController.MOUND_FWD))
+						m.mound_off_for_height(_aim_goal.y))
 				var d: Vector2 = spot - m.mound_off[team]
 				f.stick = Vector2(d.x, -d.y) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
@@ -158,6 +158,8 @@ func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
 		var t: float = (i + 1) * MatchController.PATH_DT
 		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
 		var up := p.y - c.position.y
+		if not c.can_catch(up):
+			continue
 		var run := r + c.speed_toward(to) * t
 		if to.length() < run and up < top:
 			return 0   # he gets there on his feet
@@ -209,9 +211,8 @@ func _decide(m) -> void:
 
 ## Count-aware target: mostly the edges and just off the zone, rarely the middle.
 func _pick_location(m) -> Vector2:
-	var r := Ball.RADIUS
-	var lo := Vector2(m.zone_min.x - r, m.zone_min.y - r)
-	var hi := Vector2(m.zone_max.x + r, m.zone_max.y + r)
+	var lo: Vector2 = m.zone_min - MatchController.ZONE_CALL_MARGIN
+	var hi: Vector2 = m.zone_max + MatchController.ZONE_CALL_MARGIN
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
 	var p_zone := PITCH_IN_ZONE
@@ -248,9 +249,10 @@ func _pick_location(m) -> Vector2:
 
 
 func _distance_off_zone(m, p: Vector2) -> float:
-	var r := Ball.RADIUS
-	var dx := maxf(0.0, maxf((m.zone_min.x - r) - p.x, p.x - (m.zone_max.x + r)))
-	var dy := maxf(0.0, maxf((m.zone_min.y - r) - p.y, p.y - (m.zone_max.y + r)))
+	var lo: Vector2 = m.zone_min - MatchController.ZONE_CALL_MARGIN
+	var hi: Vector2 = m.zone_max + MatchController.ZONE_CALL_MARGIN
+	var dx := maxf(0.0, maxf(lo.x - p.x, p.x - hi.x))
+	var dy := maxf(0.0, maxf(lo.y - p.y, p.y - hi.y))
 	return Vector2(dx, dy).length()
 
 

@@ -2,6 +2,7 @@ class_name Fielder
 extends Node3D
 
 var character: CharacterData
+var power: Power   # his power for this game, or null (set before setup)
 var pos_name := ""
 var home_spot := Vector3.ZERO
 var has_ball := false
@@ -45,7 +46,9 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	if c.never_seen_moving:
 		gimmick = NeverSeenMoving.new(self, figure)
 		add_child(gimmick)
-	dive_move = DiveMove.for_character(c)
+	dive_move = power.dive_move() if power else null
+	if dive_move == null:
+		dive_move = DiveMove.for_character(c)
 	anim = FielderAnim.new(self)
 	reset_position()
 
@@ -58,6 +61,8 @@ func reset_position() -> void:
 	dive_t = -1.0
 	jump_t = -1.0
 	air = 0.0
+	if power:
+		power.on_fielder_reset(self)
 	if anim:
 		anim.reset()
 	face_point(Vector3.ZERO)
@@ -141,13 +146,34 @@ func catch_center() -> Vector3:
 ## Catch radius for a ball at `ball_speed`: hot shots are harder to reach.
 func catch_radius(base: float, ball_speed: float) -> float:
 	var r := base * character.glove_mult() * clampf(14.0 / maxf(ball_speed, 1.0), 0.45, 1.0)
-	return r + dive_move.glove if diving() else r
+	if diving():
+		r += dive_move.glove
+	return power.modify_catch_radius(r, self) if power else r
 
 
 ## How high above his feet he can catch it.
 func catch_height(base: float) -> float:
 	var h := character.catch_height(base)
-	return minf(h, dive_move.max_height * character.model_scale) if diving() else h
+	if diving():
+		h = minf(h, dive_move.max_height * character.model_scale)
+	return power.modify_catch_height(h, self) if power else h
+
+
+## Whether a ball `up` metres above his feet can be caught at all.
+func can_catch(up: float) -> bool:
+	return power == null or power.can_catch(up, self)
+
+
+## Top running speed right now, before the slow-down for running backwards.
+func run_speed() -> float:
+	var spd := speed * (gimmick.speed_scale() if gimmick else 1.0)
+	return power.modify_field_speed(spd, self) if power else spd
+
+
+## Speed of his throws, from the speed of an average arm.
+func throw_speed(base: float) -> float:
+	var spd := base * character.arm_mult()
+	return power.modify_throw_speed(spd, self) if power else spd
 
 
 ## Move by a stick direction (world XZ, length <= 1).
@@ -155,9 +181,11 @@ func move_dir(dir: Vector3, dt: float) -> void:
 	dir.y = 0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var s := speed_toward(dir)
-	position += dir * s * dt
-	last_speed = dir.length() * s
+	var v := dir * speed_toward(dir)
+	if power:
+		v = power.steer(v, self, dt)
+	position += v * dt
+	last_speed = v.length()
 	if dir.length() > 0.1:
 		figure.face(dir)
 	figure.locomotion(last_speed)
@@ -179,7 +207,7 @@ func move_to(p: Vector3, dt: float) -> void:
 
 ## Running back (away from home plate) is slower than running in, like Statcast shows.
 func speed_toward(dir: Vector3) -> float:
-	var spd := speed * (gimmick.speed_scale() if gimmick else 1.0)
+	var spd := run_speed()
 	var out := Vector3(position.x, 0, position.z)
 	if out.length() < 1.0 or dir.length() < 0.01:
 		return spd
