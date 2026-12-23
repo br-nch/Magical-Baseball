@@ -92,7 +92,9 @@ func speed_toward(dir: Vector3) -> float:
 ## throwing hand after the transfer (and where throws leave from). When he
 ## doesn't have it, where a pull-catch draws the ball to.
 func hand_pos() -> Vector3:
-	return anim.ball_anchor() if anim else position + Vector3(0, 1.3, 0)
+	var p := anim.ball_anchor() if anim else position + Vector3(0, 1.3, 0)
+	p.y = maxf(p.y, position.y + Ball.RADIUS)   # a low scoop or dive never takes the ball under the dirt
+	return p
 
 
 func _pos_mult() -> float:
