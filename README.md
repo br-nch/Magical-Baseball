@@ -47,7 +47,7 @@ The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top l
 Every character is one file in `data/characters/<id>.tres` (open it in the Godot Inspector). Adding a character is adding a file: the character select screen and the draft pick it up through `CharacterDB`. A file holds:
 
 - Name: `display_name` (shown everywhere), and optionally `full_name` with a nickname, shown under the name on the select screen (`"Dead Ball" Dooley`).
-- Model: `model_id` (`assets/models/characters/<id>.glb`, blank = the standard player), `bat_id` (blank = `<model_id>_bat.glb` if it exists, else the standard bat), glove `<model_id>_glove.glb` if it exists (else the standard glove), `model_scale`, skin colour. Team colours come from the TeamPrimary / TeamSecondary materials on the model.
+- Model: `model_id` (`assets/models/characters/<id>.glb`, blank = the standard player), `bat_id` (blank = `<model_id>_bat.glb` if it exists, else the standard bat), glove `<model_id>_glove.glb` if it exists (else the standard glove), `model_scale`, skin colour. Team colours come from the TeamPrimary / TeamSecondary materials on the model. Home Run and Pierrot leave those out on purpose: their colours are fixed on every team.
 - Strike zone: measured per model by the art pipeline (`assets/models/strike_zones.json`); `strike_zone_override` in the file wins if set.
 - Hidden stats (1 to 10), each feeding a visible rating that players see as 0.5 to 5 stars:
   - Power: Slap Power, Charge Power
