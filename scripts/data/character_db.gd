@@ -2,7 +2,7 @@ class_name CharacterDB
 extends RefCounted
 ## Every character, one file each in res://data/characters/<id>.tres.
 ## Adding a character = adding a file; the select screen and draft pick it up.
-## Order on the select screen is by name, placeholders last.
+## Order on the select screen is by name.
 
 const DIR := "res://data/characters"
 
@@ -49,6 +49,4 @@ static func _load() -> void:
 			c.id = StringName(file.get_basename())
 		_all.append(c)
 	_all.sort_custom(func(a: CharacterData, b: CharacterData) -> bool:
-		if a.placeholder != b.placeholder:
-			return b.placeholder
 		return a.display_name.naturalnocasecmp_to(b.display_name) < 0)

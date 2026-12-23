@@ -56,7 +56,6 @@ func rows() -> Array:
 	return [
 		{"id": "innings", "title": "INNINGS", "enabled": true, "blurb": "How long a game lasts. Extra innings if it's tied."},
 		{"id": "park", "title": "PARK", "enabled": true, "blurb": "Where the game is played."},
-		{"id": "test_chars", "title": "ROSTER", "enabled": true, "blurb": "For games that skip character select (the practice game and the one behind the menu): test characters puts the finished characters on both teams."},
 		{"id": "back", "title": "BACK", "enabled": true, "blurb": ""},
 	]
 
@@ -67,8 +66,6 @@ func value_text(id: String) -> String:
 			return str(settings.innings)
 		"park":
 			return GameModes.PARK_NAMES[settings.park]
-		"test_chars":
-			return "TEST CHARACTERS" if settings.test_chars else "STANDARD"
 	return ""
 
 
@@ -118,7 +115,7 @@ func _activate() -> void:
 		"back":
 			GameModes.save_settings(settings)
 			open_page("main")
-		"innings", "park", "test_chars":
+		"innings", "park":
 			_change(row.id, 1)
 		_:
 			chosen.emit(row.id)
@@ -131,8 +128,6 @@ func _change(id: String, step: int) -> void:
 		"park":
 			var i := GameModes.PARKS.find(settings.park)
 			settings.park = GameModes.PARKS[wrapi(i + step, 0, GameModes.PARKS.size())]
-		"test_chars":
-			settings.test_chars = not settings.test_chars
 
 
 class View extends Control:

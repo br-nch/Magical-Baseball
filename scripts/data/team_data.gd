@@ -18,6 +18,14 @@ func player_at(pos: String) -> CharacterData:
 	return lineup[positions[pos]]
 
 
+## Character ids in batting order.
+func ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for c in lineup:
+		out.append(c.id)
+	return out
+
+
 ## The team's pixel logo (16x16), named after the short name: assets/teams/kab.png.
 func logo_path() -> String:
 	return "res://assets/teams/%s.png" % short_name.to_lower()

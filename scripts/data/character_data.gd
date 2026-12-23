@@ -58,7 +58,6 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 ## ('"Dead Ball" Dooley'). Blank = the display name is the whole name.
 @export var full_name := ""
 @export var number := 0
-@export var placeholder := false              # stand-in until the real character is designed
 
 @export_group("Batting")
 @export_range(1, 10) var slap_power := 5      # exit speed on a normal swing
