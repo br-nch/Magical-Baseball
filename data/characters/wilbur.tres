@@ -21,6 +21,7 @@ glove = 6
 reach = 6
 sure_hands = 5
 natural_positions = Array[String](["RF", "LF", "CF"])
+bats = 1
 trajectory = 1
 hit_direction = 1
 spread = 1

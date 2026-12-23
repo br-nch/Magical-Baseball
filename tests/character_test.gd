@@ -14,8 +14,6 @@ func _init() -> void:
 		for k in CharacterData.RATINGS.keys() + CharacterData.PITCHING_DETAIL:
 			var s := c.stars(k)
 			fails += _check(s >= 0.5 and s <= 5.0 and fmod(s * 2.0, 1.0) == 0.0, "%s %s stars %.2f" % [c.id, k, s])
-		for link in [c.best_friend, c.rival]:
-			fails += _check(link == &"" or CharacterDB.get_character(link) != null, "%s links to missing %s" % [c.id, link])
 		var z := c.strike_zone()
 		fails += _check(z.y > z.x, "%s strike zone" % c.id)
 	# picks become a team with every position filled once

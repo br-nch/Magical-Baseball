@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://erov1pdwmp6j"
-path="res://.godot/imported/skip.png-310e28f32b6105a8a81c7d38f062cb32.ctex"
+uid="uid://cbu5hlar88ep2"
+path="res://.godot/imported/blobber.png-d77aac1078a9cb9b0870d6d421de8c3c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/skip.png"
-dest_files=["res://.godot/imported/skip.png-310e28f32b6105a8a81c7d38f062cb32.ctex"]
+source_file="res://assets/icons/blobber.png"
+dest_files=["res://.godot/imported/blobber.png-d77aac1078a9cb9b0870d6d421de8c3c.ctex"]
 
 [params]
 

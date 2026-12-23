@@ -332,6 +332,15 @@ def two_bone(start, target, a, b, pole):
     return mid, start + d * dist
 
 
+def swing(R, rest_dir, new_dir):
+    """R turned the shortest way so that a bone it carries along rest_dir points along new_dir.
+
+    Limbs only ever swing at the joint, never roll. (Rolling them to face the elbow or knee
+    pole spun them half a turn, twisting the skin, whenever they passed the pole.)
+    """
+    return (R @ rest_dir).rotation_difference(new_dir).to_matrix() @ R
+
+
 def rot(yaw=0, lean=0, roll=0):
     """yaw: turn toward the character's left; lean: tip forward; roll: tip left."""
     return (Matrix.Rotation(math.radians(yaw), 3, "Z")
@@ -382,18 +391,18 @@ def solve(p, table):
     R["head"] = rot(*p["head"])
 
     for side in ("L", "R"):
-        for up, low, end, target, pole, rest_pole in (
+        for up, low, end, target, pole in (
                 (f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}",
-                 p[f"hand{side}"], p[f"elbow{side}"], V((0, 1, 0))),
+                 p[f"hand{side}"], p[f"elbow{side}"]),
                 (f"thigh.{side}", f"shin.{side}", f"foot.{side}",
-                 p[f"foot{side}"], p[f"knee{side}"], V((0, -1, 0)))):
+                 p[f"foot{side}"], p[f"knee{side}"])):
             place(up)
             a = (table[low][1] - table[up][1])
             b = (table[end][1] - table[low][1])
             mid, tip = two_bone(H[up], target, a.length, b.length, pole)
-            R[up] = delta(a, rest_pole, mid - H[up], pole)
+            R[up] = swing(R[table[up][0]], a, mid - H[up])
             H[low] = mid
-            R[low] = delta(b, rest_pole, tip - mid, pole)
+            R[low] = swing(R[up], b, tip - mid)
             H[end] = tip
         hand = f"hand.{side}"
         rest_dir = table[hand][2] - table[hand][1]

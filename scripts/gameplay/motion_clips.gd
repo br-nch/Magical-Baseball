@@ -123,7 +123,7 @@ static func pitch_set() -> Array:
 ## Every delivery: set at frame 0, ball leaves the hand at RELEASE_FRAME,
 ## then a follow-through that ends square to the plate in a fielding crouch.
 ##
-## The throwing arm is authored as directions on the turning chest (which way
+## The arms move as directions on the turning chest (which way
 ## the upper arm and forearm point), not as hand positions: a hand sliding in
 ## straight lines between spots makes the elbow fold and pop. Everything runs
 ## through one smooth curve per value (flow()), so nothing stops dead or
@@ -140,7 +140,7 @@ static func delivery(kind: String) -> Array:
 	# hands break: the ball drops down and back as he falls toward the plate
 	var part := arm(Vector3(-0.70, 0.10, -0.70), Vector3(-0.15, -0.10, -1), {
 			off = Vector3(-0.02, -0.05, -0.05), hips = Vector3(-50, 0, 0), chest = Vector3(-62, -4, 0), head = Vector3(-8, 2, 0),
-			handL = Vector3(-0.02, -0.38, 0.92), fistL = Vector3(-0.5, -0.8, 0.2), elbowL = Vector3(1, 0, -0.5),
+			handL = Vector3(-0.02, -0.38, 0.92), fistL = Vector3(-0.5, -0.8, 0.2), elbowL = Vector3(0.7, 0.3, -1),
 			footL = Vector3(0.06, -0.32, 0.30), kneeL = Vector3(0, -1, 0.1), toeL = Vector3(-35, 5, 0)}, lift)
 	var swing := arm(Vector3(-0.90, 0.38, -0.20), Vector3(-0.62, 0.45, -0.45), {
 			off = Vector3(-0.01, -0.09, -0.10), hips = Vector3(-38, 3, 0), chest = Vector3(-58, -6, 0), head = Vector3(-6, 4, 0),
@@ -150,30 +150,30 @@ static func delivery(kind: String) -> Array:
 	# front foot down, elbow up at the shoulder line, ball up behind the ear
 	var cock := arm(Vector3(-0.95, 0.25, 0.10), Vector3(-0.20, 0.35, 1), {
 			off = Vector3(0, -0.13, -0.13), hips = Vector3(-14, 6, 0), chest = Vector3(-40, -6, 0), head = Vector3(-5, 5, 0),
-			handL = Vector3(0.22, -0.46, 0.92), elbowL = Vector3(1, 0.1, -0.6),
+			handL = Vector3(0.22, -0.46, 0.92), elbowL = Vector3(0.7, 0.4, -1),
 			footL = Vector3(0.13, -0.44, 0.10), toeL = Vector3(-8, 0, 0), kneeL = Vector3(0.15, -1, 0),
 			footR = Vector3(-0.15, 0.10, 0.12), toeR = Vector3(-50, 22, 0), kneeR = Vector3(-0.5, -0.9, 0)}, swing)
 	# hips lead, chest comes round, the forearm lays back
 	var drive := arm(Vector3(-0.96, -0.02, 0.22), Vector3(-0.30, 0.62, 0.75), {
 			off = Vector3(0.01, -0.18, -0.14), hips = Vector3(12, 11, 0), chest = Vector3(-6, 8, -3), head = Vector3(-5, 4, 0),
-			handL = Vector3(0.32, -0.30, 0.82), fistL = Vector3(0.1, -0.8, 0.6), elbowL = Vector3(1, 0.4, -0.5),
+			gloveU = Vector3(0.62, -0.30, -0.72), gloveF = Vector3(-0.10, -0.80, 0.60), fistL = Vector3(0.1, -0.8, 0.6),
 			footR = Vector3(-0.16, 0.11, 0.15), toeR = Vector3(-30, 40, 0), kneeR = Vector3(-0.3, -1, 0)}, cock)
 	var release := arm(Vector3(-0.82, -0.40, 0.46), Vector3(-0.30, -0.66, 0.78), {
 			off = Vector3(0.02, -0.22, -0.14), hips = Vector3(24, 16, 0), chest = Vector3(26, 24, -6), head = Vector3(-5, 2, 0),
-			handL = Vector3(0.34, -0.18, 0.73), fistL = Vector3(0.1, -0.7, 0.7),
+			gloveU = Vector3(0.50, 0.05, -0.86), gloveF = Vector3(-0.15, -0.85, 0.50), fistL = Vector3(0.1, -0.7, 0.7),
 			footR = Vector3(-0.17, 0.10, 0.21), toeR = Vector3(-12, 55, 0), kneeR = Vector3(-0.15, -1, 0)}, drive)
 	var out := arm(Vector3(-0.42, -0.88, 0.0), Vector3(0.12, -0.88, -0.45), {
 			off = Vector3(0.03, -0.25, -0.15), hips = Vector3(31, 21, 0), chest = Vector3(39, 35, -4), head = Vector3(-8, -3, 0),
-			handL = Vector3(0.34, -0.16, 0.69),
+			gloveU = Vector3(0.46, 0.18, -0.87), gloveF = Vector3(-0.18, -0.88, 0.42),
 			footR = Vector3(-0.19, 0.07, 0.28), toeR = Vector3(-4, 58, 0)}, release)
 	# the arm finishes across the body, outside the front knee
 	var follow := arm(Vector3(-0.05, -0.85, -0.52), Vector3(0.50, -0.55, -0.67), {
 			off = Vector3(0.04, -0.28, -0.16), hips = Vector3(37, 26, 0), chest = Vector3(48, 44, 0), head = Vector3(-12, -8, 0),
-			handL = Vector3(0.34, -0.17, 0.65),
+			gloveU = Vector3(0.44, 0.22, -0.87), gloveF = Vector3(-0.20, -0.92, 0.32),
 			footR = Vector3(-0.22, 0.0, 0.33), toeR = Vector3(0, 55, 0)}, out)
 	var settle := arm(Vector3(-0.12, -0.72, -0.68), Vector3(0.42, -0.50, -0.76), {
 			off = Vector3(0.04, -0.29, -0.16), hips = Vector3(32, 25, 0), chest = Vector3(42, 42, 0), head = Vector3(-8, -12, 0),
-			handL = Vector3(0.34, -0.24, 0.65),
+			gloveU = Vector3(0.42, 0.10, -0.90), gloveF = Vector3(-0.20, -0.94, 0.20),
 			footR = Vector3(-0.24, -0.12, 0.27), toeR = Vector3(-4, 35, 0)}, follow)
 	var finish := throwing(P({off = Vector3(0.01, -0.33, -0.09), hips = Vector3(4, 14, 0), chest = Vector3(4, 20, 0), head = Vector3(0, -8, 0),
 			handL = Vector3(0.20, -0.55, 0.66), fistL = Vector3(0, -0.6, 0.8), gripL = Vector3(0, -1, 0.3), elbowL = Vector3(0.7, 0.5, -0.7),
@@ -231,11 +231,11 @@ const UPPER_ARM := 0.248
 const FOREARM := 0.234
 
 
-static func _shoulder(p: Dictionary) -> Vector3:
+static func _shoulder(p: Dictionary, side := -1.0) -> Vector3:
 	var h := PoseRig.rot(p["hips"])
 	var c := PoseRig.rot(p["chest"])
 	var sp := Basis(h.get_rotation_quaternion().slerp(c.get_rotation_quaternion(), 0.5))
-	return HIPS_AT + (p["off"] as Vector3) + h * (SPINE_AT - HIPS_AT) + sp * (CHEST_AT - SPINE_AT) + c * (SHOULDER_R - CHEST_AT)
+	return HIPS_AT + (p["off"] as Vector3) + h * (SPINE_AT - HIPS_AT) + sp * (CHEST_AT - SPINE_AT) + c * (SHOULDER_R * Vector3(-side, 1, 1) - CHEST_AT)
 
 
 ## A pose with the throwing arm given on the chest: armU the upper arm, armF
@@ -262,9 +262,24 @@ static func throwing(src: Dictionary) -> Dictionary:
 	return p
 
 
+## The glove arm's directions (gloveU, gloveF): the pose's own if it has them,
+## else worked out from its hand target and elbow side.
+static func _glove_arm(src: Dictionary) -> Dictionary:
+	var p := src.duplicate()
+	if p.has("gloveU"):
+		return p
+	var inv := PoseRig.rot(p["chest"]).transposed()
+	var sh := _shoulder(p, 1.0)
+	var j := PoseRig._two_bone(sh, p["handL"], UPPER_ARM, FOREARM, p["elbowL"])
+	p["gloveU"] = inv * ((j[0] as Vector3) - sh).normalized()
+	p["gloveF"] = inv * ((j[1] as Vector3) - (j[0] as Vector3)).normalized()
+	return p
+
+
 ## One pose per frame along a smooth curve through the keys (a cubic whose
 ## slopes never overshoot, so a planted foot stays planted).
-static func flow(keys: Array) -> Array:
+static func flow(poses: Array) -> Array:
+	var keys := poses.map(func(k: Array) -> Array: return [k[0], _glove_arm(k[1])])
 	var n := keys.size()
 	var slopes := []
 	for i in n:
@@ -298,11 +313,11 @@ static func flow(keys: Array) -> Array:
 			var b: Vector3 = keys[i + 1][1][k]
 			p[k] = a * (1 + 2 * t) * (1 - t) * (1 - t) + b * t * t * (3 - 2 * t) \
 					+ (slopes[i][k] as Vector3) * h * t * (1 - t) * (1 - t) - (slopes[i + 1][k] as Vector3) * h * t * t * (1 - t)
-		out.append([f, _place_arm(p)])
+		out.append([f, _place_arms(p)])
 	return out
 
 
-static func _place_arm(p: Dictionary) -> Dictionary:
+static func _place_arms(p: Dictionary) -> Dictionary:
 	var c := PoseRig.rot(p["chest"])
 	var u := c * (p["armU"] as Vector3).normalized() * UPPER_ARM
 	var f := c * (p["armF"] as Vector3).normalized() * FOREARM
@@ -310,7 +325,11 @@ static func _place_arm(p: Dictionary) -> Dictionary:
 	p["elbowR"] = (u.normalized() - f.normalized()).normalized()
 	p["fistR"] = c * (p["wrist"] as Vector3)
 	p["gripR"] = c * (p["palm"] as Vector3)
-	for k in ["armU", "armF", "wrist", "palm"]:
+	var gu := c * (p["gloveU"] as Vector3).normalized() * UPPER_ARM
+	var gf := c * (p["gloveF"] as Vector3).normalized() * FOREARM
+	p["handL"] = _shoulder(p, 1.0) + gu + gf
+	p["elbowL"] = (gu.normalized() - gf.normalized()).normalized()
+	for k in ["armU", "armF", "wrist", "palm", "gloveU", "gloveF"]:
 		p.erase(k)
 	return p
 
