@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"blobber"
+display_name = "Blobber"
+number = 99
+slap_power = 5
+charge_power = 6
+contact = 5
+bunting = 3
+velocity = 4
+control = 4
+stamina = 8
+changeup = 6
+speed = 4
+arm = 4
+glove = 6
+reach = 3
+sure_hands = 5
+natural_positions = Array[String](["1B", "LF"])
+trajectory = 1
+hit_direction = 1
+spread = 1
+model_id = "blobber"
+headshot_frame = Vector2(0.6, 0.4)
