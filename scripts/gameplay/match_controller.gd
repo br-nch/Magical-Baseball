@@ -119,7 +119,7 @@ var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the p
 ## off toward the dashed edge.
 const SWING_REACH := 0.21
 const SWING_WINDOW := 0.08        # seconds either side of perfect, before Contact and swing type
-const AIR_CARRY := 0.17          # extra exit speed for any ball in the air, so flies reach the deep grass
+const AIR_CARRY := 0.0           # extra exit speed for any ball in the air; only a big park needs it (0.17 at 78/91 m)
 const CARRY := 0.04              # more on top for a perfect one
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
 ## Bunting: hold B and the dashed circle becomes the bunt's reach (bigger than
@@ -1037,9 +1037,8 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	# a half-charged power swing is only partly harder than a contact swing
 	# (and still has the power swing's smaller reach and window)
 	speed *= lerpf(c.slap_power_mult(), c.charge_power_mult() * 1.12, swing_power) if swing_charged else c.slap_power_mult()
-	# carry: anything in the air jumps off the bat more (well-struck a bit more
-	# again), so fly balls reach the deep grass of the big park and the
-	# outfielders can play back (grounders are untouched)
+	# carry: well-struck balls in the air jump off the bat a bit more, and
+	# AIR_CARRY adds to all of them in a big park (grounders are untouched)
 	speed *= 1.0 + (AIR_CARRY + CARRY * q) * smoothstep(10.0, 24.0, launch)
 	var hit := {"speed": speed, "launch": launch, "spray": spray, "quality": q}
 	if star:
