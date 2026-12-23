@@ -123,6 +123,10 @@ func _calibrate() -> void:
 		var xz := box.get_center()
 		_sweet_local = fig.bat_node.transform * Vector3(xz.x, lerpf(lo, hi, SWEET_FRAC), xz.z)
 		_tip_local = fig.bat_node.transform * Vector3(xz.x, hi, xz.z)
+	var club := ModelDB.body_bat_length(fig.model_id)
+	if club > 0.0:   # the bat is part of the body, so there is no mesh to measure
+		_sweet_local = Vector3(0, club * SWEET_FRAC, 0)
+		_tip_local = Vector3(0, club, 0)
 	# sample the clip's contact frame without our own bending (right-handed space)
 	active = false
 	if fig.pose_mirror:

@@ -33,7 +33,7 @@ func _process(_dt: float) -> bool:
 		_check(not r.gimmick.seen and r.current_speed() > r.speed * 2.0, "off camera: very fast")
 		var plain := Runner.new()
 		root.add_child(plain)
-		plain.setup(CharacterDB.instance(&"gary"), 0, 0, TeamData.new(), Vector3.ZERO)
+		plain.setup(CharacterDB.instance(&"seamus"), 0, 0, TeamData.new(), Vector3.ZERO)
 		_check(plain.gimmick == null and plain.current_speed() == plain.speed, "others unaffected")
 		print("entity_gimmick_test: %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 		quit(1 if fails > 0 else 0)

@@ -16,7 +16,7 @@ const MENU := [
 	{"id": "draft", "title": "DRAFT", "enabled": false,
 		"blurb": "Both managers pick their teams from the full player pool before the first pitch. Not open yet."},
 	{"id": "options", "title": "OPTIONS", "enabled": true,
-		"blurb": "Game length, park and roster."},
+		"blurb": "Game length and park."},
 	{"id": "quit", "title": "QUIT", "enabled": true,
 		"blurb": ""},
 ]
@@ -36,7 +36,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 
 
 static func default_settings() -> Dictionary:
-	return {"innings": 3, "park": "sandlot", "test_chars": false}
+	return {"innings": 3, "park": "sandlot"}
 
 
 static func load_settings() -> Dictionary:

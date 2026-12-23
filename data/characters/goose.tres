@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1_char"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"goose"
+display_name = "Goose"
+number = 22
+slap_power = 3
+charge_power = 2
+contact = 6
+bunting = 7
+velocity = 4
+control = 5
+stamina = 6
+changeup = 5
+speed = 9
+arm = 3
+glove = 5
+reach = 2
+sure_hands = 5
+natural_positions = Array[String](["CF", "LF", "2B"])
+trajectory = 0
+hit_direction = 1
+spread = 2
+model_id = "goose"
+headshot_frame = Vector2(0.68, 0.2)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw5o2hyjb7f7l"
-path="res://.godot/imported/dale.png-0192d4577073323bc9fec0b1bfc94a64.ctex"
+uid="uid://cbu5hlar88ep2"
+path="res://.godot/imported/blobber.png-d77aac1078a9cb9b0870d6d421de8c3c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/dale.png"
-dest_files=["res://.godot/imported/dale.png-0192d4577073323bc9fec0b1bfc94a64.ctex"]
+source_file="res://assets/icons/blobber.png"
+dest_files=["res://.godot/imported/blobber.png-d77aac1078a9cb9b0870d6d421de8c3c.ctex"]
 
 [params]
 

@@ -77,7 +77,7 @@ func poll(m) -> InputFrame:
 			if batting and not _decided and m.pitch_t >= float(m.pitch.duration) * DECIDE_AT:
 				_decide(m)
 			if batting:
-				var goal := Vector2(m.aim.x + m.break_off.x, m.aim.y + m.break_off.y) + _cursor_err
+				var goal: Vector2 = m.pitch_crossing() + _cursor_err
 				f.stick = _steer(m.cursor, goal)
 				if _power:
 					# keep holding through a take; let go at the swing moment
