@@ -62,6 +62,7 @@ const SLIDE_DIST := 2.6   # runners start a slide this far from the base
 
 var state := GameState.new()
 var teams: Array[TeamData] = []
+var _powers := {}   # CharacterData -> Power (or null), kept for the whole game; see power_of
 var stage: Stage
 var inputs: Array[InputSource] = []
 var rng := RandomNumberGenerator.new()
@@ -247,6 +248,17 @@ func batter_char() -> CharacterData:
 	return teams[bat_team()].lineup[state.batter_idx[bat_team()]]
 
 
+## This character's power, the same object all game so it can remember things.
+## Null if he has none.
+func power_of(c: CharacterData) -> Power:
+	if not _powers.has(c):
+		var pw := AbilityDB.create_power(c.power_id)
+		if pw:
+			pw.owner_character = c
+		_powers[c] = pw
+	return _powers[c]
+
+
 func pitcher() -> Fielder:
 	return fielder_by_pos["P"]
 
@@ -422,6 +434,7 @@ func _start_half_inning() -> void:
 		var f := Fielder.new()
 		f.outfield_range = stage.outfield_range
 		add_child(f)
+		f.power = power_of(team.player_at(pos))
 		f.setup(team.player_at(pos), pos, spots[pos], team)
 		f.figure.posed.connect(_on_fielder_posed.bind(f))
 		fielders.append(f)
@@ -460,6 +473,7 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 	add_child(r)
 	var team := teams[bat_team()]
 	var pos := base_pos(base) if base > 0 else (batter_fig.position if batter_fig else Vector3(-BATTER_X, 0, 0))
+	r.power = power_of(team.lineup[idx])
 	r.setup(team.lineup[idx], idx, base, team, pos)
 	runners.append(r)
 	return r
@@ -901,7 +915,7 @@ func _start_windup(kind: String, quality := 0.0) -> void:
 	if kind == "special":
 		state.stars[fld_team()] -= 1
 		hud.flash(pitch.name + "!", Color(0.6, 0.9, 1.0), 1.0)
-	var pw := AbilityDB.create_power(p.character.power_id)
+	var pw := power_of(p.character)
 	if pw:
 		pw.modify_pitch(pitch)
 	p.figure.deliver(kind, WINDUP_TIME)
@@ -1057,7 +1071,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	if star:
 		AbilityDB.apply_star_swing(c.star_swing_id, hit)
 		hud.flash(AbilityDB.star_swing_name(c.star_swing_id) + "!", Color(1, 0.85, 0.2), 1.2)
-	var pw := AbilityDB.create_power(c.power_id)
+	var pw := power_of(c)
 	if pw:
 		pw.modify_hit(hit)
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
@@ -1218,7 +1232,7 @@ func _score_runs(n: int) -> void:
 
 
 func _use_power(c: CharacterData) -> void:
-	var pw := AbilityDB.create_power(c.power_id)
+	var pw := power_of(c)
 	if pw and pw.is_active_power():
 		if pw.activate(self):
 			hud.flash(pw.display_name() + "!", Color(0.9, 0.6, 1.0), 1.0)
@@ -1378,6 +1392,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		for f in fielders:
 			if f.no_catch_time > 0.0 or (f.diving() and not f.going_for_it()):
 				continue
+			if not f.can_catch(ball.position.y - f.position.y):
+				continue
 			var reach := f.catch_radius(CATCH_RADIUS, ball.vel.length())
 			var away := _flat_dist(ball.position, f.catch_center())
 			if _pull_toward(f, reach):
@@ -1474,13 +1490,13 @@ func intercept(f: Fielder) -> Array:
 	var reach := CATCH_RADIUS * 0.8
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y > CATCH_HEIGHT:
+		if p.y > CATCH_HEIGHT or not f.can_catch(p.y - f.position.y):
 			continue
 		var t := (i + 1) * PATH_DT
 		if _flat_dist(f.position, p) - reach <= f.speed_toward(p - f.position) * t:
 			return [t, p]
 	var last := ball_path[ball_path.size() - 1] if ball_path.size() > 0 else ball.position
-	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.speed, last]
+	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.run_speed(), last]
 
 
 ## Where the receiver of a throw should stand: of the points on the throw he
@@ -1495,7 +1511,7 @@ func _receive_point(f: Fielder) -> Vector3:
 	var best_d := INF
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) or p.y < 0.3:
+		if p.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) or p.y < 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var t := (i + 1) * PATH_DT
 		if _flat_dist(f.position, p) - reach > f.speed_toward(p - f.position) * t:
@@ -1637,6 +1653,8 @@ func _on_catch(f: Fielder) -> void:
 	transfer_time = maxf(transfer_time, f.recover_left())   # after a dive he has to get up first
 	f.anim.on_catch(ball.position, transfer_time, f.last_speed > 2.0)
 	pulled_by = null
+	if f.power:
+		f.power.on_catch(f, self)
 	if batted_in_air:
 		fly_out = true
 		_log("fly out caught by " + f.pos_name)
@@ -1815,11 +1833,11 @@ func out_margin(r: Runner) -> float:
 	var bp := base_pos(b)
 	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1)
 	var carry := maxf(0.0, _flat_dist(holder.position, bp) - BASE_TOUCH)
-	var ball_t := carry / holder.speed
+	var ball_t := carry / holder.run_speed()
 	if carry > THROW_MIN_DIST - BASE_TOUCH and not _should_run_it(b):
 		var cover := _cover_man(b, holder)
-		var flight := _flat_dist(holder.position, bp) / (THROW_SPEED * holder.character.arm_mult())
-		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.speed
+		var flight := _flat_dist(holder.position, bp) / holder.throw_speed(THROW_SPEED)
+		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.run_speed()
 		ball_t = maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t)
 	return runner_t - ball_t
 
@@ -1855,7 +1873,7 @@ func _cover_man(b: int, skip: Fielder = null) -> Fielder:
 	for f in fielders:
 		if f == skip:
 			continue
-		var t := maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.speed
+		var t := maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.run_speed()
 		if t < best_t:
 			best_t = t
 			best = f
@@ -1895,7 +1913,7 @@ func _tick_pending_throw(dt: float) -> void:
 func _launch_throw(b: int) -> void:
 	run_to_base = -1
 	var from := holder.hand_pos()
-	var spd := THROW_SPEED * holder.character.arm_mult()
+	var spd := holder.throw_speed(THROW_SPEED)
 	throw_target = b
 	throw_receiver = _cover_man(b, holder)
 	var bp := base_pos(b)
@@ -1907,7 +1925,7 @@ func _launch_throw(b: int) -> void:
 		aim = rp
 		for i in 3:
 			var t_arrive := maxf(_flat_dist(from, aim) / spd, 0.15)
-			aim = rp + to_base.normalized() * minf(left, throw_receiver.speed * t_arrive) if left > 0.0 else rp
+			aim = rp + to_base.normalized() * minf(left, throw_receiver.run_speed() * t_arrive) if left > 0.0 else rp
 	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
 	# a little scatter on every throw, and now and then a wild one (Sure Hands)
 	var miss := holder.character.throw_scatter()
@@ -1939,9 +1957,6 @@ func _move_runner(r: Runner, dt: float) -> void:
 	var to := target - r.position
 	to.y = 0
 	var spd := r.current_speed()
-	var pw := AbilityDB.create_power(r.character.power_id)
-	if pw:
-		spd = pw.modify_run_speed(spd)
 	var step := spd * dt
 	if to.length() <= step:
 		r.position = target

@@ -158,6 +158,8 @@ func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
 		var t: float = (i + 1) * MatchController.PATH_DT
 		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
 		var up := p.y - c.position.y
+		if not c.can_catch(up):
+			continue
 		var run := r + c.speed_toward(to) * t
 		if to.length() < run and up < top:
 			return 0   # he gets there on his feet
