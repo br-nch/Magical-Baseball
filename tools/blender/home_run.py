@@ -1,8 +1,8 @@
 """Home Run: a yellow, balding, paunchy everyman dad, and an offense-first catcher.
 
 characters.py builds him (home_run.glb) on the player's own skeleton. His skin,
-the sparse brown fringe and the shoes are fixed colours; the jersey and pants use
-TeamPrimary and TeamSecondary. He wears the standard bat and glove.
+hair, white jersey and blue pants are all fixed colours (no TeamPrimary or
+TeamSecondary), so he looks the same on every team. He wears the standard bat and glove.
 """
 import math
 
@@ -116,8 +116,8 @@ def mesh():
     skin = mat("HomeRunSkin", "f4ce24", grain="skin")
     skin_dark = mat("HomeRunSkinDark", "d6aa12", grain="skin")
     hair = mat("HomeRunHair", "4a3220", grain="wood")
-    jersey = mat("TeamSecondary", "f0efe6", grain="cloth")
-    trim = mat("TeamPrimary", "3a64a8", grain="cloth")
+    jersey = mat("HomeRunJersey", "f0efe6", grain="cloth")
+    trim = mat("HomeRunPants", "3a64a8", grain="cloth")
     shoe = mat("HomeRunShoes", "2a2830", grain="leather")
     belt = mat("HomeRunBelt", "3a2a1c", grain="leather")
     ink = mat("HomeRunInk", "281e16", grain="cloth")

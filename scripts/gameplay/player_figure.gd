@@ -53,6 +53,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	_keep_detail(model)
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat and ModelDB.body_bat_length(model_id) > 0.0:
 		bat_node = _attach_node(Node3D.new(), "bat_socket")   # just marks the grip: the club is in the model
@@ -191,6 +192,12 @@ func _install_motion() -> void:
 			var club := (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_SCALE_3D)
 			if club >= 0:
 				(made["bunt"] as Animation).track_set_key_value(club, 0, Vector3.ONE)
+			# and straight out of the hands, where the swing holds it
+			club = (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_ROTATION_3D)
+			if club >= 0:
+				var straight := skeleton.get_bone_rest(skeleton.find_bone("pseudopod")).basis.get_rotation_quaternion()
+				for k in (made["bunt"] as Animation).track_get_key_count(club):
+					(made["bunt"] as Animation).track_set_key_value(club, k, straight)
 		_baked[key] = made
 	var lib := anim.get_animation_library("")
 	for n in _baked[key]:
@@ -303,6 +310,7 @@ func slide() -> void:
 func mirror() -> void:
 	if pose_mirror == null and skeleton:
 		pose_mirror = PoseMirror.new()
+		pose_mirror.fig = self
 		skeleton.add_child(pose_mirror)
 
 
@@ -322,6 +330,13 @@ func _attach_node(item: Node3D, bone: String) -> Node3D:
 	skeleton.add_child(ba)
 	ba.add_child(item)
 	return item
+
+
+## Always draw the full mesh. The importer's simplified far-away versions drop
+## small features first, like the pupils on the pitcher's mound.
+func _keep_detail(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).lod_bias = 128.0
 
 
 func _recolor(n: Node, colors: Dictionary) -> void:

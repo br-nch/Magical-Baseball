@@ -17,7 +17,9 @@ extends SkeletonModifier3D
 ## Bunting plays its own pose ("bunt" in MotionClips): squared to the pitcher,
 ## bat level across the plate. The clip runs from standing taller (top of the
 ## zone) to knees bent (bottom), and is held at the frame that puts the bat at
-## the reticle's height, so the legs do the work and the solver only trims.
+## the aim's height, so the legs do most of the work; the arms then carry the
+## bat the rest of the way. There is no contact circle while bunting, so the
+## bat has to be where the bunt is aimed: it is what the player aims with.
 
 const CONTACT_AT := 0.30        # "swing": bat crosses the plate
 const LOAD_AT := 0.15           # "swing": hands loaded, just before the bat starts forward
@@ -28,8 +30,11 @@ const MAX_STRIDE_OUT := 0.22    # metres away from the plate (inside pitch)
 const MAX_SPINE_DEG := 34.0
 const SPINE_SHARE := 0.65       # how much of the aim the torso takes; the wrists do the rest
 const MAX_WRIST_DEG := 38.0
+const BUNT_WRIST_DEG := 20.0    # a bunt keeps the bat close to level; the arms do the rest
 const COIL_DEG := 24.0          # torso turned away from the pitcher at full charge
 const MAX_REACH_OFF := 0.55     # misses still aim for the reticle, within what a body can reach
+const BUNT_SHUFFLE := 0.35      # metres a bunter slides his feet when the arms alone don't reach
+const GRIP_NEAR := 0.2          # a hand this close to the bat's grip is holding it
 const SQUARE_TIME := 0.16       # seconds to square around to bunt (and to pull back)
 
 enum Mode { STANCE, CHARGE, SWING, BUNT }
@@ -41,6 +46,7 @@ var mode := Mode.STANCE
 var _spine := -1
 var _bat := -1
 var _root := -1
+var _arms: Array[PackedInt32Array] = []   # upper arm, forearm, hand of each side
 var _sweet_local := Vector3(0, 0.53, 0)   # sweet spot in bat_socket space
 var _tip_local := Vector3(0, 0.67, 0)
 var _pivot := Vector3.ZERO     # spine origin at contact
@@ -74,6 +80,7 @@ var _contact_done := false
 
 # current solved correction (smoothed)
 var _stride := 0.0
+var _shuffle := 0.0            # bunt: feet slid along the plate line to make up what the arms can't
 var _spine_rot := Quaternion.IDENTITY
 var _wrist_rot := Quaternion.IDENTITY   # in bat_socket space
 var _w := 0.0
@@ -109,6 +116,10 @@ func _calibrate() -> void:
 	_spine = sk.find_bone("spine")
 	_bat = sk.find_bone("bat_socket")
 	_root = sk.find_bone("root")
+	for side: String in ["L", "R"]:
+		var ids := PackedInt32Array([sk.find_bone("upper_arm." + side), sk.find_bone("forearm." + side), sk.find_bone("hand." + side)])
+		if not ids.has(-1):
+			_arms.append(ids)
 	# bat length from its mesh, in bat_socket space (the knob end is at the hands)
 	var box := AABB()
 	var first := true
@@ -401,7 +412,7 @@ func _solve(target: Vector3) -> void:
 	# wrists: the rest, rotating the bat about the hands
 	var hands := piv + spine * (_hands - _pivot)
 	var sweet := piv + spine * (_sweet - _pivot)
-	var wr := _arc((sweet - hands).normalized(), (target - hands).normalized(), MAX_WRIST_DEG, 1.0)
+	var wr := _arc((sweet - hands).normalized(), (target - hands).normalized(), BUNT_WRIST_DEG if mode == Mode.BUNT else MAX_WRIST_DEG, 1.0)
 	# keep the wrist turn in the bat's own frame so it rides along the whole swing
 	var bb := (Basis(spine) * _bat_basis).orthonormalized()
 	var wrist_local := Quaternion(bb.inverse() * Basis(wr) * bb)
@@ -444,9 +455,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		_record_bat(sk)
 		return
 	# stride: slide the whole body along the plate line
-	if _root >= 0 and absf(_stride) > 0.0005:
+	if mode != Mode.BUNT:
+		_shuffle = 0.0
+	var step := _stride * w + _shuffle
+	if _root >= 0 and absf(step) > 0.0005:
 		var g := sk.get_bone_global_pose(_root)
-		g.origin += _fwd * _stride * w
+		g.origin += _fwd * step
 		sk.set_bone_global_pose(_root, g)
 	# torso: aim + power-swing coil (and an over-turn after a big miss)
 	var yaw := 0.0
@@ -472,7 +486,43 @@ func _process_modification_with_delta(delta: float) -> void:
 		var g := sk.get_bone_global_pose(_bat)
 		g.basis = g.basis * Basis(wq)
 		sk.set_bone_global_pose(_bat, g)
+	if mode == Mode.BUNT and _bat >= 0:
+		_carry_bat(sk, (target - sk.get_bone_global_pose(_bat) * _sweet_local) * w)
+		var short := (target - sk.get_bone_global_pose(_bat) * _sweet_local).dot(_fwd)
+		# always easing back, so he only stands as far over as this aim needs
+		_shuffle = clampf(_shuffle * 0.98 + short * w * 0.25, -BUNT_SHUFFLE, BUNT_SHUFFLE)
 	_record_bat(sk)
+
+
+## Move the hands on the bat (both, or the only one for one-handed hitters) by
+## this much, as far as the arms go, bending the elbows and keeping the grip.
+func _carry_bat(sk: Skeleton3D, by: Vector3) -> void:
+	var grip := sk.get_bone_global_pose(_bat).origin
+	var holding: Array[PackedInt32Array] = []
+	for arm in _arms:
+		var hand := sk.get_bone_global_pose(arm[2]).origin
+		if hand.distance_to(grip) > GRIP_NEAR:
+			continue
+		holding.append(arm)
+		# both hands move together, so neither may be asked for more than its arm has
+		var shoulder := sk.get_bone_global_pose(arm[0]).origin
+		var elbow := sk.get_bone_global_pose(arm[1]).origin
+		var length := shoulder.distance_to(elbow) + elbow.distance_to(hand)
+		by = (hand + by - shoulder).limit_length(length * 0.995) + shoulder - hand
+	for arm in holding:
+		var a := sk.get_bone_global_pose(arm[0])
+		var b := sk.get_bone_global_pose(arm[1])
+		var c := sk.get_bone_global_pose(arm[2])
+		var bend := PoseRig._two_bone(a.origin, c.origin + by, a.origin.distance_to(b.origin),
+				b.origin.distance_to(c.origin), b.origin - a.origin)
+		a.basis = Basis(_arc(b.origin - a.origin, (bend[0] as Vector3) - a.origin, 180.0, 1.0)) * a.basis
+		sk.set_bone_global_pose(arm[0], a)
+		b = sk.get_bone_global_pose(arm[1])
+		var wrist := sk.get_bone_global_pose(arm[2]).origin
+		b.basis = Basis(_arc(wrist - b.origin, (bend[1] as Vector3) - b.origin, 180.0, 1.0)) * b.basis
+		sk.set_bone_global_pose(arm[1], b)
+		c.origin = sk.get_bone_global_pose(arm[2]).origin
+		sk.set_bone_global_pose(arm[2], c)
 
 
 # ---------------------------------------------------------------- trail

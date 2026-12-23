@@ -10,12 +10,13 @@ extends CanvasLayer
 ## in CONTROLS below: change a binding there and the strip follows.
 
 ## Button pictures for each role. Each entry is [button, caption]. Buttons:
-## A B X Y (face buttons), RB LB (bumpers), "S" (the stick), "hold:A" (held),
+## A B X Y (face buttons), RB LB (bumpers), LT RT (triggers),
+## "S" (the stick), "hold:A" (held),
 ## "S+A" (stick and A together). Keep captions to one short word.
 const CONTROLS := {
 	"batting": [["A", "Swing"], ["hold:A", "Charge"], ["hold:B", "Bunt"], ["Y", "Star"], ["RB", "Power"]],
 	"pitching": [["S", "Aim"], ["A", "Pitch"], ["hold:A", "Fastball"], ["B", "Change"], ["Y", "Special"], ["RB", "Power"]],
-	"fielding": [["S", "Run"], ["B", "1st"], ["Y", "2nd"], ["X", "3rd"], ["A", "Home"]],
+	"fielding": [["S", "Run"], ["LT", "Dive"], ["RT", "Jump"], ["B", "1st"], ["Y", "2nd"], ["X", "3rd"], ["A", "Home"]],
 	"running": [["X", "Go"], ["hold:X", "Keep going"], ["B", "Back"]],
 }
 
@@ -353,7 +354,7 @@ class ControlStrip extends Control:
 	func _button_w(b: String) -> float:
 		match b:
 			"S+A": return 46.0
-			"RB", "LB": return 30.0
+			"RB", "LB", "LT", "RT": return 30.0
 		return 22.0
 
 	## Draws button `b` with its left edge at pos.x, centered on pos.y.
@@ -367,7 +368,7 @@ class ControlStrip extends Control:
 				Hud.stick(self, pos + Vector2(11, 0))
 				draw_string(MenuStyle.font(0.6), pos + Vector2(20, 5), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MenuStyle.DIM)
 				Hud.face_button(self, "A", pos + Vector2(35, 0), held)
-			"RB", "LB":
+			"RB", "LB", "LT", "RT":
 				Hud.bumper(self, key, pos + Vector2(15, 0))
 			_:
 				Hud.face_button(self, key, pos + Vector2(11, 0), held)

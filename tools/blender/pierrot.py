@@ -3,9 +3,9 @@
 characters.py builds him (pierrot.glb) on the player's own skeleton. A loose
 white blouse with three big black pom-poms, a pleated ruff, wide white
 trousers and black slippers. His face is white greasepaint with high, sad
-brows and a single painted tear. A black skullcap hugs the back of his head under the
-ballcap, and the ballcap is the only part in team colours (TeamPrimary crown,
-TeamSecondary brim and button).
+brows and a single painted tear. He wears the
+classic plain black skullcap instead of a ballcap. Nothing on him uses the
+TeamPrimary / TeamSecondary materials, so he looks the same on every team.
 """
 import math
 
@@ -130,8 +130,8 @@ def ruff(b, m, at, inner, outer, pleats, w, lift=0.0):
                 i0 + V((0, 0, -0.012))), m, w)
 
 
-def head(b, skin, skin_dark, skull, cap, brim):
-    """The house head, a little narrower and longer, under a skullcap and ballcap."""
+def head(b, skin, skin_dark, skull):
+    """The house head, a little narrower and longer, under a skullcap."""
     w = {"head": 1}
     rings = ((1.050, 0.085, -0.180, 0.066), (1.120, 0.186, -0.226, 0.170),
              (1.250, 0.232, -0.232, 0.222), (1.400, 0.226, -0.232, 0.228),
@@ -165,28 +165,13 @@ def head(b, skin, skin_dark, skull, cap, brim):
         b.poly(tri, skin_dark, w)
     # The black skullcap, snug over the back of the head where the house hair goes.
     b.ball((0, 0.034, 1.282), (0.258, 0.214, 0.198), skull, 20, 12, w)
-    # The house ballcap in team colours.
+    # Its crown: a low, plain dome fitted over the top of the head, no brim.
     b.loft([
-        {"c": (0, -0.004, 1.388), "r": (0.266, 0.288), "w": w},
-        {"c": (0, 0.000, 1.495), "r": (0.246, 0.264), "w": w},
-        {"c": (0, 0.012, 1.580), "r": (0.152, 0.155), "w": w},
-    ], cap, segments=18, power=1.25)
-    b.ball((0, 0.020, 1.585), (0.030, 0.030, 0.018), brim, 10, 6, w)
-    y0, y1 = -0.262, -0.405
-    top = [(-0.210, y0, 1.425), (0.210, y0, 1.425), (0.160, y1, 1.405), (-0.160, y1, 1.405)]
-    bot = [(x, y, z - 0.022) for x, y, z in top]
-    b.poly(top[::-1], cap, w)
-    b.poly(bot, brim, w)
-    for i in range(4):
-        j = (i + 1) % 4
-        b.poly((top[i], top[j], bot[j], bot[i]), cap, w)
-    star = []  # the league's four-point sparkle
-    for i in range(8):
-        a = math.pi / 2 + i * math.pi / 4
-        r = 0.055 if i % 2 == 0 else 0.018
-        x, z = r * math.cos(a), 1.492 + r * math.sin(a)
-        star.append((x, -0.277 - (1.495 - z) * 0.21 + max(z - 1.495, 0) * 1.3, z))
-    b.poly(star, brim, w)
+        {"c": (0, 0.000, 1.350), "r": (0.250, 0.286), "w": w},
+        {"c": (0, 0.004, 1.440), "r": (0.242, 0.268), "w": w},
+        {"c": (0, 0.004, 1.500), "r": (0.180, 0.194), "w": w},
+        {"c": (0, 0.012, 1.532), "r": (0.100, 0.108), "w": w},
+    ], skull, segments=18, power=1.25)
 
 
 def mesh():
@@ -197,8 +182,6 @@ def mesh():
     black = mat("PierrotBlack", "1c1c22", grain="cloth")
     ruff_m = mat("PierrotRuff", "faf8f4", grain="cloth")
     slipper = mat("PierrotSlipper", "202026", grain="leather")
-    cap = mat("TeamPrimary", "b8452f", grain="cloth")
-    brim = mat("TeamSecondary", "d6ad52", grain="cloth")
 
     b = Builder()
     hw, sw, cw = {"hips": 1}, {"spine": 1}, {"chest": 1}
@@ -279,7 +262,7 @@ def mesh():
         b.ball((fx, -0.150, 0.062), (0.072, 0.070, 0.056), slipper, 14, 9, {ft: 1})
         b.ball((fx, -0.205, 0.098), (0.026, 0.024, 0.024), black, 8, 6, {ft: 1})
 
-    head(b, skin, skin_dark, black, cap, brim)
+    head(b, skin, skin_dark, black)
     pivot = V((0, 0, 1.06))
     for i, w in enumerate(b.weights):
         if w == {"head": 1}:
