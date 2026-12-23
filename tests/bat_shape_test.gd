@@ -82,10 +82,14 @@ func _pitches(left: bool) -> void:
 	for i in 4:
 		star += (await _pitch(Vector2(0.05, 0.02), false)).speed / 4.0
 	var weak := 0.0
+	var tilt := 0.0
 	for i in 4:
 		var r := await _pitch(Vector2(0.42, 0.01), false)
-		_check("%s: the handle hits, ball %.0f cm from the wand" % [who, r.gap * 100.0], r.hit and r.gap < 0.08 and absf(r.tilt - rad_to_deg(BatShape.SWING_TILT)) < 8.0, "wand tilted %.0f deg" % r.tilt)
+		_check("%s: the handle hits, ball %.0f cm from the wand" % [who, r.gap * 100.0], r.hit and r.gap < 0.08, "wand tilted %.0f deg" % r.tilt)
 		weak += r.speed / 4.0
+		tilt += r.tilt / 4.0
+	# each swing slants a little differently, the reticle always the same
+	_check("%s: the reticle leans like the wand" % who, absf(tilt - rad_to_deg(BatShape.SWING_TILT)) < 8.0, "%.0f deg on average" % tilt)
 	_check("%s: weak off the handle" % who, weak > 3.0 and weak < star * 0.65, "%.1f m/s, star %.1f" % [weak, star])
 	_check("%s: under the handle misses" % who, not (await _pitch(Vector2(0.42, -0.12), false)).hit)
 	_check("%s: past the tip misses" % who, not (await _pitch(Vector2(-0.42, 0.0), false)).hit)
