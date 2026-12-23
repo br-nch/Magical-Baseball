@@ -10,6 +10,8 @@ const Y := 8
 const RB := 16
 const START := 32
 const LB := 64
+const LT := 128
+const RT := 256
 
 var stick := Vector2.ZERO  # x = right, y = up
 var held := 0

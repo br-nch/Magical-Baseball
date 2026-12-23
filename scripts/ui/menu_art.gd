@@ -86,7 +86,7 @@ static func key(ci: CanvasItem, b: String, pos: Vector2, scale := 1.4) -> float:
 	var k := b.trim_prefix("hold:")
 	var w := 24.0
 	match k:
-		"RB", "LB": w = 30.0
+		"RB", "LB", "RT", "LT": w = 30.0
 		"START": w = 50.0
 		"S+A": w = 48.0
 	ci.draw_set_transform(pos, 0.0, Vector2(scale, scale))
@@ -97,7 +97,7 @@ static func key(ci: CanvasItem, b: String, pos: Vector2, scale := 1.4) -> float:
 		"S+A":
 			Hud.stick(ci, Vector2(12, 0))
 			_face(ci, "A", Vector2(36, 0), false)
-		"RB", "LB":
+		"RB", "LB", "RT", "LT":
 			Hud.bumper(ci, k, mid)
 		"START":
 			ci.draw_rect(Rect2(0, -9, w, 18), WHITE)

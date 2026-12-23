@@ -17,8 +17,8 @@ const SECTIONS := [
 ]
 ## Keyboard stand-ins, shown for a player with no controller (see PlayerInput).
 const KEYS := [
-	[["S", "WASD"], ["A", "J"], ["B", "K"], ["X", "U"], ["Y", "I"], ["RB", "O"], ["START", "Enter"]],
-	[["S", "Arrows"], ["A", "Num 1"], ["B", "Num 2"], ["X", "Num 4"], ["Y", "Num 5"], ["RB", "Num 6"], ["START", "Num Enter"]],
+	[["S", "WASD"], ["A", "J"], ["B", "K"], ["X", "U"], ["Y", "I"], ["RB", "O"], ["LT", "E"], ["RT", "Space"], ["START", "Enter"]],
+	[["S", "Arrows"], ["A", "Num 1"], ["B", "Num 2"], ["X", "Num 4"], ["Y", "Num 5"], ["RB", "Num 6"], ["LT", "Num 7"], ["RT", "Num 0"], ["START", "Num Enter"]],
 ]
 
 var _pads: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
