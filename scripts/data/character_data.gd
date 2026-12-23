@@ -58,7 +58,6 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 ## ('"Dead Ball" Dooley'). Blank = the display name is the whole name.
 @export var full_name := ""
 @export var number := 0
-@export var placeholder := false              # stand-in until the real character is designed
 
 @export_group("Batting")
 @export_range(1, 10) var slap_power := 5      # exit speed on a normal swing
@@ -171,6 +170,11 @@ func face_pitcher(pitcher: CharacterData) -> void:
 
 func bats_text() -> String:
 	return BATS_NAMES[bats]
+
+
+## Scorecard shorthand, bats/throws: "L/R", or "S/L" for a switch hitter.
+func hands_text() -> String:
+	return "%s/%s" % [BATS_NAMES[bats][0], "L" if throws_left else "R"]
 
 
 func strike_zone() -> Vector2:

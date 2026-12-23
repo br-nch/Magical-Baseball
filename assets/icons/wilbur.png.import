@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpaw8lui06qn1"
-path="res://.godot/imported/doug.png-ac67bd58e7ac1f5ec4028399b61d579c.ctex"
+uid="uid://cs3dyutcdfx3a"
+path="res://.godot/imported/wilbur.png-e83dbce7b6821516ec9bdc130fb36b3c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/doug.png"
-dest_files=["res://.godot/imported/doug.png-ac67bd58e7ac1f5ec4028399b61d579c.ctex"]
+source_file="res://assets/icons/wilbur.png"
+dest_files=["res://.godot/imported/wilbur.png-e83dbce7b6821516ec9bdc130fb36b3c.ctex"]
 
 [params]
 

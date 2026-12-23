@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcp7g43txhwlb"
-path="res://.godot/imported/biff.png-e6a2ab577de6ab63150485c6edf49da5.ctex"
+uid="uid://cnn08u2p3tvx4"
+path="res://.godot/imported/sterling.png-06404f5c9c51b6fc77d1d686be0dbac4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/biff.png"
-dest_files=["res://.godot/imported/biff.png-e6a2ab577de6ab63150485c6edf49da5.ctex"]
+source_file="res://assets/icons/sterling.png"
+dest_files=["res://.godot/imported/sterling.png-06404f5c9c51b6fc77d1d686be0dbac4.ctex"]
 
 [params]
 
