@@ -36,9 +36,11 @@ Contact or power is decided by when you press A. Pressing after the pitcher lets
 
 The ball never goes under the ground: a pitch steered into the dirt skips up off it (and is a ball if you take it), and hits bounce and roll over the mound and the hill. It spins too: backspin on fastballs, flies and throws, less on a changeup, the axis leaning with the break, and rolling on the ground. The spin is looks only. `tests/ball_ground_test.gd` checks all of it.
 
-## The two clubs and the HUD
+## Clubs and the HUD
 
-It's always the same two clubs: **Larch County Surveyors** (LCS, teal and brass, away / player 1) and **Eastvale Night Shift** (ENS, midnight and amber, home). Names, short names and colors are in `GameModes.TEAMS` (`scripts/core/game_modes.gd`); colors feed the TeamPrimary / TeamSecondary uniform materials. The 16x16 pixel logos are drawn in `tools/teams/draw.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`.
+Versus CPU and Two Players open on **Pick a team** (`scripts/ui/team_select.gd`): eight clubs, plus two made-up teams the players put together themselves (**Y** on one changes its place, name and two colours; saved between sessions). Both sides pick at once and can't take the same tile; the CPU picks after you. When the two main colours are too alike, the home side swaps its colours round, or wears white or black if that doesn't help.
+
+Clubs, and the places, nicknames and colours for made-up teams, are lists in `scripts/data/clubs.gd`. `GameModes.TEAMS` holds the two playing now; anything that skips the screen gets the first two clubs. Colors feed the TeamPrimary / TeamSecondary uniform materials. Every club and nickname has a 16x16 pixel logo named after its short name, drawn in `tools/teams/draw.py` and `draw_more.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`. `tests/clubs_test.gd` checks logos, colours and saving.
 
 The in-game HUD (`scripts/ui/hud.gd`) keeps text to a minimum: a score bug top left (logos, runs, stars left, inning arrow, bases, ball / strike / out dots), a batter chip and a pitcher chip before each pitch (icon, number, rating pictures with stars, which side the batter hits from, the pitcher's arm-left bar and pitch count), big call-outs in the middle, and one row of button pictures along the bottom for each human player (CPU sides get none). What the buttons say for each role is the `CONTROLS` table at the top of `hud.gd`: change a binding there and the strip follows.
 

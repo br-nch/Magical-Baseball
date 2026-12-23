@@ -1,7 +1,7 @@
 class_name TeamData
 extends Resource
 ## A drafted team: batting order plus who plays where. Name, short name, colors
-## and logo are the club's; see GameModes.TEAMS.
+## and logo are the club's; see Clubs.
 
 const POSITIONS := ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]
 
