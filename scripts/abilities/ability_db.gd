@@ -39,6 +39,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 const POWER_INFO := {
 	&"long_legs": ["LONG LEGS", "Catches balls nobody else can reach, but can't bend: grounders roll between his stilts."],
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
+	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
 }
 
 
@@ -62,6 +63,8 @@ static func create_power(id: StringName) -> Power:
 			return null
 		&"long_legs":
 			return LongLegs.new()
+		&"platter_run":
+			return PlatterRun.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)

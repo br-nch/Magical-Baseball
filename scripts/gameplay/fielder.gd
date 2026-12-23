@@ -6,6 +6,7 @@ var power: Power   # his power for this game, or null (set before setup)
 var pos_name := ""
 var home_spot := Vector3.ZERO
 var has_ball := false
+var carry_time := 0.0          # s since the ball was out of the glove (negative: not yet)
 var no_catch_time := 0.0
 ## Base sprint speed (m/s) before the Speed stat. Kept below big-league
 ## range on purpose: even a perfect read leaves some balls uncatchable.
@@ -57,6 +58,7 @@ func reset_position() -> void:
 	speed = BASE_SPEED * character.speed_mult() * _pos_mult()
 	position = home_spot
 	has_ball = false
+	carry_time = 0.0
 	no_catch_time = 0.0
 	dive_t = -1.0
 	jump_t = -1.0
@@ -210,9 +212,16 @@ func move_to(p: Vector3, dt: float) -> void:
 	figure.locomotion(last_speed)
 
 
+## How fast he'll cover ground once he has the ball in hand.
+func carry_speed() -> float:
+	return power.carry_speed(self) if power else speed
+
+
 ## Running back (away from home plate) is slower than running in, like Statcast shows.
 func speed_toward(dir: Vector3) -> float:
 	var spd := run_speed()
+	if has_ball and carry_speed() > speed:
+		return spd   # sprinting with it (Sterling), not backing up under a ball
 	var out := Vector3(position.x, 0, position.z)
 	if out.length() < 1.0 or dir.length() < 0.01:
 		return spd
