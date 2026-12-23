@@ -34,6 +34,7 @@ var crumbs: CPUParticles3D
 var bites := 0
 var _stuff := -1.0                # seconds since he had to stuff it in, -1 = not
 var _stuff_from := Vector3.ZERO
+var _open := 0.0                  # how wide his mouth is for a bite (0..1)
 var _done := false
 
 
@@ -127,6 +128,7 @@ func _process(dt: float) -> void:
 		var d: float = f - BITES[i]
 		var size := 1.0 if i == BITES.size() - 1 else 0.75
 		open = maxf(open, size * (smoothstep(-6.0, -2.0, d) if d < 0.0 else 1.0 - smoothstep(0.0, 1.5, d)))
+	_open = open
 	mouth.visible = open > 0.05
 	mouth.scale = Vector3(1.0, open, 1.0)
 	# cheeks fill with each bite and work away at it until the gulp
@@ -185,6 +187,8 @@ func _follow() -> void:
 	# frosting toward whoever he's facing, bitten edge toward his mouth
 	var front := (ahead - up * ahead.dot(up)).normalized()
 	var at := hand + up * GRIP
+	# each bite goes in his mouth, not next to it
+	at = at.lerp(lips + ahead * 0.02 - up * (RING + DOUGH * 0.6), minf(_open * 1.3, 1.0))
 	if _stuff >= 0.0:
 		at = _stuff_from.lerp(lips, clampf(_stuff / STUFF_TIME, 0.0, 1.0))
 	var sc := donut.scale

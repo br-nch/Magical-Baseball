@@ -580,11 +580,11 @@ static func eat_donut() -> Array:
 	var gaze := P({handL = _turned(yaw, Vector3(0.13, -0.45, 0.90)), head = Vector3(-46, 7, -7)}, admire)
 	var bite := func(deep: float, lean: float) -> Dictionary:
 		return P({chest = Vector3(yaw, 6 + lean, 0), head = Vector3(-52, 10 + lean, 0), off = Vector3(-0.02, 0, -0.04),
-				handL = _turned(yaw, Vector3(0.02, -0.40 - lean * 0.004, 0.80 + deep))}, admire)
+				handL = _turned(yaw, Vector3(-0.04, -0.40 - lean * 0.004, 0.80 + deep))}, admire)
 	var chew := func(side: float) -> Dictionary:
 		return P({chest = Vector3(yaw, 0, side * 2), head = Vector3(-52 + side * 5, 0, side * 6), off = Vector3(-0.02, 0, -0.025),
 				handL = _turned(yaw, Vector3(0.12, -0.45, 0.80))}, admire)
-	var shove := P({handL = _turned(yaw, Vector3(0.02, -0.32, 0.98)), head = Vector3(-52, -8, 0), chest = Vector3(yaw, -2, 0)}, bite.call(0.10, 0.0))
+	var shove := P({handL = _turned(yaw, Vector3(-0.04, -0.33, 0.96)), head = Vector3(-52, -8, 0), chest = Vector3(yaw, -2, 0)}, bite.call(0.10, 0.0))
 	var munch := P({handL = _turned(yaw, Vector3(0.18, -0.38, 0.78))}, chew.call(1.0))
 	# down it goes, chin up, hand on a happy belly
 	var belly := {fistL = _turned(yaw, Vector3(-0.8, -0.4, 0)), gripL = _turned(yaw, Vector3(0, 0, 1)), elbowL = _turned(yaw, Vector3(1, 0, -0.3))}

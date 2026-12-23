@@ -44,6 +44,13 @@ static func glove_scene_path(model_id: String) -> String:
 	return "res://assets/models/glove.glb"
 
 
+## The tray a body carries the ball on in the field (characters/
+## <model_id>_platter.glb, on platter_socket), or "" for everyone without one.
+static func platter_scene_path(model_id: String) -> String:
+	var path := "res://assets/models/characters/%s_platter.glb" % model_id
+	return path if model_id != "" and ResourceLoader.exists(path) else ""
+
+
 ## Bodies that bat with a part of themselves (Blobber's pseudopod): the club's
 ## length in metres along bat_socket's +Y. They hold no bat model.
 const BODY_BATS := {"blobber": 0.72}
