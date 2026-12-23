@@ -6,9 +6,7 @@ extends CanvasLayer
 signal resumed
 signal quit_to_menu
 
-const ROWS := ["RESUME", "QUIT TO MENU"]
-const W := 420.0
-const H := 270.0
+const ROWS := ["Resume", "Quit"]
 
 var note := "":   # why the game paused itself ("" when a player asked)
 	set(v):
@@ -69,18 +67,18 @@ class View extends Control:
 
 	func _draw() -> void:
 		var S := size
-		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.45))
-		var p := Vector2((S.x - PauseMenu.W) * 0.5, (S.y - PauseMenu.H) * 0.5)
-		MenuStyle.slab(self, p, Vector2(PauseMenu.W, PauseMenu.H), MenuStyle.PANEL, 20)
-		MenuStyle.slab(self, p + Vector2(0, PauseMenu.H - 6), Vector2(PauseMenu.W, 6), MenuStyle.GOLD, 0.5)
-		var x := p.x + 44
-		MenuStyle.text(self, Vector2(x, p.y + 56), "PAUSED", 34, MenuStyle.CHALK, MenuStyle.font(0.7, 3))
+		draw_rect(Rect2(Vector2.ZERO, S), Color(MenuArt.INK, 0.55))
+		var mid := S * 0.5
+		var tw := MenuArt.width("Paused", 84, MenuArt.BIG)
+		MenuArt.arch(self, Vector2(mid.x - tw * 0.5, mid.y - 70), "Paused", 84, MenuArt.PINK, 16, 24)
 		if menu.note != "":
-			MenuStyle.text(self, Vector2(x, p.y + 82), menu.note, 14, MenuStyle.GOLD, MenuStyle.font(0.2))
+			var nw := MenuArt.width(menu.note, 24)
+			MenuArt.word(self, Vector2(mid.x - nw * 0.5, mid.y - 18), menu.note, 24, MenuArt.WHITE, MenuArt.SMALL, 10)
 		for i in PauseMenu.ROWS.size():
-			var at := Vector2(x, p.y + 98 + i * 54)
 			var on := i == menu.sel
-			MenuStyle.slab(self, at, Vector2(320, 44), MenuStyle.GOLD if on else MenuStyle.ROW)
-			MenuStyle.text(self, at + Vector2(24, 30), PauseMenu.ROWS[i], 20, MenuStyle.INK if on else MenuStyle.CHALK, MenuStyle.font(0.55, 2))
-		var bx := MenuStyle.button(self, Vector2(x + 11, p.y + PauseMenu.H - 32), "A", "SELECT")
-		MenuStyle.button(self, Vector2(bx + 11, p.y + PauseMenu.H - 32), "B", "RESUME")
+			var fs := 46 if on else 36
+			var w := MenuArt.width(PauseMenu.ROWS[i], fs, MenuArt.BIG)
+			var at := Vector2(mid.x - w * 0.5, mid.y + 56 + i * 68)
+			if on:
+				MenuArt.ball(self, at + Vector2(-42, -16), 19.0)
+			MenuArt.word(self, at, PauseMenu.ROWS[i], fs, MenuArt.YELLOW if on else MenuArt.WHITE, MenuArt.BIG, 16)

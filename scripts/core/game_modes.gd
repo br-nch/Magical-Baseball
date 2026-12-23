@@ -3,22 +3,13 @@ extends RefCounted
 ## Every way into the game, in main-menu order, plus the saved settings.
 ##
 ## Adding a mode: add an entry here and handle its id in Main._launch().
-## The draft is listed but closed: when it exists it should produce two
-## TeamData and hand them to Main._start_game(mode, away, home).
 
 const MENU := [
-	{"id": "cpu", "title": "VERSUS CPU", "enabled": true,
-		"blurb": "Take turns with the computer picking players, nine each, then play it."},
-	{"id": "2p", "title": "TWO PLAYERS", "enabled": true,
-		"blurb": "Two controllers, one screen. Take turns picking players, nine each; nobody plays for both teams. Player 1 is the away side and picks first."},
-	{"id": "tutorial", "title": "TUTORIAL", "enabled": true,
-		"blurb": "Every control on one card, then a practice game."},
-	{"id": "draft", "title": "DRAFT", "enabled": false,
-		"blurb": "Both managers pick their teams from the full player pool before the first pitch. Not open yet."},
-	{"id": "options", "title": "OPTIONS", "enabled": true,
-		"blurb": "Game length and park."},
-	{"id": "quit", "title": "QUIT", "enabled": true,
-		"blurb": ""},
+	{"id": "cpu", "title": "1 Player"},
+	{"id": "2p", "title": "2 Players"},
+	{"id": "tutorial", "title": "How to Play"},
+	{"id": "options", "title": "Options"},
+	{"id": "quit", "title": "Quit"},
 ]
 
 ## The two clubs, always the same two: away (player 1), home. The short name
@@ -30,8 +21,10 @@ const TEAMS := [
 	{"name": "Eastvale Night Shift", "short": "ENS", "primary": Color(0.15, 0.18, 0.29), "secondary": Color(0.94, 0.71, 0.29)},
 ]
 
-const PARKS := ["sandlot", "classic"]
-const PARK_NAMES := {"sandlot": "SANDLOT PARK", "classic": "CLASSIC PARK"}
+## The parks to choose from: id and the name players see. "Classic" is the
+## sandlot field (SandlotPark).
+const PARKS := ["sandlot"]
+const PARK_NAMES := {"sandlot": "Classic"}
 const SETTINGS_PATH := "user://settings.cfg"
 
 
@@ -45,6 +38,8 @@ static func load_settings() -> Dictionary:
 	if cfg.load(SETTINGS_PATH) == OK:
 		for k in s.keys():
 			s[k] = cfg.get_value("game", k, s[k])
+	if not s.park in PARKS:  # saved when there was another park to pick
+		s.park = PARKS[0]
 	return s
 
 

@@ -18,7 +18,7 @@ signal done(away: TeamData, home: TeamData)
 
 const REPEAT_DELAY := 0.34
 const REPEAT_RATE := 0.12
-const FIELD_W := 420.0
+const FIELD_W := 400.0
 const FIELD_S := 400.0     # diamond scale: base path = 0.33 * FIELD_S
 const ORDER_ROW := 36.0
 ## Where each position stands, relative to home plate, in FIELD_S units (screen y down).
@@ -28,9 +28,9 @@ const SPOTS := {
 	"SS": Vector2(-0.135, -0.43), "3B": Vector2(-0.275, -0.25),
 	"LF": Vector2(-0.36, -0.66), "CF": Vector2(0, -0.78), "RF": Vector2(0.36, -0.66),
 }
-const GRASS := Color(0.20, 0.36, 0.22)
-const GRASS_DARK := Color(0.16, 0.30, 0.19)
-const DIRT := Color(0.55, 0.40, 0.27)
+const GRASS := Color(0.33, 0.62, 0.27)
+const GRASS_DARK := Color(0.28, 0.55, 0.23)
+const DIRT := Color(0.76, 0.51, 0.31)
 
 var vs_cpu := false
 var sides: Array[Board] = []
@@ -174,7 +174,7 @@ func _drop(s: Board) -> void:
 func spot_point(s: Board, spot: String) -> Vector2:
 	if spot.begins_with("#"):
 		var i := int(spot.substr(1))
-		return s.origin + Vector2(FIELD_W + 36, 96 + i * ORDER_ROW)
+		return s.origin + Vector2(FIELD_W + 28, 96 + i * ORDER_ROW)
 	return home_point(s) + SPOTS[spot] * FIELD_S
 
 
@@ -215,9 +215,8 @@ class View extends Control:
 
 	func _draw() -> void:
 		var S := size
-		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.55))
-		MenuStyle.text(self, Vector2(48, 46), "LINEUPS", 28, MenuStyle.CHALK, MenuStyle.font(0.6, 3))
-		MenuStyle.slab(self, Vector2(48, 56), Vector2(150, 5), MenuStyle.GOLD, 5)
+		draw_rect(Rect2(Vector2.ZERO, S), Color(MenuArt.INK, 0.45))
+		MenuArt.word(self, Vector2(52, 56), "Lineups", 42, MenuArt.YELLOW, MenuArt.BIG, 18)
 		var pw := (S.x - 48 * 2 - 24) / 2.0
 		for s in scr.sides:
 			var pos := Vector2(48 + s.index * (pw + 24), 78)
@@ -227,10 +226,10 @@ class View extends Control:
 
 	func _draw_side(s: LineupScreen.Board, pos: Vector2, sz: Vector2) -> void:
 		var accent: Color = s.team.primary.lightened(0.35)
-		draw_rect(Rect2(pos, sz), MenuStyle.PANEL)
-		draw_rect(Rect2(pos, Vector2(sz.x, 4)), accent)
-		var who := "CPU" if s.cpu else "PLAYER %d" % (s.index + 1)
-		MenuStyle.text(self, pos + Vector2(14, 28), "%s  -  %s" % [who, s.team.team_name.to_upper()], 16, accent, MenuStyle.font(0.55, 2))
+		MenuArt.card(self, Rect2(pos, sz))
+		var who := "CPU" if s.cpu else "P%d" % (s.index + 1)
+		MenuArt.word(self, pos + Vector2(22, 36), who, 24, MenuArt.YELLOW)
+		MenuArt.word(self, pos + Vector2(32 + MenuArt.width(who, 24), 36), s.team.team_name, 24)
 		_draw_field(s)
 		var held_idx := s.player_idx(s.held) if s.held != "" else -1
 		var active := not s.cpu and not s.locked
@@ -241,11 +240,10 @@ class View extends Control:
 			var at := scr.spot_point(s, p)
 			_token(at, c, 22.0, accent, active and s.cursor == p, idx == held_idx)
 			_spot_label(at + Vector2(0, 41), p, c.hands_text())
-			_name(at + Vector2(-50, 55), c.display_name, 100.0, 11)
+			_name(at + Vector2(-50, 56), c.display_name, 100.0, 13)
 		# batting order
-		var ox := s.origin.x + LineupScreen.FIELD_W + 16
-		MenuStyle.text(self, Vector2(ox, s.origin.y + 66), "BATTING", 12, MenuStyle.DIM, MenuStyle.font(0.3, 2))
-		MenuStyle.text(self, Vector2(ox + 90, s.origin.y + 66), "B/T", 11, MenuStyle.DIM, MenuStyle.font(0.3), HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
+		var ox := s.origin.x + LineupScreen.FIELD_W + 8
+		MenuStyle.text(self, Vector2(ox + 90, s.origin.y + 66), "B/T", 11, Color(0.75, 0.86, 1.0), MenuArt.SMALL, HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
 		for i in 9:
 			var c := s.team.lineup[i]
 			var at := scr.spot_point(s, "#%d" % i)
@@ -253,31 +251,28 @@ class View extends Control:
 			if active and s.cursor == spot:
 				draw_rect(Rect2(Vector2(ox - 6, at.y - 17), Vector2(146, 34)), accent, false, 2.0)
 			if i == held_idx:
-				draw_rect(Rect2(Vector2(ox - 6, at.y - 17), Vector2(146, 34)), Color(MenuStyle.GOLD, 0.25))
-			MenuStyle.text(self, Vector2(ox, at.y + 5), "%d" % (i + 1), 13, MenuStyle.DIM)
+				draw_rect(Rect2(Vector2(ox - 6, at.y - 17), Vector2(146, 34)), Color(MenuArt.YELLOW, 0.25))
+			MenuStyle.text(self, Vector2(ox, at.y + 5), "%d" % (i + 1), 14, Color(0.75, 0.86, 1.0), MenuArt.SMALL)
 			var ic := Portraits.icon(c)
 			if ic:
 				draw_texture_rect(ic, Rect2(at + Vector2(-7, -13), Vector2(26, 26)), false)
-			MenuStyle.text(self, Vector2(at.x + 24, at.y - 2), s.pos_of(i), 11, MenuStyle.DIM, MenuStyle.font(0.5))
-			MenuStyle.text(self, Vector2(ox + 90, at.y - 2), c.hands_text(), 11, MenuStyle.GOLD, MenuStyle.font(0.3), HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
-			_name(Vector2(at.x + 24, at.y + 12), c.display_name, 90.0, 13, HORIZONTAL_ALIGNMENT_LEFT)
-		if s.locked:
-			var ry := s.origin.y + 96 + 9 * LineupScreen.ORDER_ROW + 4
-			MenuStyle.slab(self, Vector2(ox, ry), Vector2(130, 26), MenuStyle.GOLD, 8)
-			MenuStyle.text(self, Vector2(ox + 20, ry + 19), "READY", 16, MenuStyle.INK, MenuStyle.font(0.6, 3))
+			MenuStyle.text(self, Vector2(at.x + 24, at.y - 2), s.pos_of(i), 11, Color(0.75, 0.86, 1.0), MenuArt.SMALL)
+			MenuStyle.text(self, Vector2(ox + 90, at.y - 2), c.hands_text(), 11, MenuArt.YELLOW, MenuArt.SMALL, HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
+			_name(Vector2(at.x + 24, at.y + 12), c.display_name, 90.0, 15, HORIZONTAL_ALIGNMENT_LEFT)
+		if s.locked and not s.cpu:
+			MenuArt.word(self, Vector2(ox, s.origin.y + 96 + 9 * LineupScreen.ORDER_ROW + 22), "Ready!", 26, MenuArt.YELLOW, MenuArt.BIG, 12)
 		# controls
-		var bx := pos.x + 26
-		var by := pos.y + sz.y - 20
+		var at := Vector2(pos.x + 22, pos.y + sz.y - 28)
 		if s.cpu:
-			MenuStyle.text(self, Vector2(bx - 10, by + 6), "CPU lineup", 14, MenuStyle.DIM)
-		elif s.locked:
-			MenuStyle.button(self, Vector2(bx, by), "B", "CHANGE")
-		else:
-			bx = MenuStyle.button(self, Vector2(bx, by), "A", "SWAP" if s.held != "" else "PICK UP")
-			if s.held != "":
-				bx = MenuStyle.button(self, Vector2(bx, by), "B", "PUT DOWN")
-			bx = MenuStyle.button(self, Vector2(bx, by), "Y", "SHUFFLE")
-			MenuStyle.button(self, Vector2(bx, by), "START", "PLAY")
+			return
+		if s.locked:
+			MenuArt.hint(self, at, "B", "Change")
+			return
+		at.x = MenuArt.hint(self, at, "A", "Swap" if s.held != "" else "Pick up")
+		if s.held != "":
+			at.x = MenuArt.hint(self, at, "B", "Put down")
+		at.x = MenuArt.hint(self, at, "Y", "Shuffle")
+		MenuArt.hint(self, at, "START", "Play")
 
 	func _draw_field(s: LineupScreen.Board) -> void:
 		var home := scr.home_point(s)
@@ -322,35 +317,37 @@ class View extends Control:
 		# foul lines and bases
 		for sx in [-1.0, 1.0]:
 			var reach := minf(k * 0.9 * 0.7071, half_w)
-			draw_line(home, home + Vector2(sx, -1) * reach, MenuStyle.CHALK, 2.0)
+			draw_line(home, home + Vector2(sx, -1) * reach, MenuArt.WHITE, 2.0)
 		for p in [home + Vector2(b, -b), home + Vector2(0, -2 * b), home + Vector2(-b, -b)]:
 			var r := 5.0
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), MenuStyle.CHALK)
-		draw_colored_polygon(PackedVector2Array([home + Vector2(-5, -5), home + Vector2(5, -5), home + Vector2(5, 1), home + Vector2(0, 5), home + Vector2(-5, 1)]), MenuStyle.CHALK)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), MenuArt.WHITE)
+		draw_colored_polygon(PackedVector2Array([home + Vector2(-5, -5), home + Vector2(5, -5), home + Vector2(5, 1), home + Vector2(0, 5), home + Vector2(-5, 1)]), MenuArt.WHITE)
 
 	## A player's icon in a round plate.
 	func _token(at: Vector2, c: CharacterData, r: float, accent: Color, cursor: bool, held: bool) -> void:
 		draw_circle(at + Vector2(0, 3), r + 2, Color(0, 0, 0, 0.35))
-		draw_circle(at, r + 2, MenuStyle.GOLD if held else accent)
-		draw_circle(at, r, MenuStyle.INK)
+		draw_circle(at, r + 2, MenuArt.YELLOW if held else accent)
+		draw_circle(at, r, MenuArt.INK)
 		var ic := Portraits.icon(c)
 		if ic:
 			draw_texture_rect(ic, Rect2(at - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), false)
 		if cursor:
-			draw_arc(at, r + 7, 0, TAU, 32, MenuStyle.CHALK, 3.0)
+			draw_arc(at, r + 7, 0, TAU, 32, MenuArt.WHITE, 3.0)
 
 	## Position code with the player's bats/throws beside it, centred on p.
 	func _spot_label(p: Vector2, code: String, hands: String) -> void:
-		var f := MenuStyle.font(0.6)
-		var hf := MenuStyle.font(0.3)
-		var cw := MenuStyle.text_width(code, 12, f) + 5.0
-		var x := p.x - (cw + MenuStyle.text_width(hands, 11, hf)) * 0.5
-		MenuStyle.text(self, Vector2(x, p.y), code, 12, MenuStyle.CHALK, f)
-		MenuStyle.text(self, Vector2(x + cw, p.y), hands, 11, MenuStyle.GOLD, hf)
+		var f := MenuArt.SMALL
+		var hf := MenuArt.SMALL
+		var cw := MenuStyle.text_width(code, 13, f) + 5.0
+		var x := p.x - (cw + MenuStyle.text_width(hands, 13, hf)) * 0.5
+		MenuArt.word(self, Vector2(x, p.y), code, 13, MenuArt.WHITE, f, 6)
+		MenuArt.word(self, Vector2(x + cw, p.y), hands, 13, MenuArt.YELLOW, hf, 6)
 
 	func _name(p: Vector2, s: String, w: float, size: int, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-		var f := MenuStyle.font(0.3)
+		var f := MenuArt.SMALL
 		var fs := size
 		while fs > 9 and MenuStyle.text_width(s, fs, f) > w:
 			fs -= 1
-		MenuStyle.text(self, p, s, fs, MenuStyle.CHALK, f, align, w if align == HORIZONTAL_ALIGNMENT_CENTER else -1.0)
+		if align == HORIZONTAL_ALIGNMENT_CENTER:
+			p.x += (w - MenuStyle.text_width(s, fs, f)) * 0.5
+		MenuArt.word(self, p, s, fs, MenuArt.WHITE, f, 6)

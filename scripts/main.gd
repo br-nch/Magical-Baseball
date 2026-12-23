@@ -11,7 +11,7 @@
 ##   --menu=options   open the menu on the options page
 ##   --log            print play-by-play to stdout
 ##   --innings=N      game length (default: the menu setting, 3)
-##   --stage=classic  play in the old park
+##   --stage=starter  play in the plain first park (ClassicPark; not in the menu)
 ##   --shots=DIR      save a screenshot every --shot-every seconds (default 2)
 ##   --quit-after=S   exit after S seconds
 
@@ -78,10 +78,6 @@ func _launch(id: String) -> void:
 			_show_select(id)
 		"tutorial":
 			_start_tutorial()
-		"draft":
-			# Not built yet. The draft screen should build two TeamData and call
-			# _start_game("2p" or "cpu", away, home).
-			_show_menu()
 		"quit":
 			get_tree().quit()
 
@@ -141,7 +137,7 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 	match_node.log_events = opts.has("log")
 	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
 	var park: String = opts.get("stage", settings.park)
-	var stage: Stage = ClassicPark.new() if park == "classic" else SandlotPark.new()
+	var stage: Stage = ClassicPark.new() if park == "starter" else SandlotPark.new()
 	var innings := int(opts.get("innings", str(settings.innings)))
 	match_node.setup(away, home, stage, innings, sources)
 	if opts.has("leadoff"):
