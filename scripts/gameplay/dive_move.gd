@@ -15,9 +15,12 @@ var ahead := 0.9          # m the glove is in front of his feet, laid out
 var glove := 0.25         # m added to the catch radius
 var max_height := 1.1     # m he can reach up to meanwhile
 var lays_out := true      # the whole body goes down (false: he stays on his feet)
+var ends_on_catch := false   # free to move and throw as soon as he has it
 
 
-static func for_character(_c: CharacterData) -> DiveMove:
+static func for_character(c: CharacterData) -> DiveMove:
+	if c.powers.has(&"tongue_grab"):
+		return TongueMove.new()
 	return DiveMove.new()
 
 
@@ -29,9 +32,20 @@ func speed(f: Fielder, t: float) -> float:
 	return top * maxf(0.0, 1.0 - (t - FielderAnim.DIVE_FALL) / (catch_time - FielderAnim.DIVE_FALL))
 
 
-## Middle of the catch circle on the ground.
-func catch_center(f: Fielder, t: float) -> Vector3:
+## Middle of the catch circle on the ground, for a ball at `_ball_pos`.
+func catch_center(f: Fielder, t: float, _ball_pos: Vector3) -> Vector3:
 	return f.position + f.dive_dir * ahead * f.character.model_scale * clampf(t / FielderAnim.DIVE_FALL, 0.0, 1.0)
+
+
+## Catch radius meanwhile, from what it would be standing.
+func catch_radius(standing: float) -> float:
+	return standing + glove
+
+
+## Whether the CPU goes for a ball that will be `away` metres off and `up`
+## metres high in `t` seconds; `run` is how far he could cover by then on foot.
+func cpu_goes(_f: Fielder, away: float, up: float, t: float, run: float) -> bool:
+	return up < max_height and t >= 0.15 and t <= 0.4 and away < run + ahead
 
 
 ## Starts the animation.

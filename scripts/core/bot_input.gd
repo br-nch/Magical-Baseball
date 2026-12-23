@@ -163,7 +163,7 @@ func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
 			return 0   # he gets there on his feet
 		if button != 0:
 			continue
-		if up < c.dive_move.max_height and t >= 0.15 and t <= 0.4 and to.length() < run + c.dive_move.ahead:
+		if c.dive_move.cpu_goes(c, to.length(), up, t, run):
 			button = InputFrame.LT
 			f.stick = Vector2(to.x, -to.z).normalized()
 		elif up >= top and up < top + Fielder.JUMP_HEIGHT * 0.8 and t >= 0.2 and t <= 0.4 and to.length() < r:

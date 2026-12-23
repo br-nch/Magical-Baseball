@@ -32,12 +32,13 @@ static func special_pitch(id: StringName) -> Dictionary:
 	return {"name": "SPECIAL", "duration": 0.6, "break_accel": 3.0, "arc": 0.1, "wobble_amp": 0.0, "wobble_freq": 0.0}
 
 
-## Powers named in character files but not built yet (no warning for these).
-const PLANNED_POWERS := [&"tongue_grab"]
+## Powers that work without a Power object: tongue_grab replaces the dive
+## (DiveMove.for_character).
+const BUILT_IN_POWERS := [&"tongue_grab"]
 
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
-	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
+	&"tongue_grab": ["TONGUE GRAB", "The dive button shoots his tongue out instead. Aim it with the stick."],
 }
 
 
@@ -57,7 +58,7 @@ static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
-	if id in PLANNED_POWERS:
+	if id in BUILT_IN_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)
 	return null

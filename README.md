@@ -21,7 +21,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
-| LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
+| LT | | | dive the way the stick points (low balls only; he's down for a moment after). Gremlin shoots his tongue out instead: longer and quicker than a dive but narrow, and he can't move until it's back | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
 START (or Esc) pauses: resume, or quit to the main menu. A controller stays with its player; if one drops out mid-game the game pauses until you plug it back in or resume (on the keyboard, or a spare controller).
@@ -88,7 +88,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
 - `scripts/modes/tutorial.gd` - the tutorial's controls card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
-- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
+- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. What the dive button does is in `dive_move.gd`, and Gremlin's version in `tongue_move.gd`. `tests/fielding_drill.gd` films scripted drills of each.
 - `scripts/gameplay/dive_move.gd` - what the dive button does (speed, reach, time on the ground, pose). A character with a move of their own instead gets a subclass returned from `DiveMove.for_character()`.
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).

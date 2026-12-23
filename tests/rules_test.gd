@@ -378,6 +378,23 @@ func _run() -> void:
 	var diver := m.holder
 	_check("after a dive he gets up before he can throw", diver != null and diver.diving() and m.transfer_time > 0.4, "%.2f" % m.transfer_time)
 	_check("dive doesn't take a high ball", not _tries_for(Vector3(2.0, 1.9, 0), MatchController.DIVE_BUTTON))
+	# Gremlin's dive button is his tongue: longer, but thin, and quick to throw from
+	var imp: Fielder = m.fielder_by_pos["SS"]
+	var plain := imp.dive_move
+	imp.dive_move = DiveMove.for_character(CharacterDB.instance(&"gremlin"))
+	_check("Gremlin's dive is his tongue", imp.dive_move is TongueMove and CharacterDB.instance(&"gremlin").pull_catch_range == 0.0)
+	_check("tongue reaches 4 m", _tries_for(Vector3(4.0, 0.5, 0), MatchController.DIVE_BUTTON))
+	_check("no extra wait to throw after the tongue", m.transfer_time <= 0.4, "%.2f" % m.transfer_time)
+	m._tick_in_play(1.0 / 60.0, InputFrame.new(), InputFrame.new())
+	_check("free to run once the tongue has it", not imp.busy())
+	_check("a badly aimed tongue misses", not _tries_for(Vector3(3.0, 0.5, 1.2), MatchController.DIVE_BUTTON))
+	_check("the tongue only goes out on the button", not _tries_for(Vector3(2.3, 0.5, 0), 0))
+	imp.dive(Vector3.RIGHT)
+	var stood := imp.position
+	for i in 24:
+		imp.tick_move(1.0 / 60.0)
+	_check("a miss leaves him stuck while it reels in", imp.busy() and not imp.going_for_it() and imp.position.distance_to(stood) < 0.5)
+	imp.dive_move = plain
 	# jump: takes a ball over his head
 	_check("standing: ball over his head is out of reach", not _tries_for(Vector3(0, 2.7, 0), 0))
 	_check("jump reaches it", _tries_for(Vector3(0, 2.7, 0), MatchController.JUMP_BUTTON))
