@@ -89,6 +89,7 @@ var _have_target := false
 
 var trail: SwingTrail
 var held: Node3D               # the ball, riding the sweet spot through contact
+var _held_back := 0.0          # metres from the sweet spot toward the hands the ball is held
 var _sweet_now := Vector3.ZERO # sweet spot as drawn this frame (world)
 var _tip_now := Vector3.ZERO
 var _hands_now := Vector3.ZERO
@@ -323,11 +324,17 @@ func sweet_spot_world() -> Vector3:
 	return _sweet_now
 
 
-## Keep a node (the ball) on the sweet spot, exactly in step with the pose.
-func hold(n: Node3D) -> void:
+## Keep a node (the ball) on the sweet spot, exactly in step with the pose,
+## or this many metres down the bat toward the hands.
+func hold(n: Node3D, back := 0.0) -> void:
 	held = n
+	_held_back = back
 	if n:
-		n.global_position = _sweet_now
+		n.global_position = _held_at()
+
+
+func _held_at() -> Vector3:
+	return _sweet_now.move_toward(_hands_now, _held_back)
 
 
 func _record_bat(sk: Skeleton3D) -> void:
@@ -339,7 +346,7 @@ func _record_bat(sk: Skeleton3D) -> void:
 	_tip_now = x * _tip_local
 	_hands_now = x.origin
 	if held:
-		held.global_position = _sweet_now
+		held.global_position = _held_at()
 
 
 ## Clip time and bending weight for the swing clock.
