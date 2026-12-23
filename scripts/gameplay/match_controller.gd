@@ -19,10 +19,12 @@ const SWING_LAG := 0.08          # press -> bat reaches the zone
 ## with the game-sized ball), not the real 17 inches, which looked narrower
 ## than the plate.
 const ZONE_HALF_W := ModelDB.GAME_PLATE_WIDTH * 0.5
-## The drawn box is the zone. Any part of the (game-sized) ball touching it is
-## a strike. The rulebook height is stretched for a friendlier zone, in step
-## with the wider plate.
-const ZONE_HEIGHT_GROW := 0.35   # fraction of the rulebook height, split top and bottom
+## The drawn box is the zone. Off the sides, the middle of the ball may be only
+## a sliver outside the plate: the game-sized ball is so big that counting any
+## touch made the called zone 40% wider than the plate. Over the top and
+## bottom, any part of the ball touching the box is a strike.
+const ZONE_CALL_MARGIN := Vector2(0.04, Ball.RADIUS)
+const ZONE_HEIGHT_GROW := 0.25   # fraction of the rulebook height, split top and bottom
 const CURSOR_SPEED := 1.7
 const AIM_SPEED := 1.3
 ## No aiming reticle: before the release the stick sets roughly where the
@@ -36,6 +38,10 @@ const MOUND_BACK := 0.8         # "high" end (stick up)
 const MOUND_MOVE_SPEED := 1.4
 const AIM_FROM_X := 0.8         # plate x per metre the pitcher stands off-centre
 const AIM_FROM_Y := 0.6         # plate height per metre back from the rubber
+## Batters whose zone sits higher than a normal one (Stilts, the Entity...): with
+## the stick alone the pitch only goes this far up from the normal height toward
+## the middle of their zone, so the pitcher has to aim up for the rest.
+const RAISED_ZONE_FOLLOW := 0.65
 const PITCH_SCATTER := 0.07     # metres: pitches only go roughly where you mean
 const WINDUP_TIME := 0.6
 const DIRT_HOP := 0.35           # how much of its drop a pitch in the dirt keeps coming back up
@@ -98,6 +104,9 @@ const PITCH_AUTO_RELEASE := 1.3
 ## is released = contact swing, right on the press. Held from before the
 ## release = power swing on the let-go, charging up over SWING_FULL_CHARGE.
 const SWING_FULL_CHARGE := 0.9
+## Still counts as "held from before the release" when A goes down this soon
+## after it (a contact swing that early could never hit anything).
+const LATE_CHARGE_GRACE := 0.2
 const CONTACT_WINDOW_BONUS := 1.2   # contact swings get a more forgiving timing window
 const LAYER_SWING_RING := 2
 const LAYER_AIM := 4
@@ -121,7 +130,9 @@ var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the p
 ## middle is the sweet spot. Contact inside the dot is full quality; it falls
 ## off toward the dashed edge.
 const SWING_REACH := 0.21
-const SWING_WINDOW := 0.08        # seconds either side of perfect, before Contact and swing type
+const SWING_WINDOW := 0.11        # seconds either side of perfect, before Contact and swing type
+const CALL_DELAY := 0.035         # the pitch is called this long after it reaches the plate...
+const CALL_DELAY_MAX := 0.06      # ...or up to this, while a late swing could still catch it
 const AIR_CARRY := 0.17          # extra exit speed for any ball in the air, so flies reach the deep grass
 const CARRY := 0.04              # more on top for a perfect one
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
@@ -317,8 +328,33 @@ func zone_center() -> Vector2:
 
 
 func in_zone(p: Vector2) -> bool:
-	var r := Ball.RADIUS
-	return p.x >= zone_min.x - r and p.x <= zone_max.x + r and p.y >= zone_min.y - r and p.y <= zone_max.y + r
+	var lo := zone_min - ZONE_CALL_MARGIN
+	var hi := zone_max + ZONE_CALL_MARGIN
+	return p.x >= lo.x and p.x <= hi.x and p.y >= lo.y and p.y <= hi.y
+
+
+## Height of a pitch thrown with the stick left alone.
+func default_pitch_height() -> float:
+	var z := ModelDB.strike_zone("", 1.0)
+	var normal := (z.x + z.y) * 0.5
+	var c := zone_center().y
+	return c if c <= normal else lerpf(normal, c, RAISED_ZONE_FOLLOW)
+
+
+## Plate height per metre back from the rubber on the "high" side: standing
+## fully tall always reaches the top of the zone, however high it is.
+func _aim_up_gain() -> float:
+	return maxf(AIM_FROM_Y, (zone_max.y - default_pitch_height()) / MOUND_BACK)
+
+
+## Pitch height for a spot on the mound (mound_off.y), and the other way round.
+func pitch_height_at(off: float) -> float:
+	return default_pitch_height() - off * (AIM_FROM_Y if off > 0.0 else _aim_up_gain())
+
+
+func mound_off_for_height(y: float) -> float:
+	var d := default_pitch_height() - y
+	return clampf(d / (AIM_FROM_Y if d > 0.0 else _aim_up_gain()), -MOUND_BACK, MOUND_FWD)
 
 
 func _unshaded(c: Color) -> StandardMaterial3D:
@@ -719,7 +755,7 @@ func _place_pitcher() -> void:
 func _pitch_target() -> Vector2:
 	var o: Vector2 = mound_off[fld_team()]
 	var spread := PITCH_SCATTER * (1.0 + float(pitch.get("tired", 0.0)) * 3.0)
-	return Vector2(o.x * AIM_FROM_X + rng.randfn(0.0, spread), zone_center().y - o.y * AIM_FROM_Y + rng.randfn(0.0, spread))
+	return Vector2(o.x * AIM_FROM_X + rng.randfn(0.0, spread), pitch_height_at(o.y) + rng.randfn(0.0, spread))
 
 
 func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
@@ -742,7 +778,8 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
 	# Press A once the ball is in the air: contact swing, right away.
 	# Hold A from before the release: power swing, which goes on the let-go
-	# (time it to the ball). Letting go before the release cancels.
+	# (time it to the ball). Letting go before the release cancels. Starting the
+	# hold a moment after the release still counts.
 	if charging:
 		charge_hold += dt
 		if bat_in.let_go(InputFrame.A) or not bat_in.is_held(InputFrame.A):
@@ -751,7 +788,7 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 				_swing(true)
 			charge_hold = 0.0
 	elif bat_in.just(InputFrame.A) and not bunting:
-		if in_flight:
+		if in_flight and pitch_t > _late_charge_until():
 			_swing(false)
 		else:
 			charging = true
@@ -790,6 +827,20 @@ func _swing_window(charged: bool, star: bool) -> float:
 	if star:
 		window *= 1.2
 	return window
+
+
+## Pitch time up to which a new press of A still starts a power swing: never
+## late enough to swallow a contact swing that could have hit the ball.
+func _late_charge_until() -> float:
+	return minf(LATE_CHARGE_GRACE, float(pitch.duration) - SWING_LAG - _swing_window(false, star_armed))
+
+
+## Seconds past the plate at which the pitch is called. Waits a little longer
+## for a late swing if the batter hasn't swung yet.
+func _call_delay() -> float:
+	if swing_time >= 0.0 or bunting:
+		return CALL_DELAY
+	return clampf(_swing_window(charging, star_armed) - SWING_LAG, CALL_DELAY, CALL_DELAY_MAX)
 
 
 ## Metres per second of the pitch on its way in.
@@ -988,7 +1039,7 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		arrived = true
 		var cross := pitch_crossing()
 		plate_pos = Vector3(cross.x, cross.y, 0.0)
-	if arrived and pitch_t >= dur + 0.035:
+	if arrived and pitch_t >= dur + _call_delay():
 		_resolve_pitch()
 
 
