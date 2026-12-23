@@ -5,7 +5,7 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch", "carry", "poise"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
 
@@ -25,6 +25,8 @@ var body_tilt := Vector2.ZERO   # x: roll toward +X (the glove side), y: pitch f
 var _model_base := Vector3.ZERO
 var _body_applied := false
 var pose_mirror: PoseMirror
+var platter_node: Node3D   # Sterling's silver platter, out only while the ball is on it
+var platter_out := false
 var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
 ## Launcher forearm: metres past the wrist, along the forearm, where a held
@@ -63,6 +65,11 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
 		glove_node = _attach(ModelDB.glove_scene_path(model_id), "glove_socket")
+	var platter := ModelDB.platter_scene_path(model_id)
+	if platter != "" and not with_bat:
+		platter_node = _attach(platter, "platter_socket")
+		platter_node.visible = false
+		_add_poise()
 	if ModelDB.is_spectral(model_id):
 		var sp := Spectral.new()
 		sp.name = "Spectral"
@@ -101,6 +108,44 @@ func hold_world() -> Vector3:
 	return skeleton.global_transform * (wrist + (wrist - elbow).normalized() * launcher_reach)
 
 
+## Bring the platter out (or put it away). While it's out he runs and stands
+## holding it level instead of with the ordinary clips.
+func show_platter(on: bool) -> void:
+	if platter_node == null or platter_out == on:
+		return
+	platter_out = on
+	platter_node.visible = on
+	if on:
+		platter_node.scale = Vector3.ONE * 0.2
+		create_tween().tween_property(platter_node, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif current in ["carry", "poise", "serve"]:
+		play("idle")
+
+
+## Centre of a ball resting on the platter.
+func platter_world() -> Vector3:
+	var i := skeleton.find_bone("platter_ball") if skeleton else -1
+	return skeleton.global_transform * bone_pose(i).origin if i >= 0 else hold_world()
+
+
+## `poise`: standing still with the platter up, the pose `serve` starts from.
+func _add_poise() -> void:
+	var lib := anim.get_animation_library("")
+	if lib.has_animation("poise"):
+		return
+	var from := anim.get_animation("serve")
+	var a := Animation.new()
+	a.length = 1.0
+	a.loop_mode = Animation.LOOP_LINEAR
+	for t in from.get_track_count():
+		if from.track_get_key_count(t) == 0:
+			continue
+		var n := a.add_track(from.track_get_type(t))
+		a.track_set_path(n, from.track_get_path(t))
+		a.track_insert_key(n, 0.0, from.track_get_key_value(t, 0))
+	lib.add_animation("poise", a)
+
+
 ## Emitted once the skeleton has its final pose for the frame (clip plus the
 ## IK and pitch-height layers): the moment to put things in his hands.
 signal posed
@@ -121,7 +166,7 @@ func bone_pose(i: int) -> Transform3D:
 
 
 func _on_skeleton_updated() -> void:
-	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip"]:
+	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip", "platter_ball"]:
 		var i := skeleton.find_bone(n)
 		if i >= 0:
 			_posed[i] = skeleton.get_bone_global_pose(i)
@@ -393,6 +438,12 @@ func face(dir: Vector3) -> void:
 ## Pick idle or run from how fast we're moving, unless a one-shot is playing.
 func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 	if is_one_shot_playing():
+		return
+	if platter_out:
+		if speed > 0.5:
+			play("carry", 0.0, clampf(speed / 5.0, 0.6, 2.4))
+		else:
+			play("poise")
 		return
 	if speed > 0.5:
 		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
