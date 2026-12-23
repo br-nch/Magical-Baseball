@@ -38,6 +38,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
+	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
 }
 
 
@@ -53,10 +54,14 @@ static func special_pitch_name(id: StringName) -> String:
 	return special_pitch(id).name
 
 
+## A new power with nothing remembered yet. During a game ask
+## MatchController.power_of instead, which keeps one per character.
 static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
+		&"platter_run":
+			return PlatterRun.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)

@@ -18,18 +18,19 @@ var _decided := false
 const DECIDE_AT := 0.4          # fraction of the flight before the batter commits
 
 ## CPU tuning (aimed at roughly MLB-like K% and BB%)
-const PITCH_IN_ZONE := 0.40     # share of pitches aimed in the zone on a neutral count
+const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutral count
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
-const BAT_TIMING_ERR := 0.064   # seconds of swing timing error
+const BAT_TIMING_ERR := 0.1   # seconds of swing timing error (moves with MatchController.SWING_WINDOW)
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
 var _use_star := false   # star swing / special pitch on this one
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
+var _lays_out := false   # goes for a dive or jump on this play if one is needed
 
 
 func _init(team_index: int, seed_value := 0) -> void:
@@ -60,7 +61,7 @@ func poll(m) -> InputFrame:
 			else:
 				# walk and lean to the spot that sends it toward the target
 				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
-						clampf((m.zone_center().y - _aim_goal.y) / MatchController.AIM_FROM_Y, -MatchController.MOUND_BACK, MatchController.MOUND_FWD))
+						m.mound_off_for_height(_aim_goal.y))
 				var d: Vector2 = spot - m.mound_off[team]
 				f.stick = Vector2(d.x, -d.y) * 6.0 if d.length() > 0.03 else Vector2.ZERO
 				if m.phase_time > _pitch_delay:
@@ -96,7 +97,11 @@ func poll(m) -> InputFrame:
 					_throw_delay -= 1.0 / 60.0
 					if _throw_delay <= 0.0 and m.pending_throw < 0:
 						var b: int = m.best_throw_base()
-						if b >= 0 and b != m.run_to_base:
+						if b >= 0 and m.better_to_carry(b):
+							var to: Vector3 = m.base_pos(b) - c.position
+							if Vector2(to.x, to.z).length() > 0.3:
+								f.stick = Vector2(to.x, -to.z).normalized()
+						elif b >= 0 and b != m.run_to_base:
 							held |= MatchController.THROW_BUTTONS[b]
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
@@ -106,6 +111,8 @@ func poll(m) -> InputFrame:
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
 							f.stick = d.normalized() * 0.95
+						if _lays_out and not c.busy() and not m.ball_touched:
+							held |= _dive_or_jump(m, c, f)
 			elif batting:
 				# send runners on a hit to the deep outfield
 				var far: bool = Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 1.2
@@ -136,11 +143,38 @@ func _on_phase(m) -> void:
 			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
+			_lays_out = rng.randf() < 0.6
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 		MatchController.Phase.PITCH_FLIGHT:
 			# hold off until the pitch has been read (see _decide)
 			_decided = false
 			_take = true
+
+
+## A ball about to pass just out of reach: the button to press (0 = neither),
+## with the stick set the right way for a dive.
+func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
+	var r := c.catch_radius(MatchController.CATCH_RADIUS, m.ball.vel.length())
+	var top := c.catch_height(MatchController.CATCH_HEIGHT)
+	var button := 0
+	for i in mini(m.ball_path.size(), 8):
+		var p: Vector3 = m.ball_path[i]
+		var t: float = (i + 1) * MatchController.PATH_DT
+		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
+		var up := p.y - c.position.y
+		if not c.can_catch(up):
+			continue
+		var run := r + c.speed_toward(to) * t
+		if to.length() < run and up < top:
+			return 0   # he gets there on his feet
+		if button != 0:
+			continue
+		if up < c.dive_move.max_height and t >= 0.15 and t <= 0.4 and to.length() < run + c.dive_move.ahead:
+			button = InputFrame.LT
+			f.stick = Vector2(to.x, -to.z).normalized()
+		elif up >= top and up < top + Fielder.JUMP_HEIGHT * 0.8 and t >= 0.2 and t <= 0.4 and to.length() < r:
+			button = InputFrame.RT
+	return button
 
 
 ## How likely the CPU is to spend a star on this pitch: mostly saved for
@@ -181,9 +215,8 @@ func _decide(m) -> void:
 
 ## Count-aware target: mostly the edges and just off the zone, rarely the middle.
 func _pick_location(m) -> Vector2:
-	var r := Ball.RADIUS
-	var lo := Vector2(m.zone_min.x - r, m.zone_min.y - r)
-	var hi := Vector2(m.zone_max.x + r, m.zone_max.y + r)
+	var lo: Vector2 = m.zone_min - MatchController.ZONE_CALL_MARGIN
+	var hi: Vector2 = m.zone_max + MatchController.ZONE_CALL_MARGIN
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
 	var p_zone := PITCH_IN_ZONE
@@ -220,9 +253,10 @@ func _pick_location(m) -> Vector2:
 
 
 func _distance_off_zone(m, p: Vector2) -> float:
-	var r := Ball.RADIUS
-	var dx := maxf(0.0, maxf((m.zone_min.x - r) - p.x, p.x - (m.zone_max.x + r)))
-	var dy := maxf(0.0, maxf((m.zone_min.y - r) - p.y, p.y - (m.zone_max.y + r)))
+	var lo: Vector2 = m.zone_min - MatchController.ZONE_CALL_MARGIN
+	var hi: Vector2 = m.zone_max + MatchController.ZONE_CALL_MARGIN
+	var dx := maxf(0.0, maxf(lo.x - p.x, p.x - hi.x))
+	var dy := maxf(0.0, maxf(lo.y - p.y, p.y - hi.y))
 	return Vector2(dx, dy).length()
 
 
