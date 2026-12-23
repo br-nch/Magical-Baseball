@@ -464,7 +464,7 @@ func swing_reach() -> float:
 
 ## How the ball at b2 meets the bat aimed at `cursor` (see BatShape.meet).
 func bat_meet(b2: Vector2, reach: float) -> Dictionary:
-	return BatShape.meet(batter_char().bat_shape, b2 - cursor, reach, _hands_side())
+	return BatShape.meet(batter_char().bat_shape, b2 - cursor, reach, _hands_side(), 0.0 if bunting else BatShape.SWING_TILT)
 
 
 ## Which side of the plate the batter's hands are: -1 left (a righty), 1 right.
@@ -485,6 +485,7 @@ func _shape_reticle(reach: float) -> void:
 			cursor_ring.mesh = BatShape.dashed_mesh(BatShape.outline(reach, _hands_side()), reach * 0.08, reach * 0.32)
 			sweet_spot.mesh = BatShape.star_mesh(reach * SWEET_SPOT_FRAC, _hands_side())
 	# the circle is drawn at radius 1, the wand at its real size
+	cursor_ring.rotation.z = 0.0 if shape == BatShape.Kind.ROUND else _hands_side() * BatShape.SWING_TILT
 	cursor_ring.scale = Vector3.ONE * (reach if shape == BatShape.Kind.ROUND else 1.0)
 
 
@@ -951,13 +952,13 @@ func _drive_batter_anim() -> void:
 		var meet := _pitch_position(contact_t)
 		if met.handle:
 			# the star stays where it was aimed; the ball runs into the handle
-			meet.x += cursor.x - crossing.x
+			meet += Vector3(cursor.x - crossing.x, cursor.y - crossing.y, 0.0)
 		batter_anim.aim_world = to_global(meet)
 	elif batter_anim.swinging() or bunt_hit:
 		batter_anim.aim_world = ring
 	# from the moment it reaches the bat until the hit is decided, the ball rides the sweet spot
 	ball_on_bat = will_hit and pitch_t >= contact_t
-	batter_anim.hold(ball if ball_on_bat else null, absf(crossing.x - cursor.x) if met.handle else 0.0)
+	batter_anim.hold(ball if ball_on_bat else null, met.back)
 
 
 ## 0..1 from how close a held button was let go to its sweet spot

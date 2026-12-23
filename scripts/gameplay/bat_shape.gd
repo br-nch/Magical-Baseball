@@ -10,12 +10,16 @@ extends RefCounted
 ## handle's thickness scale with it; the handle's length is the wand's own.
 ## `side` is where the hands are: -1 = left of the plate (a righty), 1 = right.
 
+## The wand is swung on a slant, hands above the star, and the shape leans with
+## it (`tilt`, radians). A bunt holds it level: tilt 0.
+
 enum Kind { ROUND, STAR }
 
 const STAR_TIP := 1.4        # star points, in reaches (one points straight away from the hands)
 const STAR_NOTCH := 0.8      # between the points
 const HANDLE_HALF := 0.2     # half the handle's thickness, in reaches
 const HANDLE_END := 0.55     # metres from the star's middle to the hands
+const SWING_TILT := deg_to_rad(26.0)   # how far BatterAnimator's swing slants him at contact
 const POINT := TAU / 5.0
 
 
@@ -24,16 +28,18 @@ const POINT := TAU / 5.0
 ##   dist    0 at the sweet spot, `reach` at the edge
 ##   at      `off` stretched so the bat's edge is `reach` away in every direction
 ##   handle  off the handle rather than the star
-static func meet(kind: Kind, off: Vector2, reach: float, side: float) -> Dictionary:
+##   back    metres from the sweet spot toward the hands (handle only)
+static func meet(kind: Kind, off: Vector2, reach: float, side: float, tilt := SWING_TILT) -> Dictionary:
 	if kind == Kind.ROUND:
-		return {"hit": off.length() <= reach, "dist": off.length(), "at": off, "handle": false}
-	var dist := off.length() / _star_edge(off, side)
+		return {"hit": off.length() <= reach, "dist": off.length(), "at": off, "handle": false, "back": 0.0}
+	var on := off.rotated(-side * tilt)   # along and across the wand
+	var dist := off.length() / _star_edge(on, side)
 	if dist <= reach:
-		return {"hit": true, "dist": dist, "at": off.normalized() * dist, "handle": false}
-	var back := off.x * side
-	if back > 0.0 and back <= HANDLE_END and absf(off.y) <= HANDLE_HALF * reach:
-		return {"hit": true, "dist": absf(off.y) / HANDLE_HALF, "at": Vector2(side * reach, off.y), "handle": true}
-	return {"hit": false, "dist": dist, "at": off, "handle": false}
+		return {"hit": true, "dist": dist, "at": off.normalized() * dist, "handle": false, "back": 0.0}
+	var back := on.x * side
+	if back > 0.0 and back <= HANDLE_END and absf(on.y) <= HANDLE_HALF * reach:
+		return {"hit": true, "dist": absf(on.y) / HANDLE_HALF, "at": Vector2(side * reach, on.y), "handle": true, "back": back}
+	return {"hit": false, "dist": dist, "at": off, "handle": false, "back": 0.0}
 
 
 ## Farthest the bat's fat end gets from the sweet spot.

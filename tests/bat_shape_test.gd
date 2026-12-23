@@ -43,7 +43,7 @@ func _shapes() -> void:
 		for ix in 200:
 			for iy in 100:
 				var p := Vector2(ix * 0.008 - 0.8, iy * 0.008 - 0.4 + 0.0003)
-				if BatShape.meet(STAR, p, R, side).hit != Geometry2D.is_point_in_polygon(p, pts):
+				if BatShape.meet(STAR, p, R, side, 0.0).hit != Geometry2D.is_point_in_polygon(p, pts):
 					wrong += 1
 		_check("side %d: the outline is where it hits" % side, wrong <= 2, "%d of 20000 differ" % wrong)
 		var star := BatShape.star_points(R, side)
@@ -52,9 +52,9 @@ func _shapes() -> void:
 			area += star[i].cross(star[(i + 1) % star.size()]) * 0.5
 		_check("side %d: the star is about the size of the circle" % side, absf(absf(area) / (PI * R * R) - 1.0) < 0.1, "x%.2f" % (absf(area) / (PI * R * R)))
 		_check("side %d: thin handle toward the hands only" % side,
-				BatShape.meet(STAR, Vector2(0.45 * side, 0.02), R, side).handle
-				and not BatShape.meet(STAR, Vector2(0.45 * side, 0.08), R, side).hit
-				and not BatShape.meet(STAR, Vector2(-0.45 * side, 0.0), R, side).hit)
+				BatShape.meet(STAR, Vector2(0.45 * side, 0.02), R, side, 0.0).handle
+				and not BatShape.meet(STAR, Vector2(0.45 * side, 0.08), R, side, 0.0).hit
+				and not BatShape.meet(STAR, Vector2(-0.45 * side, 0.0), R, side, 0.0).hit)
 
 
 func _pitches(left: bool) -> void:
@@ -70,20 +70,21 @@ func _pitches(left: bool) -> void:
 			RosterFactory.team_from_ids("Home", "HOM", Color.BLUE, Color.WHITE, ids.slice(8, 17)), SandlotPark.new(), 99, pads)
 	root.add_child(m)
 	m.rng.seed = 5
+	m.log_events = OS.get_cmdline_user_args().has("log")
 	var c := m.teams[0].lineup[0]
 	c.bats = CharacterData.Bats.LEFT if left else CharacterData.Bats.RIGHT
 	while m.phase != MatchController.Phase.PRE_PITCH:
 		await physics_frame
 	var who := "lefty" if left else "righty"
 	var side := 1.0 if left else -1.0
-	# where the ball is from the middle of the star: x toward the hands, metres
+	# where the ball is from the middle of the star, metres: x along the wand toward the hands, y above it
 	var star := 0.0
 	for i in 4:
 		star += (await _pitch(Vector2(0.05, 0.02), false)).speed / 4.0
 	var weak := 0.0
 	for i in 4:
 		var r := await _pitch(Vector2(0.42, 0.01), false)
-		_check("%s: the handle hits, ball %.0f cm from the wand" % [who, r.gap * 100.0], r.hit and r.gap < 0.08)
+		_check("%s: the handle hits, ball %.0f cm from the wand" % [who, r.gap * 100.0], r.hit and r.gap < 0.08 and absf(r.tilt - rad_to_deg(BatShape.SWING_TILT)) < 8.0, "wand tilted %.0f deg" % r.tilt)
 		weak += r.speed / 4.0
 	_check("%s: weak off the handle" % who, weak > 3.0 and weak < star * 0.65, "%.1f m/s, star %.1f" % [weak, star])
 	_check("%s: under the handle misses" % who, not (await _pitch(Vector2(0.42, -0.12), false)).hit)
@@ -100,6 +101,7 @@ func _pitches(left: bool) -> void:
 ## One real pitch, the bat kept `off` from where it crosses and swung on time.
 func _pitch(off: Vector2, bunt: bool) -> Dictionary:
 	var side := m._hands_side()
+	off = off.rotated(0.0 if bunt else BatShape.SWING_TILT)
 	var bat: Pad = m.inputs[0]
 	var pit: Pad = m.inputs[1]
 	bat.buttons = 0
@@ -110,14 +112,16 @@ func _pitch(off: Vector2, bunt: bool) -> Dictionary:
 	m._begin_pitch()
 	await physics_frame
 	bat.buttons = InputFrame.B if bunt else 0
-	await physics_frame
+	while m.phase_time < 0.45:   # the pitcher can't throw sooner
+		await physics_frame
 	pit.buttons = InputFrame.A
 	await physics_frame
 	pit.buttons = 0
-	var res := {"hit": false, "speed": 0.0, "spray": 0.0, "gap": 99.0}
+	var res := {"hit": false, "speed": 0.0, "tilt": 0.0, "spray": 0.0, "gap": 99.0}
+	var flying := false
 	for i in 60 * 6:
-		var flying := m.phase == MatchController.Phase.PITCH_FLIGHT
-		if flying:
+		if m.phase == MatchController.Phase.PITCH_FLIGHT:
+			flying = true
 			m.cursor = m._predicted_crossing() - off * Vector2(side, 1.0)
 			if not bunt and m.pitch_t >= float(m.pitch.duration) - MatchController.SWING_LAG:
 				bat.buttons = InputFrame.A
@@ -127,7 +131,8 @@ func _pitch(off: Vector2, bunt: bool) -> Dictionary:
 			var a := m.batter_anim._tip_now
 			var on := Geometry3D.get_closest_point_to_segment(m.ball.global_position, a, m.batter_anim._hands_now)
 			res.gap = on.distance_to(m.ball.global_position)
-			res.tilt = m.batter_anim._sweet_now - m.batter_anim._hands_now
+			var along := m.batter_anim._hands_now - m.batter_anim._sweet_now
+			res.tilt = rad_to_deg(atan2(along.y, along.x * side))   # + = hands above the star
 		elif flying and m.phase != MatchController.Phase.PITCH_FLIGHT:
 			res.hit = m.phase == MatchController.Phase.IN_PLAY
 			var v := m.ball.vel
