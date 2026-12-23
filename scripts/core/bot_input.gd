@@ -30,6 +30,7 @@ var _sent := false
 var _use_star := false   # star swing / special pitch on this one
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
+var _lays_out := false   # goes for a dive or jump on this play if one is needed
 
 
 func _init(team_index: int, seed_value := 0) -> void:
@@ -106,6 +107,8 @@ func poll(m) -> InputFrame:
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
 							f.stick = d.normalized() * 0.95
+						if _lays_out and not c.busy() and not m.ball_touched:
+							held |= _dive_or_jump(m, c, f)
 			elif batting:
 				# send runners on a hit to the deep outfield
 				var far: bool = Vector2(m.ball.position.x, m.ball.position.z).length() > m.stage.base_dist * 1.2
@@ -136,11 +139,36 @@ func _on_phase(m) -> void:
 			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
+			_lays_out = rng.randf() < 0.6
 			_route_err = Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 		MatchController.Phase.PITCH_FLIGHT:
 			# hold off until the pitch has been read (see _decide)
 			_decided = false
 			_take = true
+
+
+## A ball about to pass just out of reach: the button to press (0 = neither),
+## with the stick set the right way for a dive.
+func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
+	var r := c.catch_radius(MatchController.CATCH_RADIUS, m.ball.vel.length())
+	var top := c.catch_height(MatchController.CATCH_HEIGHT)
+	var button := 0
+	for i in mini(m.ball_path.size(), 8):
+		var p: Vector3 = m.ball_path[i]
+		var t: float = (i + 1) * MatchController.PATH_DT
+		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
+		var up := p.y - c.position.y
+		var run := r + c.speed_toward(to) * t
+		if to.length() < run and up < top:
+			return 0   # he gets there on his feet
+		if button != 0:
+			continue
+		if up < c.dive_move.max_height and t >= 0.15 and t <= 0.4 and to.length() < run + c.dive_move.ahead:
+			button = InputFrame.LT
+			f.stick = Vector2(to.x, -to.z).normalized()
+		elif up >= top and up < top + Fielder.JUMP_HEIGHT * 0.8 and t >= 0.2 and t <= 0.4 and to.length() < r:
+			button = InputFrame.RT
+	return button
 
 
 ## How likely the CPU is to spend a star on this pitch: mostly saved for

@@ -28,6 +28,7 @@ const THROW_CLIP_RELEASE := 0.33
 const DIVE_FALL := 0.22
 const DIVE_DOWN := 0.35
 const DIVE_UP := 0.4
+const DIVE_TIME := DIVE_FALL + DIVE_DOWN + DIVE_UP
 const TAG_TIME := 0.38
 const TONGUE_OUT := 0.3       # s into the `tongue` clip when it's fully out
 
@@ -42,6 +43,8 @@ var reach_point := Vector3.ZERO
 var dive_t := -1.0
 var dive_dir := Vector3.ZERO
 var dive_len := 0.0
+## Off for the fielder a player steers: he dives when the button says so.
+var auto_dive := true
 var tag_t := -1.0
 var tag_point := Vector3.ZERO
 var throw_t := -1.0
@@ -187,6 +190,18 @@ func drop_ball() -> void:
 	hold = Hold.NONE
 
 
+## A dive from the button. Fielder moves him along the ground; this lays the
+## body out.
+func start_dive(dir: Vector3) -> void:
+	if f.dive_move.lays_out:
+		dive_t = 0.0
+		dive_dir = dir
+		dive_len = 0.0
+	else:
+		fig.face(dir)
+	f.dive_move.start_pose(self)
+
+
 # ------------------------------------------------------------------ per tick
 
 ## Call every physics tick after the fielder has moved. `ball` may be null
@@ -240,6 +255,9 @@ func _tick_arms(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r:
 	if hold in [Hold.GLOVE, Hold.TRANSFER, Hold.TONGUE]:
 		_tick_transfer(dt)
 		return
+	if not has_ball and f.busy() and not magic() and fig.ik:
+		_tick_stretch(ball if may_catch else null)
+		return
 	if not has_ball and may_catch and ball and ball.state == Ball.State.LIVE:
 		_track(dt, ball, catch_r, catch_h)
 		return
@@ -251,6 +269,36 @@ func _relax(dt: float, rate: float) -> void:
 	FieldingPose.relax(fig, dt, rate)
 	if dive_t < 0.0 and hold != Hold.GLOVE:
 		fig.body_shift = fig.body_shift.lerp(Vector3.ZERO, clampf(dt * rate, 0.0, 1.0))
+
+
+## Mid-dive or mid-jump: glove stretched out ahead or overhead, and onto the
+## ball itself once it is close.
+func _tick_stretch(ball: Ball) -> void:
+	var p := fig.proportions()
+	var fwd := fig.global_transform.basis.z.normalized()
+	var target := Vector3.ZERO
+	var w := 1.0
+	if f.diving():
+		target = f.dive_move.glove_target(f)
+		w = 1.0 - smoothstep(f.dive_move.total_time - DIVE_UP, f.dive_move.total_time, f.dive_t)
+	else:
+		target = f.position + Vector3.UP * (p.shoulder + p.arm * 0.95) + fwd * p.arm * 0.2 \
+				+ fig.global_transform.basis.x.normalized() * p.arm * 0.45   # beside the head, on the glove side
+		w = smoothstep(0.0, 0.12, f.jump_t) * (1.0 - smoothstep(Fielder.JUMP_TIME * 0.7, Fielder.JUMP_TIME, f.jump_t))
+	if ball and ball.state == Ball.State.LIVE and ball.position.distance_to(target) < p.arm * 1.5:
+		target = ball.position
+	reach_point = target
+	reach_w = w
+	FieldingPose.aim(fig, target, w)
+	# the body is already laid out or in the air: no lunge, no bending over
+	fig.body_shift = Vector3.ZERO
+	fig.ik.lean = 0.0
+	fig.ik.twist = 0.0
+	# knees give on takeoff and landing
+	fig.ik.crouch = 0.0
+	if f.jump_t >= 0.0:
+		var land := clampf((f.jump_t - Fielder.JUMP_TIME) / Fielder.JUMP_LAND, 0.0, 1.0)
+		fig.ik.crouch = p.hip * 0.25 * (sin(land * PI) if land > 0.0 else maxf(0.0, 1.0 - f.jump_t / 0.12))
 
 
 ## Watch the ball in: find where the rules will let him catch it (the first
@@ -298,7 +346,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 		return
 	# out of reach and low with no time left: lay out for it
 	# (judged on how close the ball will pass him, not where the glove first touches it)
-	if dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
+	if auto_dive and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
 			and best_d < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
 		dive_t = 0.0
 		dive_dir = to.normalized()
@@ -388,7 +436,8 @@ func _tick_body(dt: float) -> void:
 		return
 	dive_t += dt
 	var p := fig.proportions()
-	var reach: float = minf(dive_len - p.arm * 0.6, p.hip * 1.4)
+	# a button dive has moved his feet already
+	var reach: float = 0.0 if f.diving() else minf(dive_len - p.arm * 0.6, p.hip * 1.4)
 	var lie := 0.0
 	if dive_t < DIVE_FALL:
 		lie = smoothstep(0.0, 1.0, dive_t / DIVE_FALL)
@@ -402,4 +451,4 @@ func _tick_body(dt: float) -> void:
 	fig.face(dive_dir)
 	fig.body_tilt = Vector2(0.0, lie * 1.35)
 	var arc: float = sin(clampf(dive_t / DIVE_FALL, 0.0, 1.0) * PI) * p.hip * 0.35 if dive_t < DIVE_FALL else 0.0
-	fig.body_shift = dive_dir * reach * lie + Vector3.UP * (arc + p.hip * 0.18 * lie)
+	fig.body_shift = dive_dir * reach * lie + Vector3.UP * (arc + minf(p.hip * 0.18, 0.12) * lie)
