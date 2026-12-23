@@ -28,6 +28,7 @@ var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
 var _use_star := false   # star swing / special pitch on this one
+var _use_power := false  # the batter's power before this pitch
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
 var _lays_out := false   # goes for a dive or jump on this play if one is needed
@@ -58,6 +59,9 @@ func poll(m) -> InputFrame:
 					_use_star = false
 					if not m.star_armed:
 						held |= InputFrame.Y
+				if _use_power and m.phase_time > 0.6:
+					_use_power = false
+					held |= InputFrame.RB
 			else:
 				# walk and lean to the spot that sends it toward the target
 				var spot := Vector2(clampf(_aim_goal.x / MatchController.AIM_FROM_X, -MatchController.MOUND_HALF_X, MatchController.MOUND_HALF_X),
@@ -136,6 +140,8 @@ func _on_phase(m) -> void:
 			# one in three swings is a power swing, started during the windup
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)
+			var pw: Power = m.power_of(m.batter_char())
+			_use_power = m.state.batting_team() == team and pw != null and pw.cpu_wants(m)
 			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
@@ -194,6 +200,9 @@ func _decide(m) -> void:
 	var heading := Vector2(m.aim.x + m.break_off.x + m.break_vel.x * t_rem, m.aim.y + m.break_off.y + m.break_vel.y * t_rem)
 	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
 	var looks_strike: bool = m.in_zone(seen)
+	var pw: Power = m.power_of(m.batter_char())
+	if pw and pw.flips_call():
+		looks_strike = not looks_strike   # go by what it will be called
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
 	var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE

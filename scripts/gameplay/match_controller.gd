@@ -1064,6 +1064,10 @@ func _resolve_pitch() -> void:
 	var strike_zone := in_zone(pitch_heading())   # hopping up into the zone off the dirt is no strike
 	_log("PLATE x=%.2f y=%.2f zone=%s aim=%.2f,%.2f" % [b2.x, b2.y, "in" if strike_zone else "out", aim.x, aim.y])
 	var c := batter_char()
+	var pw := power_of(c)
+	var flipped := pw != null and pw.flips_call()
+	if pw:
+		pw.on_pitch_over()
 	var dist := cursor.distance_to(b2)
 	if swing_time < 0.0 and bunting:
 		if dist <= bunt_reach():
@@ -1090,12 +1094,16 @@ func _resolve_pitch() -> void:
 				batter_anim.missed()
 			_strike("SWING AND A MISS")
 		return
+	# a pitch in the dirt is marked down where it hit, not at the top of its hop
+	var mark := Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS)))
+	if flipped:
+		CallReview.start(self, strike_zone, mark)
+		return
 	if strike_zone:
 		_strike("STRIKE")
 	else:
 		_ball()
-	# a pitch in the dirt is marked down where it hit, not at the top of its hop
-	_show_call(Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS))), strike_zone)
+	_show_call(mark, strike_zone)
 
 
 ## After a taken pitch the zone comes back with a dot where the ball crossed
@@ -1299,7 +1307,7 @@ func _score_runs(n: int) -> void:
 func _use_power(c: CharacterData) -> void:
 	var pw := power_of(c)
 	if pw and pw.is_active_power():
-		if pw.activate(self):
+		if pw.activate(self) and not pw.is_secret():
 			hud.flash(pw.display_name() + "!", Color(0.9, 0.6, 1.0), 1.0)
 	else:
 		hud.flash("%s has no power yet" % c.display_name, Color(0.8, 0.8, 0.8), 0.8)

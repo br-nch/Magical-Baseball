@@ -27,7 +27,28 @@ func activate(_match) -> bool:
 	return false
 
 
+## True to say nothing on screen when it's used, so the other side can't tell.
+func is_secret() -> bool:
+	return false
+
+
+## Before each pitch: should the CPU batter use it now?
+func cpu_wants(_match) -> bool:
+	return false
+
+
 # ---- batting and pitching
+
+## The batter's: true if the call on this pitch gets turned round should he
+## take it (a strike counts as a ball, a ball as a strike).
+func flips_call() -> bool:
+	return false
+
+
+## The batter's: the pitch has reached the plate, swung at or not.
+func on_pitch_over() -> void:
+	pass
+
 
 func modify_hit(_hit: Dictionary) -> void:
 	pass
