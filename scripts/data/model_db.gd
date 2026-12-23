@@ -44,6 +44,15 @@ static func glove_scene_path(model_id: String) -> String:
 	return "res://assets/models/glove.glb"
 
 
+## Bodies that bat with a part of themselves (Blobber's pseudopod): the club's
+## length in metres along bat_socket's +Y. They hold no bat model.
+const BODY_BATS := {"blobber": 0.72}
+
+
+static func body_bat_length(model_id: String) -> float:
+	return BODY_BATS.get(model_id, 0.0)
+
+
 ## Launcher forearms (Grok): one rigid barrel from elbow to muzzle, so a held
 ## ball sits this many metres past the right wrist along the forearm, in the
 ## muzzle's mouth (and throws and pitches leave from there). Everyone else

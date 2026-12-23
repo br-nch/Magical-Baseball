@@ -55,7 +55,10 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	_keep_detail(model)
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
-	if with_bat:
+	if with_bat and ModelDB.body_bat_length(model_id) > 0.0:
+		bat_node = _attach_node(Node3D.new(), "bat_socket")   # just marks the grip: the club is in the model
+		bat_kept = true
+	elif with_bat:
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
@@ -184,6 +187,11 @@ func _install_motion() -> void:
 		for n in clips:
 			var c: Dictionary = clips[n]
 			made[n] = rig.bake(c.keys, c.get("loop", false), c.get("linear", false))
+		if ModelDB.body_bat_length(key) > 0.0:
+			# baked clips tuck the club away as idle does; a bunt needs it out
+			var club := (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_SCALE_3D)
+			if club >= 0:
+				(made["bunt"] as Animation).track_set_key_value(club, 0, Vector3.ONE)
 		_baked[key] = made
 	var lib := anim.get_animation_library("")
 	for n in _baked[key]:
@@ -306,10 +314,13 @@ func is_mirrored() -> bool:
 func _attach(path: String, bone: String) -> Node3D:
 	if skeleton == null or skeleton.find_bone(bone) < 0:
 		return null
+	return _attach_node((load(path) as PackedScene).instantiate(), bone)
+
+
+func _attach_node(item: Node3D, bone: String) -> Node3D:
 	var ba := BoneAttachment3D.new()
 	ba.bone_name = bone
 	skeleton.add_child(ba)
-	var item: Node3D = (load(path) as PackedScene).instantiate()
 	ba.add_child(item)
 	return item
 

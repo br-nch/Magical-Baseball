@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev helper: records close-ups of fielding plays from a CPU game.
-##   xvfb-run godot --fixed-fps 60 --path . -s res://tests/fielding_reel.gd -- --bots --testchars --reel=/tmp/reel --reel-plays=6
+##   xvfb-run godot --fixed-fps 60 --path . -s res://tests/fielding_reel.gd -- --bots --reel=/tmp/reel --reel-plays=6
 ## Writes frames (every other tick, 30 fps) of each ball in play to DIR/play_NN/.
 var main: Node
 var cam: Camera3D

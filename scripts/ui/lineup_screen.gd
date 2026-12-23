@@ -240,11 +240,12 @@ class View extends Control:
 			var c := s.team.lineup[idx]
 			var at := scr.spot_point(s, p)
 			_token(at, c, 22.0, accent, active and s.cursor == p, idx == held_idx)
-			MenuStyle.text(self, at + Vector2(-40, 36), p, 12, MenuStyle.CHALK, MenuStyle.font(0.6), HORIZONTAL_ALIGNMENT_CENTER, 80.0)
-			_name(at + Vector2(-50, 50), c.display_name, 100.0, 11)
+			_spot_label(at + Vector2(0, 41), p, c.hands_text())
+			_name(at + Vector2(-50, 55), c.display_name, 100.0, 11)
 		# batting order
 		var ox := s.origin.x + LineupScreen.FIELD_W + 16
 		MenuStyle.text(self, Vector2(ox, s.origin.y + 66), "BATTING", 12, MenuStyle.DIM, MenuStyle.font(0.3, 2))
+		MenuStyle.text(self, Vector2(ox + 90, s.origin.y + 66), "B/T", 11, MenuStyle.DIM, MenuStyle.font(0.3), HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
 		for i in 9:
 			var c := s.team.lineup[i]
 			var at := scr.spot_point(s, "#%d" % i)
@@ -258,6 +259,7 @@ class View extends Control:
 			if ic:
 				draw_texture_rect(ic, Rect2(at + Vector2(-7, -13), Vector2(26, 26)), false)
 			MenuStyle.text(self, Vector2(at.x + 24, at.y - 2), s.pos_of(i), 11, MenuStyle.DIM, MenuStyle.font(0.5))
+			MenuStyle.text(self, Vector2(ox + 90, at.y - 2), c.hands_text(), 11, MenuStyle.GOLD, MenuStyle.font(0.3), HORIZONTAL_ALIGNMENT_RIGHT, 40.0)
 			_name(Vector2(at.x + 24, at.y + 12), c.display_name, 90.0, 13, HORIZONTAL_ALIGNMENT_LEFT)
 		if s.locked:
 			var ry := s.origin.y + 96 + 9 * LineupScreen.ORDER_ROW + 4
@@ -336,6 +338,15 @@ class View extends Control:
 			draw_texture_rect(ic, Rect2(at - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), false)
 		if cursor:
 			draw_arc(at, r + 7, 0, TAU, 32, MenuStyle.CHALK, 3.0)
+
+	## Position code with the player's bats/throws beside it, centred on p.
+	func _spot_label(p: Vector2, code: String, hands: String) -> void:
+		var f := MenuStyle.font(0.6)
+		var hf := MenuStyle.font(0.3)
+		var cw := MenuStyle.text_width(code, 12, f) + 5.0
+		var x := p.x - (cw + MenuStyle.text_width(hands, 11, hf)) * 0.5
+		MenuStyle.text(self, Vector2(x, p.y), code, 12, MenuStyle.CHALK, f)
+		MenuStyle.text(self, Vector2(x + cw, p.y), hands, 11, MenuStyle.GOLD, hf)
 
 	func _name(p: Vector2, s: String, w: float, size: int, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 		var f := MenuStyle.font(0.3)

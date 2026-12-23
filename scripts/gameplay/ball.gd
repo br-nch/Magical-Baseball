@@ -9,6 +9,9 @@ enum State { HELD, PITCHED, LIVE }
 const RADIUS := 0.12
 const GRAVITY := 8.0
 const ROLL_FRICTION := 3.4
+## Fastest the seams turn on screen (rad/s, about 5 turns a second). A real ball
+## spins several times faster, which at 60 frames a second only flickers.
+const MAX_SPIN := 30.0
 const WALL_REBOUND := 0.6   # share of speed a ball keeps coming off the outfield wall
 
 var state := State.HELD
@@ -19,6 +22,8 @@ var allow_exit := true   # false once fielded: thrown balls bounce off the wall
 var shadow: MeshInstance3D
 var marker: MeshInstance3D
 var outline: MeshInstance3D   # dark rim around the ball while it's pitched, so it reads against the field
+var body: Node3D   # the ball model, turned by `spin` (the shadow and rim don't turn)
+var spin := Vector3.ZERO   # axis * rad/s. Looks only: flight never reads it
 var trail_time := 0.0
 var stage: Stage   # set on the first step; used for terrain in predictions
 
@@ -26,7 +31,9 @@ var stage: Stage   # set on the first step; used for terrain in predictions
 func _ready() -> void:
 	var item: Node3D = (load("res://assets/models/ball.glb") as PackedScene).instantiate()
 	item.scale = Vector3.ONE * (RADIUS / 0.075)
-	add_child(item)
+	body = Node3D.new()
+	add_child(body)
+	body.add_child(item)
 	shadow = MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = RADIUS * 1.2
@@ -84,12 +91,45 @@ func launch(from: Vector3, v: Vector3) -> void:
 	has_bounced = false
 	on_ground = false
 	visible = true
+	# flies, liners and throws carry backspin; anything hit down has topspin
+	var top := Vector3.UP.cross(v).normalized()
+	spin = top * clampf(v.length() * 1.2, 8.0, MAX_SPIN) * (-1.0 if v.y > 0.0 else 1.0)
 
 
 func hold() -> void:
 	state = State.HELD
 	vel = Vector3.ZERO
+	spin = Vector3.ZERO
 	on_ground = false
+
+
+## Spin for a pitch heading to the plate (+Z). Backspin on the fast ones, less
+## on a changeup, hardly any on a wobbling special, and the axis leans with the
+## break so a curving ball turns the way it curves.
+func spin_pitch(kind: String, break_vel: Vector2, wobbles: bool) -> void:
+	var rate := MAX_SPIN
+	var lift := 1.0
+	if wobbles:
+		rate = 4.0
+	elif kind == "changeup":
+		rate = 15.0
+	elif kind != "fastball":
+		rate = 24.0
+		lift = 0.4
+	var push := Vector3(break_vel.x, break_vel.y + lift, 0.0)
+	if push.length() > 0.05:
+		spin = Vector3.BACK.cross(push.normalized()) * rate
+
+
+## The ground (or a wall) grabs the ball: it turns as if rolling along it.
+func _grip(n: Vector3) -> void:
+	spin = (n.cross(vel) / RADIUS).limit_length(MAX_SPIN)
+
+
+## Velocity after hitting ground with normal n.
+static func _ground_bounce(v: Vector3, n: Vector3) -> Vector3:
+	var vn := v.dot(n)
+	return (v - n * vn) * 0.7 - n * vn * 0.38
 
 
 ## Advances a live ball. Returns events: "landed" (first touch of ground),
@@ -107,11 +147,12 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 		var sp := maxf(0.0, h.length() - stage.roll_friction(position.x, position.z) * dt)
 		vel = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 		position += vel * dt
-		position.y = stage.ground_height(position.x, position.z) + RADIUS
+		position.y = stage.stand_height(position.x, position.z) + RADIUS
+		_grip(Vector3.UP)
 	else:
 		vel.y -= GRAVITY * dt
 		position += vel * dt
-		var gh := stage.ground_height(position.x, position.z)
+		var gh := stage.stand_height(position.x, position.z)
 		if position.y <= gh + RADIUS:
 			position.y = gh + RADIUS
 			if not has_bounced:
@@ -125,7 +166,8 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 					vel -= n * vn
 					vel.y = 0.0
 				else:
-					vel = (vel - n * vn) * 0.7 - n * vn * 0.38
+					vel = _ground_bounce(vel, n)
+			_grip(n)
 	# outfield fence
 	var flat := Vector2(position.x, position.z)
 	var fence := stage.fence_distance_at(position)
@@ -140,6 +182,7 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 			vh *= WALL_REBOUND
 			vel.x = vh.x
 			vel.z = vh.y
+			_grip(Vector3(-n.x, 0, -n.y))
 			var back := flat.normalized() * (fence - 0.25)
 			position.x = back.x
 			position.z = back.y
@@ -171,6 +214,7 @@ func bounce(n: Vector3, restitution := 0.45, friction := 0.75) -> void:
 		on_ground = false
 	elif on_ground:
 		vel.y = 0.0
+	_grip(n)
 
 
 ## Where a ball in flight will next touch the ground.
@@ -195,20 +239,21 @@ func predict_path(dt := 0.05, steps := 80) -> PackedVector3Array:
 			v = h.normalized() * sp if sp > 0.0 else Vector3.ZERO
 			p += v * dt
 			if stage:
-				p.y = stage.ground_height(p.x, p.z) + RADIUS
+				p.y = stage.stand_height(p.x, p.z) + RADIUS
 		else:
 			v.y -= GRAVITY * dt
 			p += v * dt
-			var gh := stage.ground_height(p.x, p.z) if stage else 0.0
+			var gh := stage.stand_height(p.x, p.z) if stage else 0.0
 			if p.y <= gh + RADIUS:
 				p.y = gh + RADIUS
-				if absf(v.y) < 2.2:
+				var n := stage.ground_normal(p.x, p.z) if stage else Vector3.UP
+				var vn := v.dot(n)
+				if vn < -2.2:
+					v = _ground_bounce(v, n)
+				elif vn < 0.0:
 					grounded = true
+					v -= n * vn
 					v.y = 0.0
-				else:
-					v.y = -v.y * 0.38
-					v.x *= 0.7
-					v.z *= 0.7
 		out.append(p)
 	return out
 
@@ -220,12 +265,16 @@ func time_to_landing() -> float:
 	return (vel.y + sqrt(maxf(vel.y * vel.y + 2.0 * GRAVITY * h, 0.0))) / GRAVITY
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if spin.length() > 0.01:
+		body.basis = (Basis(spin.normalized(), spin.length() * dt) * body.basis).orthonormalized()
 	shadow.visible = visible
 	outline.visible = visible and state == State.PITCHED
-	var gy := stage.ground_height(global_position.x, global_position.z) if stage else 0.0
-	shadow.global_position = Vector3(global_position.x, gy + 0.02, global_position.z)
+	var gy := stage.stand_height(global_position.x, global_position.z) if stage else 0.0
+	var gn := stage.ground_normal(global_position.x, global_position.z) if stage else Vector3.UP
+	shadow.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, gn)),
+		Vector3(global_position.x, gy, global_position.z) + gn * 0.04)
 	marker.visible = visible and state == State.LIVE and not on_ground and position.y > 1.0 and vel.y > -40.0
 	if marker.visible:
 		var p := predict_landing()
-		marker.global_position = Vector3(p.x, 0.03, p.z)
+		marker.global_position = Vector3(p.x, (stage.stand_height(p.x, p.z) if stage else 0.0) + 0.05, p.z)
