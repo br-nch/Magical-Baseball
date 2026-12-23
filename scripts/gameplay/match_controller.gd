@@ -204,6 +204,7 @@ var tip_to := Vector3.ZERO
 var controlled: Fielder
 var holder: Fielder
 var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
+var pull_wait: Array[Fielder] = []   # pull-catch fielders the ball was hit right next to: no pull until it has left their range
 var throw_target := -1
 var throw_receiver: Fielder
 var pending_throw := -1        # base the holder is winding up to throw to
@@ -1366,6 +1367,10 @@ func _begin_play() -> void:
 	fair_locked = false
 	ball_touched = false
 	pulled_by = null
+	pull_wait.clear()
+	for f in fielders:
+		if _in_pull_range(f):
+			pull_wait.append(f)
 	ball.allow_exit = true
 	runs_this_play = 0
 	idle_time = 0.0
@@ -1731,16 +1736,18 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 
 
 ## Pull catches (CharacterData.pull_catch_range): a ball passing near him is
-## drawn into his hand instead of needing to reach the glove radius.
+## drawn into his hand instead of needing to reach the glove radius. It has to
+## come to him: a catcher doesn't pull in a hit on its way off the bat.
 func _pull_toward(f: Fielder, reach: float) -> bool:
-	var range := f.character.pull_catch_range
-	if range <= 0.0:
+	if not _in_pull_range(f):
+		pull_wait.erase(f)
 		return false
-	if ball_touched and throw_receiver != f:
+	if ball_touched:
+		if throw_receiver != f:
+			return false
+	elif f in pull_wait:
 		return false
-	var d := _flat_dist(ball.position, f.position)
-	# reaches up for flies as well as out for grounders
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
+	if _flat_dist(ball.position, f.position) < reach:
 		return false
 	if pulled_by != f:
 		pulled_by = f
@@ -1749,6 +1756,13 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
 	return true
+
+
+func _in_pull_range(f: Fielder) -> bool:
+	var range := f.character.pull_catch_range
+	# reaches up for flies as well as out for grounders
+	return range > 0.0 and _flat_dist(ball.position, f.position) <= range \
+			and ball.position.y - f.position.y <= f.character.catch_height(CATCH_HEIGHT) + range * 0.6
 
 
 func _on_catch(f: Fielder) -> void:
