@@ -310,6 +310,7 @@ func slide() -> void:
 func mirror() -> void:
 	if pose_mirror == null and skeleton:
 		pose_mirror = PoseMirror.new()
+		pose_mirror.fig = self
 		skeleton.add_child(pose_mirror)
 
 
