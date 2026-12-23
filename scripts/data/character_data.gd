@@ -172,6 +172,11 @@ func bats_text() -> String:
 	return BATS_NAMES[bats]
 
 
+## Scorecard shorthand, bats/throws: "L/R", or "S/L" for a switch hitter.
+func hands_text() -> String:
+	return "%s/%s" % [BATS_NAMES[bats][0], "L" if throws_left else "R"]
+
+
 func strike_zone() -> Vector2:
 	if strike_zone_override != Vector2.ZERO:
 		return strike_zone_override * model_scale
