@@ -22,6 +22,8 @@ const SECTIONS := [
 		["Y", "Arm a star swing (three a game)"]]],
 	["FIELDING", [
 		["STICK", "Run"],
+		["LT", "Dive the way you're running"],
+		["RT", "Jump"],
 		["B", "Throw to first"],
 		["Y", "Throw to second"],
 		["X", "Throw to third"],
@@ -62,7 +64,7 @@ class View extends Control:
 		var S := size
 		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.35))
 		var w := 1040.0
-		var h := 630.0
+		var h := 650.0
 		var p := Vector2((S.x - w) * 0.5, (S.y - h) * 0.5)
 		MenuStyle.slab(self, p, Vector2(w, h), MenuStyle.PANEL, 24)
 		MenuStyle.slab(self, p + Vector2(0, h - 6), Vector2(w, 6), MenuStyle.GOLD, 0.3)
@@ -83,7 +85,7 @@ class View extends Control:
 					MenuStyle.text(self, Vector2(x + 70, y + 5), row[1], 15, MenuStyle.CHALK, MenuStyle.font(0.1))
 					y += 27.0
 				y += 14.0
-		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, Enter.   P2 = arrows + numpad 1 2 4 5 6, numpad Enter.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
+		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, E dive, Space jump, Enter.   P2 = arrows + numpad 1 2 4 5 6, 7 dive, 0 jump, numpad Enter.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
 		var bx := MenuStyle.button(self, Vector2(x0 + 11, p.y + h - 34), "A", "PRACTICE GAME")
 		MenuStyle.button(self, Vector2(bx + 11, p.y + h - 34), "B", "MAIN MENU")
 

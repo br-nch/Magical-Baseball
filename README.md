@@ -21,10 +21,12 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (hook only for now) | power | power | |
+| LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
+| RT | | | jump (nearly a metre more reach overhead) | |
 
 START (or Esc) pauses: resume, or quit to the main menu. A controller stays with its player; if one drops out mid-game the game pauses until you plug it back in or resume (on the keyboard, or a spare controller).
 
-Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter. P2 = arrows + numpad 1/2/4/5/6, numpad Enter.
+Keyboard fallback: P1 = WASD + J/K/U/I/O, Enter, E = dive, Space = jump. P2 = arrows + numpad 1/2/4/5/6, numpad Enter, 7 = dive, 0 = jump.
 
 How pitching works: there is no aiming reticle. Before the pitch the stick sets roughly where the pitch goes and the pitcher's body shows it: left/right walks him along the mound (pitch goes in or out), up makes him stand tall on his toes and release high (high pitch), down makes him crouch and release low (low pitch). Pitches scatter a few centimetres around that spot, more when the pitcher is tired. After the release the stick steers the ball. A mistimed fastball is barely faster than a control pitch, and the harder a pitch is thrown the less it bends. Walking slows while you charge, and well-timed fastballs tire the pitcher twice as fast.
 
@@ -87,6 +89,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/modes/tutorial.gd` - the tutorial's controls card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
+- `scripts/gameplay/dive_move.gd` - what the dive button does (speed, reach, time on the ground, pose). A character with a move of their own instead gets a subclass returned from `DiveMove.for_character()`.
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
 - `scripts/ui/character_select.gd` - the character select screen.

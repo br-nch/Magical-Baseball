@@ -52,6 +52,8 @@ const THROW_SPEED := 20.5
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
 const PLAY_TIME_LIMIT := 30.0
+const DIVE_BUTTON := InputFrame.LT
+const JUMP_BUTTON := InputFrame.RT
 ## Fielding: the face buttons sit like the diamond. B first, Y second, X third, A home.
 const THROW_BUTTONS := {1: InputFrame.B, 2: InputFrame.Y, 3: InputFrame.X, 4: InputFrame.A}
 const BATTER_X := 1.0
@@ -1334,8 +1336,18 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	coverage = _compute_coverage()
 	for f in fielders:
 		f.no_catch_time = maxf(0.0, f.no_catch_time - dt)
-		if f == controlled:
-			var mv := Vector3(fld_in.stick.x, 0, -fld_in.stick.y)
+		f.anim.auto_dive = f != controlled
+		var mv := Vector3(fld_in.stick.x, 0, -fld_in.stick.y)
+		if f == controlled and f != holder and not f.busy():
+			if fld_in.just(DIVE_BUTTON):
+				f.dive(mv)
+				_log("%s dives" % f.pos_name)
+			elif fld_in.just(JUMP_BUTTON):
+				f.jump(mv)
+				_log("%s jumps" % f.pos_name)
+		if f.busy():
+			f.tick_move(dt)
+		elif f == controlled:
 			if f == holder and run_to_base >= 0:
 				var to_base := base_pos(run_to_base) - f.position
 				if mv.length() < 0.1 or mv.normalized().dot(Vector3(to_base.x, 0, to_base.z).normalized()) > 0.2:
@@ -1350,17 +1362,18 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		else:
 			f.move_to(_ai_target(f), dt)
 		f.position = stage.clamp_in_play(f.position)
-		f.position.y = stage.stand_height(f.position.x, f.position.z)
+		f.position.y = stage.stand_height(f.position.x, f.position.z) + f.air
 	# 3. catches
 	if holder == null and ball.state == Ball.State.LIVE:
 		for f in fielders:
-			if f.no_catch_time > 0.0:
+			if f.no_catch_time > 0.0 or (f.diving() and not f.going_for_it()):
 				continue
-			var reach := CATCH_RADIUS * f.character.glove_mult() * clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
+			var reach := f.catch_radius(CATCH_RADIUS, ball.vel.length())
+			var away := _flat_dist(ball.position, f.catch_center())
 			if _pull_toward(f, reach):
 				continue
-			if _flat_dist(ball.position, f.position) < reach and ball.position.y - f.position.y < f.character.catch_height(CATCH_HEIGHT):
-				var edge := 0.0 if pulled_by == f else _flat_dist(ball.position, f.position) / reach
+			if away < reach and ball.position.y - f.position.y < f.catch_height(CATCH_HEIGHT):
+				var edge := 0.0 if pulled_by == f else away / reach
 				if _rolls_error(f, edge):
 					if phase != Phase.IN_PLAY:
 						return
@@ -1504,17 +1517,19 @@ func _update_controlled() -> void:
 		# take it on his own, and you get him once he has caught it
 		controlled = null
 		return
+	if controlled and controlled.going_for_it():
+		return   # see the dive or jump through before handing over
 	var best: Fielder = null
 	var best_t := INF
 	for f in fielders:
-		var t: float = intercept(f)[0]
+		var t: float = intercept(f)[0] + f.recover_left()
 		if t < best_t:
 			best_t = t
 			best = f
 	if controlled == null:
 		controlled = best
 	elif best != controlled:
-		var cur_t: float = intercept(controlled)[0]
+		var cur_t: float = intercept(controlled)[0] + controlled.recover_left()
 		if best_t < cur_t * 0.7 - 0.15:
 			controlled = best
 
@@ -1609,6 +1624,7 @@ func _on_catch(f: Fielder) -> void:
 	queued_throw = -1
 	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
+	transfer_time = maxf(transfer_time, f.recover_left())   # after a dive he has to get up first
 	f.anim.on_catch(ball.position, transfer_time, f.last_speed > 2.0)
 	pulled_by = null
 	if batted_in_air:
@@ -2175,15 +2191,19 @@ func _animate_fielders(dt: float) -> void:
 	elif bunting and phase in [Phase.WINDUP, Phase.PITCH_FLIGHT]:
 		_charge_bunt(dt)
 	var live := phase == Phase.IN_PLAY and holder == null and ball.state == Ball.State.LIVE
-	var speed_k := clampf(14.0 / maxf(ball.vel.length(), 1.0), 0.45, 1.0)
 	for f in fielders:
-		var r := CATCH_RADIUS * f.character.glove_mult() * speed_k
+		if f.busy() and phase != Phase.IN_PLAY:
+			# the play ended mid-dive or mid-jump: finish it
+			f.tick_move(dt)
+			f.position = stage.clamp_in_play(f.position)
+			f.position.y = stage.stand_height(f.position.x, f.position.z) + f.air
+		var r := f.catch_radius(CATCH_RADIUS, ball.vel.length())
 		if f.character.pull_catch_range > 0.0:
 			r = maxf(r, f.character.pull_catch_range)
 		var may := live and f.no_catch_time <= 0.0
 		# the pitcher shows the ball in his bare hand until he comes set
 		f.anim.on_mound = f == pitcher() and phase == Phase.PRE_PITCH and not pitch_charging
-		f.anim.tick(dt, ball if may else null, f == holder, may, r, f.character.catch_height(CATCH_HEIGHT))
+		f.anim.tick(dt, ball if may else null, f == holder, may, r, f.catch_height(CATCH_HEIGHT))
 
 
 ## The batter is showing bunt: once the pitcher commits, the third baseman
