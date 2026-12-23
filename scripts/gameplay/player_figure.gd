@@ -395,7 +395,7 @@ func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 	if is_one_shot_playing():
 		return
 	if speed > 0.5:
-		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
+		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 2.6))
 	else:
 		play(idle_anim)
 
