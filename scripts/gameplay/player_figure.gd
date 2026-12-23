@@ -192,6 +192,12 @@ func _install_motion() -> void:
 			var club := (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_SCALE_3D)
 			if club >= 0:
 				(made["bunt"] as Animation).track_set_key_value(club, 0, Vector3.ONE)
+			# and straight out of the hands, where the swing holds it
+			club = (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_ROTATION_3D)
+			if club >= 0:
+				var straight := skeleton.get_bone_rest(skeleton.find_bone("pseudopod")).basis.get_rotation_quaternion()
+				for k in (made["bunt"] as Animation).track_get_key_count(club):
+					(made["bunt"] as Animation).track_set_key_value(club, k, straight)
 		_baked[key] = made
 	var lib := anim.get_animation_library("")
 	for n in _baked[key]:
@@ -304,6 +310,7 @@ func slide() -> void:
 func mirror() -> void:
 	if pose_mirror == null and skeleton:
 		pose_mirror = PoseMirror.new()
+		pose_mirror.fig = self
 		skeleton.add_child(pose_mirror)
 
 
