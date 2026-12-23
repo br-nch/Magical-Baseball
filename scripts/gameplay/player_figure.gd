@@ -53,6 +53,7 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 	for a in LOOPING:
 		if anim and anim.has_animation(a):
 			anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	_keep_detail(model)
 	_recolor(model, {"TeamPrimary": primary, "TeamSecondary": secondary, "Skin": skin, "SkinDark": skin.darkened(0.25)})
 	if with_bat:
 		bat_node = _attach(ModelDB.bat_scene_path(model_id, bat_id), "bat_socket")
@@ -311,6 +312,13 @@ func _attach(path: String, bone: String) -> Node3D:
 	var item: Node3D = (load(path) as PackedScene).instantiate()
 	ba.add_child(item)
 	return item
+
+
+## Always draw the full mesh. The importer's simplified far-away versions drop
+## small features first, like the pupils on the pitcher's mound.
+func _keep_detail(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).lod_bias = 128.0
 
 
 func _recolor(n: Node, colors: Dictionary) -> void:
