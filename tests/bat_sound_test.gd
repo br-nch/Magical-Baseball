@@ -65,7 +65,7 @@ func _sound(off: Vector2, err: float) -> String:
 	m._setup_batter()   # the last hit sent him running
 	m.batter_char().bats_left = lefty
 	Sfx.last_played = &""
-	m._contact_swing(m.cursor + off, err, 1.0, off.length(), 1.0, false)
+	m._contact_swing(m.bat_meet(m.cursor + off, 1.0), err, 1.0, 1.0, false)
 	return Sfx.last_played
 
 

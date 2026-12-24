@@ -108,6 +108,9 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export_group("Look")
 @export var model_id := ""                    # "" = player.glb, else assets/models/characters/<id>.glb
 @export var bat_id := ""                      # "" = <model_id>_bat.glb if it exists, else the standard bat
+## What the bat covers when it swings (and the reticle's shape); STAR is
+## Tratchuar's wand. See BatShape.
+@export var bat_shape := BatShape.Kind.ROUND
 @export var skin_color := Color(0.93, 0.76, 0.6)
 @export var model_scale := 1.0
 ## Headshot framing for the select screen, in metres at model scale 1:
