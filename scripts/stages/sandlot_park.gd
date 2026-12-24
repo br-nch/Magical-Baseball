@@ -32,11 +32,15 @@ var hill_away := 1.0
 ## Field model materials that are ground, painted lines or handled analytically
 ## (donut); everything else in the model is solid.
 const NO_COLLISION_MATERIALS := ["grass", "grass_b", "dirt", "rough", "track", "asphalt", "chalk", "dough", "frosting"]
+## What the ball sounds like off each material; the rest are wood (Stage.touched).
+const METAL := ["car", "car_blue", "car_tan", "chain", "glass", "rust", "steel", "tin_roof", "tire"]
+const LEAVES := ["leaf", "leaf_b", "flag_cloth", "flag_faded"]
 const NO_COLLISION_NODES := ["left_wall", "base", "home_plate", "rubber"]
 
 
 func _init() -> void:
 	stage_name = "Sandlot"
+	fence_is = &"tin"
 
 
 func build() -> void:
@@ -163,6 +167,7 @@ func collide_obstacles(ball: Ball) -> bool:
 		if ball.vel.dot(n) < 0.0:
 			ball.vel = (ball.vel - 2.0 * ball.vel.dot(n) * n) * 0.55
 		ball.position += n * (lim - dist + 0.01)
+		touched = &"donut"
 		hit = true
 	return hit
 
@@ -210,7 +215,7 @@ func ground_height(x: float, z: float) -> float:
 ## painted lines, the donut, and the outfield wall, which ball.gd handles
 ## exactly (home runs, ground rule doubles).
 func _build_scenery_collision(model: Node) -> void:
-	var faces := PackedVector3Array()
+	var faces := {}   # what it's made of -> triangles
 	var stack: Array[Node] = [model]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -223,8 +228,11 @@ func _build_scenery_collision(model: Node) -> void:
 		for k in NO_COLLISION_NODES:
 			if nm.begins_with(k):
 				skip = true
-		if skip or NO_COLLISION_MATERIALS.has(nm.trim_prefix("scenery_").rstrip("0123456789._")):
+		var mat := nm.trim_prefix("scenery_").rstrip("0123456789._")
+		if skip or NO_COLLISION_MATERIALS.has(mat):
 			continue
+		var what := &"metal" if mat in METAL else (&"leaves" if mat in LEAVES else &"wood")
+		var solid: PackedVector3Array = faces.get(what, PackedVector3Array())
 		# model space -> stage space (works before the stage is in the tree)
 		var xf := Transform3D()
 		var up: Node = mi
@@ -241,10 +249,12 @@ func _build_scenery_collision(model: Node) -> void:
 				continue  # decals lying on the ground
 			if _is_outfield_wall((a + b + c) / 3.0):
 				continue
-			faces.append(a)
-			faces.append(b)
-			faces.append(c)
-	add_scenery_collision(faces)
+			solid.append(a)
+			solid.append(b)
+			solid.append(c)
+		faces[what] = solid
+	for what: StringName in faces:
+		add_scenery_collision(faces[what], what)
 
 
 func _is_outfield_wall(p: Vector3) -> bool:

@@ -99,6 +99,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
 - The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
 - `tests/sound_test.gd` checks the setup.
+- Pitches, swings, gloves, throws, bounces, fences, footsteps, dives, slides and the umpire's calls are in `scripts/audio/field_sounds.gd` (`MatchController.sounds`). The ball says what it hits through `Ball.hit`; a park sets `fence_is` and names what its scenery is made of in `add_scenery_collision`. A pitch sounds the same leaving the hand whatever it is, so listening never gives it away. `tests/field_sounds_test.gd` checks what plays when. The umpire's voice is made by `tools/sounds/umpire.py`, which needs a voice model (link at the top of the file).
 
 ## Layout
 

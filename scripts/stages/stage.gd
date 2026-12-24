@@ -96,6 +96,12 @@ func _fence_ray(angle: float) -> Array:
 	return [fence_line, -1]
 
 
+## What the ball last bounced off in collide_obstacles() or collide_scenery():
+## metal, wood, leaves or donut. Only for the sound of it.
+var touched := &"metal"
+var fence_is := &"wood"   # what the outfield wall is made of: wood or tin
+
+
 ## Bounce a ball off in-play obstacles. Returns true on a hit.
 func collide_obstacles(ball: Ball) -> bool:
 	var hit := false
@@ -113,6 +119,7 @@ func collide_obstacles(ball: Ball) -> bool:
 			var out := c + n * (r + 0.01)
 			ball.position.x = out.x
 			ball.position.z = out.y
+			touched = &"metal"
 			hit = true
 	return hit
 
@@ -191,21 +198,25 @@ func ground_normal(x: float, z: float) -> Vector3:
 
 
 ## Turns the given triangles (world space, 3 vertices each) into one static
-## collision body that collide_scenery() sweeps the ball against.
-func add_scenery_collision(faces: PackedVector3Array) -> void:
+## collision body that collide_scenery() sweeps the ball against. `what` they
+## are made of ends up in `touched`.
+func add_scenery_collision(faces: PackedVector3Array, what := &"wood") -> void:
 	if faces.is_empty():
 		return
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
 	var body := StaticBody3D.new()
-	body.name = "SceneryCollision"
+	body.name = "SceneryCollision_" + what
+	body.set_meta("what", what)
 	body.collision_layer = SCENERY_LAYER
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
+	if has_scenery:
+		return
 	has_scenery = true
 	var sphere := SphereShape3D.new()
 	sphere.radius = Ball.RADIUS
@@ -234,6 +245,7 @@ func collide_scenery(ball: Ball, from: Vector3) -> bool:
 	var n: Vector3 = info.normal
 	ball.position = from + motion * r[0] + n * 0.01
 	ball.bounce(n)
+	touched = instance_from_id(info.collider_id).get_meta("what")
 	return true
 
 
