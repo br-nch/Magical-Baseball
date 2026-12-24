@@ -187,17 +187,18 @@ scene.render.filter_size = 1.0
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 scene.camera = cam
+grown = sandlot.grown
 # game_* match BroadcastCamera in the gameplay branch (vertical fov 58)
 for name, pos, look, lens in (("game_pitch", (0, -5.4, 3.0), (0, 12, 0.8), None),
                               ("game_fielding", (0, -12, 9.5), (0, 3, 0.5), None),
                               ("game_overview", (0, -22, 22), (0, 25, 0), None),
                               ("facing_backstop", (0, 19, 4.6), (0, -6, 1.6), 30),
                               ("foul_third", (6, 2, 5.5), (-24, 8, 0.5), 24),
-                              ("hill", (0, 14, 4.0), (27, 80, 1.5), 28),
-                              ("sign", (20, 60, 4.0), (40.9, 80.3, 4.6), 45),
+                              ("hill", (0, 14, 4.0), (grown(18, 27), grown(48, 80), 1.5), 28),
+                              ("sign", (grown(10, 20), grown(30, 60), 4.0), (dx, dy, 4.6), 45),
                               ("batter_view", (0, -7, 3.4), (0, 16, 2.0), 26),
-                              ("overview", (0, -70, 62), (0, 38, 0), 32),
-                              ("shape", (0, 45, 290), (0, 45.01, 0), 50)):
+                              ("overview", (0, grown(-52, -70), grown(44, 62)), (0, grown(24, 38), 0), 32),
+                              ("shape", (0, grown(31, 45), grown(205, 290)), (0, grown(31.01, 45.01), 0), 50)):
     if name == "shape":  # plan view, with the old round fence drawn in white for comparison
         old = []
         for i in range(41):

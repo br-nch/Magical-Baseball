@@ -72,6 +72,8 @@ Grok, the robot, has a ball launcher for a right forearm and one real hand. Her 
 
 The roster is exactly eighteen, two teams of nine, so a full draft uses everybody. Blobber plays with ordinary stats for now: his eating and growing isn't built yet. Goose can honk at bat (`HonkPower`, RB): once the pitcher has had three seconds to throw, a honk makes him throw at once, whatever he was charging as far as it had got, or a plain control pitch if he wasn't. Sterling runs three times as fast once the ball is on his platter (`PlatterRun`), but has one of the worst arms in the game. Blobber's bat is part of his model (`ModelDB.BODY_BATS`), so he never holds or tosses one.
 
+Sonnet's power is Ridiculous Speed (`scripts/abilities/ridiculous_speed.gd`): 2.5 times the speed any stat allows, first base in about a second. The bases are all upside. In the field Sonnet runs like on ice: the stick only pushes, so getting going, stopping and turning take room, and dives and jumps carry the momentum along. `BOOST` and `SKID_TIME` at the top of the file set how fast and how slippery. The CPU is late off the mark with Sonnet and brakes too late (`SKID_REACTION`, `SKID_BRAKE` in `bot_input.gd`), so it runs past balls. `tests/sonnet_speed_test.gd` checks it.
+
 **Character select** (Versus CPU and Two Players): the grid is two rows (nine columns, more with smaller tiles past eighteen characters); each side picks nine, and a picked character is gone for the other side. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, friends, enemies, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, with positions dealt at random (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y re-deals the positions at random, START is ready (B to change). The screen deliberately shows no "best position" hints; anyone can play anywhere and pitchers bat (no DH). There is no automatic optimal placement. The CPU's manager (`RosterFactory.cpu_positions`) keeps the best of three random deals: a bit better than random, nowhere near optimal.
 
 How much each stat matters is set in one place: the helper functions at the bottom of `scripts/data/character_data.gd`.
@@ -104,7 +106,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/gameplay/pose_mirror.gd` - left-handed batters play the right-handed clips mirrored at the bone level; the model itself is never flipped, so lettering and faces read the right way round. One-handed batters (Grok, Wilbur) keep the bat in the same hand instead of trading arms (`tests/one_hand_test.gd`).
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
 
-World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 48 m (lines) to 58 m (center).
+World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 40 m (left line), 50 m (right line) and 58 m (center).
 
 ## Online plan
 

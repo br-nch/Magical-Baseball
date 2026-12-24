@@ -37,6 +37,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
+	&"ridiculous_speed": ["RIDICULOUS SPEED", "Stupidly fast. Good luck stopping in the field."],
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
 	&"donut": ["DONUT", "RB before a pitch: he eats a donut. A homer in that at-bat scores an extra run, but on any other hit he strolls to first."],
 	&"honk": ["HONK", "At bat: if the pitcher dawdles, honk to make him throw right now."],
@@ -64,6 +65,8 @@ static func create_power(id: StringName) -> Power:
 			return null
 		&"donut":
 			return DonutPower.new()
+		&"ridiculous_speed":
+			return RidiculousSpeed.new()
 		&"honk":
 			return HonkPower.new()
 		&"platter_run":

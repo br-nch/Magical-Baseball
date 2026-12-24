@@ -102,6 +102,12 @@ func steer(want: Vector3, _f: Fielder, _dt: float) -> Vector3:
 	return want
 
 
+## Seconds he takes to reach full speed, or to stop from it, when steer() makes
+## him skid (0 = he doesn't). The CPU handles skidders worse than the rest.
+func skid_time() -> float:
+	return 0.0
+
+
 ## His own version of the dive (see DiveMove), or null for the ordinary one.
 func dive_move() -> DiveMove:
 	return null
