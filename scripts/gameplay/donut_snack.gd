@@ -36,6 +36,7 @@ var _stuff := -1.0                # seconds since he had to stuff it in, -1 = no
 var _stuff_from := Vector3.ZERO
 var _open := 0.0                  # how wide his mouth is for a bite (0..1)
 var _done := false
+var _gulped := false
 
 
 static func eat(f: PlayerFigure, m = null) -> DonutSnack:
@@ -122,6 +123,8 @@ func _process(dt: float) -> void:
 	donut.scale = Vector3.ONE * clampf((f - OUT_AT) / 4.0, 0.05, 1.0)
 	while bites < BITES.size() and f >= BITES[bites]:
 		_bite()
+	if f >= GULP_AT:
+		_gulp()
 	# mouth opens for each bite, wider for the last
 	var open := 0.0
 	for i in BITES.size():
@@ -151,9 +154,23 @@ func _bite() -> void:
 		smear(fig)
 	crumbs.global_position = _mouth_world()
 	crumbs.restart()
+	if _stuff < 0.0 or bites == BITES.size():   # stuffing it in is one big bite
+		_sound(&"powers/last_bite" if bites == BITES.size() else &"powers/bite")
+
+
+func _sound(sound: StringName) -> void:
+	if match_node:
+		match_node.sound(sound)
+
+
+func _gulp() -> void:
+	if not _gulped:
+		_gulped = true
+		_sound(&"powers/swallow")
 
 
 func _finish() -> void:
+	_gulp()
 	_done = true
 	donut.visible = false
 	mouth.visible = false

@@ -76,6 +76,11 @@ func home_run_bonus(_match) -> int:
 	return 0
 
 
+## That bonus has just been counted.
+func on_home_run_bonus(_match) -> void:
+	pass
+
+
 ## How big he is next to his normal self. His strike zone follows.
 func body_size() -> float:
 	return 1.0
@@ -134,6 +139,12 @@ func on_hit_allowed(_pitcher: Fielder, _match) -> void:
 
 ## He was pitching and struck the batter out.
 func on_strikeout(_pitcher: Fielder, _match) -> void:
+	pass
+
+
+## Every tick of a ball in play, after he has moved. `body` is him as a Fielder
+## or a Runner.
+func on_play_tick(_body: Node3D, _match, _dt: float) -> void:
 	pass
 
 

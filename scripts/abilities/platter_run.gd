@@ -8,6 +8,8 @@ extends Power
 const BOOST := 3.0         # times his ordinary running speed
 const RAMP := 0.25         # s from picking up the platter to full speed
 
+var _ringing := false       # this ball has rung on the platter already
+
 
 func display_name() -> String:
 	return AbilityDB.power_name(&"platter_run")
@@ -25,3 +27,14 @@ func modify_field_speed(speed: float, f: Fielder) -> float:
 
 func carry_speed(f: Fielder) -> float:
 	return f.speed * BOOST
+
+
+## The ball lands on the silver.
+func on_play_tick(body: Node3D, m, _dt: float) -> void:
+	var f := body as Fielder
+	if f == null:
+		return
+	var up := f.has_ball and f.figure.platter_out
+	if up and not _ringing:
+		m.sound(&"powers/platter", 0.0, 1.0, f.position)
+	_ringing = up

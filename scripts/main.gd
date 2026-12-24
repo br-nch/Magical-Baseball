@@ -68,12 +68,19 @@ func _ready() -> void:
 		_show_menu()
 
 
+## New inputs for a new game. The button that started it doesn't count until
+## it's let go, or START on the lineups would pause the game right away.
+func _fresh_inputs() -> void:
+	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	for p in p_inputs:
+		p.ignore_new_presses()
+
+
 ## Everything the main menu can start. Ids match GameModes.MENU.
 func _launch(id: String) -> void:
 	_close_menu()
 	PlayerInput.reseat()
-	# fresh edge detection so the button that picked the mode isn't read as a swing
-	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	_fresh_inputs()
 	match id:
 		"cpu", "2p":
 			_show_select(id)
@@ -109,7 +116,7 @@ func _show_lineups(mode: String, away: TeamData, home: TeamData) -> void:
 		lineups.queue_free()
 		lineups = null
 		_use_spare_pads(mode)
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game(mode, a, h))
 
 
@@ -138,6 +145,8 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 		_:
 			sources = [p_inputs[0], p_inputs[1]]
 	mode_now = mode
+	if mode in ["cpu", "2p"]:
+		Sfx.ui(&"ui/start")
 	match_node = MatchController.new()
 	match_node.audible = mode != "attract"
 	match_node.log_events = opts.has("log")
@@ -165,7 +174,7 @@ func _start_tutorial() -> void:
 	add_child(tutorial)
 	# the practice game skips character select
 	tutorial.play.connect(func() -> void:
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game("cpu"))
 	tutorial.back.connect(_show_menu)
 
@@ -180,6 +189,7 @@ func _on_restart(mode: String) -> void:
 	if mode == "attract":
 		_start_game("attract")
 		return
+	Sfx.ui(&"ui/select")
 	_show_menu()
 
 
@@ -191,6 +201,7 @@ func _pause(note := "") -> void:
 		pause_menu.note = note
 		return
 	pause_menu = PauseMenu.new(note)
+	Sfx.ui(&"ui/pause")
 	add_child(pause_menu)
 	pause_menu.resumed.connect(_resume)
 	pause_menu.quit_to_menu.connect(func() -> void:
@@ -200,6 +211,7 @@ func _pause(note := "") -> void:
 
 
 func _resume() -> void:
+	Sfx.ui(&"ui/resume")
 	_close_pause()
 	_use_spare_pads(mode_now)
 	for p in p_inputs:

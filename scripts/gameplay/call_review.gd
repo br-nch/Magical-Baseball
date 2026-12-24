@@ -12,6 +12,7 @@ const THINK_AT := 1.45
 const VERDICT_AT := 2.45
 const CUT_BACK_AT := 4.0
 const PLATE_TIME := 1.0     # looking at the zone again before the game goes on
+const CUES := [[ASK_AT, &"powers/ask"], [THINK_AT, &"powers/think"], [VERDICT_AT, &"powers/verdict"]]
 
 var m: MatchController
 var was_strike := false     # what the umpire saw
@@ -85,6 +86,9 @@ func _aim_camera() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	for cue: Array in CUES:
+		if t < cue[0] and t + dt >= cue[0]:
+			m.sound(cue[1])
 	t += dt
 	card.t = t
 	card.queue_redraw()

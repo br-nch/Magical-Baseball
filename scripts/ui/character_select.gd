@@ -148,6 +148,7 @@ func _random_pick(s: Picker) -> void:
 
 func _take(s: Picker, id: StringName) -> void:
 	s.picks.append(id)
+	Sfx.ui(&"ui/pick")
 	_order.append(s.index)
 
 
@@ -169,6 +170,7 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 			fire = true
 	if fire:
 		_move_cursor(s, dir)
+		Sfx.ui(&"ui/move")
 	if f.just(InputFrame.A):
 		_pick(s)
 	elif f.just(InputFrame.B):
@@ -177,10 +179,13 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 			return
 	if f.just(InputFrame.Y):
 		s.view = "stars" if s.view == "pitching" else "pitching"
+		Sfx.ui(&"ui/page")
 	if f.just(InputFrame.X):
 		s.view = "stars" if s.view == "info" else "info"
+		Sfx.ui(&"ui/page")
 	if f.just(InputFrame.START) and not s.ready():
 		s.auto = not s.auto
+		Sfx.ui(&"ui/change")
 
 
 func _move_cursor(s: Picker, dir: Vector2i) -> void:
@@ -197,6 +202,7 @@ func _pick(s: Picker) -> void:
 	var c := roster[s.cursor]
 	if on_turn() != s or is_taken(c.id):
 		s.deny_t = 0.4
+		Sfx.ui(&"ui/deny")
 		return
 	_take(s, c.id)
 
@@ -207,9 +213,11 @@ func _pick(s: Picker) -> void:
 func _undo(s: Picker) -> void:
 	if s.auto:
 		s.auto = false
+		Sfx.ui(&"ui/change")
 		return
 	if _order.is_empty():
 		_finished = true
+		Sfx.ui(&"ui/back")
 		back.emit()
 		return
 	var last := _order.size() - 1
@@ -219,9 +227,11 @@ func _undo(s: Picker) -> void:
 		last -= 1
 	if last < 0 or _order[last] != s.index:
 		s.deny_t = 0.4
+		Sfx.ui(&"ui/deny")
 		return
 	s.picks.pop_back()
 	_order.pop_back()
+	Sfx.ui(&"ui/unpick")
 	_auto_t = 0.0
 
 

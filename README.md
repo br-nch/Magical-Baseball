@@ -98,7 +98,8 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - In menus: `Sfx.ui(name)`.
 - Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
 - The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
-- `tests/sound_test.gd` checks the setup.
+- Menu sounds are in `assets/sounds/ui/` and power sounds in `assets/sounds/powers/`, all made by `tools/sounds/menu_powers.py` (a loudness for each is at the bottom; add names to remake only those). Grok arming her power is silent on purpose.
+- `tests/sound_test.gd` checks the setup, `tests/power_sound_test.gd` that every menu and power sound the scripts name exists and that the powers sound when they should.
 
 ## Layout
 

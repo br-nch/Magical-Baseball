@@ -35,6 +35,7 @@ func activate(m) -> bool:
 		return false
 	if not ready(m):
 		m.hud.flash("NOT YET", Color(0.8, 0.8, 0.8), 0.5)
+		m.sound(&"ui/deny")
 		return false
 	m.force_pitch()
 	HonkFx.start(m, m.batter_fig, m.pitcher())
