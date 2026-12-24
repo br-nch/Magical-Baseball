@@ -44,7 +44,7 @@ func on_pitch_over() -> void:
 
 
 ## With three balls a strike becomes a walk; late on, it's worth it to stay alive.
-func cpu_wants(m) -> bool:
+func cpu_chance(m) -> float:
 	if used:
-		return false
-	return m.state.balls == 3 or (m.state.strikes == 2 and m.state.inning >= m.state.innings_total)
+		return 0.0
+	return 1.0 if m.state.balls == 3 or (m.state.strikes == 2 and m.state.inning >= m.state.innings_total) else 0.0

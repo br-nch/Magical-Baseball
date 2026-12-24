@@ -8,7 +8,6 @@ from kit import beam, box, flat, mesh, ngon, rock, shade, texture
 
 M = {}
 WALL_HEIGHT = 3.0     # matches the gameplay collision
-TALL_HEIGHT = 9.0     # the left-field quirk
 TALL_UNTIL = -5 / 45   # t along the fence, -1 is the left-field pole
 S = 1 / math.sqrt(2)
 
@@ -16,7 +15,8 @@ S = 1 / math.sqrt(2)
 # outfield corners as (degrees from dead center, metres from home); negative is left
 # ---- field size: change these and regenerate; everything else follows ----
 # base: home to first (m), mound: home to rubber (m), lines: average of the two foul poles (m), center: dead center (m)
-SIZE = {"base": 20.0, "mound": 13.5, "lines": 78.0, "center": 91.0}    # adult slowpitch, 66 ft bases
+SIZE = {"base": 20.0, "mound": 13.5, "lines": 45.0, "center": 58.0}    # the original small sandlot, 66 ft bases
+# SIZE = {"base": 20.0, "mound": 13.5, "lines": 78.0, "center": 91.0}  # adult slowpitch, 66 ft bases
 # SIZE = {"base": 27.43, "mound": 18.44, "lines": 100.6, "center": 122.0}  # MLB: 90 ft, 60.5 ft, ~330 / 400 ft
 K = SIZE["base"] / 20.0  # the infield and everything laid out from it scale with the bases
 # the park's character: corners as (degrees from center, metres) at the original sandlot size;
@@ -24,6 +24,14 @@ K = SIZE["base"] / 20.0  # the infield and everything laid out from it scale wit
 SHAPE = ((-45, 40.0), (-16, 52.0), (-10, 57.5), (-5, 57.75), (0, 58.0), (11, 57.5), (22, 57.0), (34, 56.0), (45, 50.0))
 _grow_lines, _grow_center = SIZE["lines"] - 45.0, SIZE["center"] - 58.0
 GROW = _grow_center  # how far the outfield scenery moves back
+
+
+def grown(small, slowpitch):
+    """A measurement that grows with the park: its value at the small sandlot and at slowpitch size."""
+    return small + (slowpitch - small) * GROW / 33.0
+
+
+TALL_HEIGHT = grown(6.0, 9.0)  # the left-field quirk
 CORNERS = tuple((deg, r + _grow_lines + (_grow_center - _grow_lines) * math.cos(math.radians(2 * deg)))
                 for deg, r in SHAPE)
 LEFT_POLE, RIGHT_POLE = CORNERS[0][1], CORNERS[-1][1]
@@ -218,7 +226,7 @@ def walls(rng):
             co = sheet.data.vertices[sheet.data.loops[loop_index].vertex_index].co
             loop.uv = (co.x / 2.4 + offset, co.z / h + 0.5)  # one texture per sheet height
         back = Vector((c.x, c.y, 0)).normalized()
-        foot = c + back * 3.0
+        foot = c + back * grown(2.0, 3.0)
         beam("brace", (foot.x, foot.y, 0), (c.x + back.x * 0.2, c.y + back.y * 0.2, h * 0.8), 0.14, 0.14, M["trunk"])
         box("post", (c.x + back.x * 0.2, c.y + back.y * 0.2, h / 2), (0.25, 0.25, h), M["trunk"], yaw)
     # everywhere else: weathered board fence, a few boards replaced
@@ -236,15 +244,15 @@ def beside_line(sx, along, out):
     return ((along + out) * S * sx, (along - out) * S)
 
 
-FOUL_LEFT = tuple(beside_line(-1, a, o) for a, o in ((LEFT_POLE, 0), (LEFT_POLE - 4.5, 8.5), (45 * K, 15.6), (17 * K, 17),
+FOUL_LEFT = tuple(beside_line(-1, a, o) for a, o in ((LEFT_POLE, 0), (LEFT_POLE - grown(1.8, 4.5), 8.5), (grown(28.3, 45) * K, 15.6), (17 * K, 17),
                                                       (7.1 * K, 21.2), (-3.2 * K, 17.3)))
-FOUL_RIGHT = tuple(beside_line(1, a, o) for a, o in ((RIGHT_POLE, 0), (RIGHT_POLE - 11, 6.4), (52 * K, 12), (25.4 * K, 15.6),
+FOUL_RIGHT = tuple(beside_line(1, a, o) for a, o in ((RIGHT_POLE, 0), (RIGHT_POLE - grown(5.4, 11), 6.4), (grown(34.6, 52) * K, 12), (grown(21.2, 25.4) * K, 15.6),
                                                       (9.9 * K, 21.2), (-3.2 * K, 17.3)))
 
 
 def foul_boundary(rng):
     for sx, pole in ((-1, LEFT_POLE * S), (1, RIGHT_POLE * S)):
-        beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, 14), 0.12, 0.1, M["rust"], 6)
+        beam("foul_pole", (sx * pole, pole, 0), (sx * pole, pole, grown(9, 14)), 0.12, 0.1, M["rust"], 6)
     for line, kinds in ((FOUL_LEFT, ("tin", "hedge", "fence", "bushes", "hedge")),
                         (FOUL_RIGHT, ("hedge", "bushes", "fence", "hedge", "fence"))):
         for (a, b), kind in zip(zip(line, line[1:]), kinds):
@@ -391,7 +399,8 @@ def _behind_home(rng):
 
 
 # a gentle rise in left-center that carries on under the fence; 0 turns it off
-HILL = {"height": 1.5, "deg": 17, "r": 83.0, "half_width": 15.0, "toward_home": 17.0, "away": 22.0}
+HILL = {"height": grown(1.3, 1.5), "deg": 17, "r": grown(50.0, 83.0), "half_width": grown(11.0, 15.0),
+        "toward_home": grown(13.0, 17.0), "away": grown(18.0, 22.0)}
 
 
 def ground_height(x, y):
@@ -478,6 +487,8 @@ def seating():
             p = at(u, OFF + 13 + (i % 2) * 3, 0)
             tree(p[0], p[1], 1.1, "leaf", 600 + i * 4 + sx)
         # further down the line: more backyards, set in feet from home so they keep clear of the bigger field
+        if GROW < 15:
+            continue  # no room for them beside the small park
         pole = LEFT_POLE if sx < 0 else RIGHT_POLE
         for k, (share, out, w, h, wall, roof) in enumerate(((0.5, 27, 8, 3.4, "yellow", "shingle"),
                                                              (0.74, 25, 7, 5.6, "blue", "shingle_red"))):
@@ -556,7 +567,8 @@ def neighbourhood(rng):
     car(cx, cy, -math.pi / 4 + 0.1, "car")
 
     # utility poles and sagging wires along the left side
-    poles = [(-88, -5), (-86, 25), (-80, 55), (-64, 88), (-38, 114)]
+    poles = [(grown(x0, x1), grown(y0, y1)) for x0, y0, x1, y1 in (
+        (-58, -5, -88, -5), (-56, 20, -86, 25), (-54, 45, -80, 55), (-46, 68, -64, 88), (-26, 82, -38, 114))]
     for x, y in poles:
         beam("utility_pole", (x, y, 0), (x, y, 11), 0.22, 0.17, M["trunk"], 6)
         box("crossarm", (x, y, 10.4), (2.2, 0.15, 0.15), M["trunk"])
@@ -567,7 +579,7 @@ def neighbourhood(rng):
             beam("wire", mid, (bx + dx, by, 10.55), 0.05, 0.05, M["tire"], 3)
 
     # water tower on the horizon
-    tx, ty = 70, 142
+    tx, ty = grown(46, 70), grown(96, 142)
     for dx in (-3, 3):
         for dy in (-3, 3):
             beam("tower_leg", (tx + dx, ty + dy, 0), (tx + dx * 0.6, ty + dy * 0.6, 14), 0.25, 0.2, M["rust"])
@@ -588,7 +600,9 @@ def neighbourhood(rng):
         rock("shrub", (x, y, 0.5), (0.9, 0.9, 0.8), M["leaf"], 300 + i)
 
     # hills behind everything
-    for i, (x, y, r, h) in enumerate(((-82, 165, 50, 18), (0, 182, 66, 24), (88, 160, 44, 16))):
+    for i, (small, big) in enumerate((((-70, 125, 45, 16), (-82, 165, 50, 18)), ((0, 140, 60, 22), (0, 182, 66, 24)),
+                                      ((72, 122, 40, 14), (88, 160, 44, 16)))):
+        x, y, r, h = (grown(a, b) for a, b in zip(small, big))
         rock("hill", (x, y, -2), (r, r * 0.45, h), M["leaf_b"], 400 + i)
 
 

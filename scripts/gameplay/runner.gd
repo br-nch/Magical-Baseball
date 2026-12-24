@@ -30,6 +30,8 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, false, false, c.model_scale, c.model_id)
+	if power:
+		power.dress(figure)
 	figure.lean_into_turns = true
 	if c.never_seen_moving:
 		gimmick = NeverSeenMoving.new(self, figure)
@@ -41,6 +43,10 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 func current_speed() -> float:
 	var spd := speed * (gimmick.speed_scale() if gimmick else 1.0)
 	return power.modify_run_speed(spd, self) if power else spd
+
+
+func run_clip() -> String:
+	return power.run_clip(self) if power else "sprint"
 
 
 func live() -> bool:
