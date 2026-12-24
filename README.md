@@ -91,6 +91,17 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
+## Sound
+
+Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav`, or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
+
+- In a match: `sound(&"powers/honk", volume_db, pitch, at, bus)` on `MatchController` (all but the name optional; `at` is a spot in the park, leave it out for a sound that is equally clear from every camera), and `sound_loop(name, volume_db, bus)` for one that repeats. Both keep quiet in the game behind the menu, pause with the game and stop when it ends.
+- In menus: `Sfx.ui(name)`.
+- Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
+- The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
+- Bat on ball is `BatSounds` (`scripts/audio/bat_sounds.gd`): good contact snaps, louder and fuller with speed; mishits are hollow off the end of the bat (or early), a dull buzz off the hands (or late), a thin slap over or under the ball. Bunts and foul tips have their own, Blobber splats and Tratchuar's wand chimes. The cutoffs are at the top of the file. `tests/bat_sound_test.gd` checks them.
+- `tests/sound_test.gd` checks the setup.
+
 ## Layout
 
 - `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode (the draft) is an entry there plus a case in `Main._launch()`.

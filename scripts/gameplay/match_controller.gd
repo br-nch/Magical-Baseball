@@ -76,6 +76,7 @@ var stage: Stage
 var inputs: Array[InputSource] = []
 var rng := RandomNumberGenerator.new()
 var log_events := false
+var audible := true   # off for the game behind the menu
 
 var phase: Phase = Phase.INTRO
 var phase_time := 0.0
@@ -257,6 +258,19 @@ func _ready() -> void:
 func _log(s: String) -> void:
 	if log_events:
 		print("[%s%d %d-%d %do] %s" % ["T" if state.top else "B", state.inning, state.score[0], state.score[1], state.outs, s])
+
+
+## Play a sound (see Sfx). `at` is where in the park it comes from, in this
+## node's own space like ball.position; leave it out for sounds that should be
+## as clear from any camera. Silent in the game behind the menu.
+func sound(name: StringName, volume_db := 0.0, pitch_scale := 1.0, at := Vector3.INF, bus := Sfx.SFX) -> void:
+	if audible:
+		Sfx.play(self, name, volume_db, pitch_scale, bus, to_global(at) if at.is_finite() else at)
+
+
+## Start a repeating sound; null in the game behind the menu.
+func sound_loop(name: StringName, volume_db := 0.0, bus := Sfx.SFX) -> AudioStreamPlayer:
+	return Sfx.loop(self, name, volume_db, bus) if audible else null
 
 
 # ---------------------------------------------------------------- helpers
@@ -1279,6 +1293,9 @@ func _contact_swing(met: Dictionary, err: float, window: float, reach: float, st
 		hud.flash("OFF THE HANDLE", Color(1, 0.8, 0.5), 0.8)
 	_log(("handle " if met.handle else "") + "contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	play_was_bunt = false
+	# where on the bat: out toward the end or in by the hands (a swing that's
+	# early catches it out there, a late one is jammed), and over or under it
+	BatSounds.swing(self, Vector2(met.at.x * hand / reach - 0.5 * err / window, -dy / reach), q, hit.speed)
 	_launch_hit(hit, met.handle)
 
 
@@ -1286,6 +1303,7 @@ func _contact_swing(met: Dictionary, err: float, window: float, reach: float, st
 ## If he holds it, it's a strike like a swing and miss, so it can be strike
 ## three. If he doesn't, it's a plain foul ball.
 func _foul_tip() -> void:
+	BatSounds.tip(self)
 	if batter_anim:
 		batter_anim.contact()
 	var catcher := fielder_by_pos["C"] as Fielder
@@ -1330,6 +1348,7 @@ func _contact_bunt(b2: Vector2) -> void:
 		hud.flash("CHOPPED IT", Color(1, 0.8, 0.5), 0.8)
 	_log("bunt %s off=%.2f,%.2f speed=%.1f launch=%.0f spray=%.0f" % [hit.kind, off.x / bunt_reach(), off.y / bunt_reach(), hit.speed, hit.launch, hit.spray])
 	play_was_bunt = true
+	BatSounds.bunt(self, hit.kind)
 	_launch_hit(hit)
 
 
