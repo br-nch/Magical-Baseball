@@ -9,6 +9,7 @@ const STAR := BatShape.Kind.STAR
 
 var m: MatchController
 var fails := 0
+var slants: Array[Vector2] = []   # this swing, frame by frame: seconds since contact, degrees
 
 
 class Pad extends InputSource:
@@ -19,6 +20,7 @@ class Pad extends InputSource:
 
 
 func _initialize() -> void:
+	process_frame.connect(_watch_wand)
 	_run()
 
 
@@ -88,7 +90,7 @@ func _pitches(left: bool) -> void:
 		_check("%s: the handle hits, ball %.0f cm from the wand" % [who, r.gap * 100.0], r.hit and r.gap < 0.08, "wand tilted %.0f deg" % r.tilt)
 		weak += r.speed / 4.0
 		tilt += r.tilt / 4.0
-	# each swing slants a little differently, the reticle always the same
+	# as the ball leaves it; each swing slants a little differently, the reticle always the same
 	_check("%s: the reticle leans like the wand" % who, absf(tilt - rad_to_deg(BatShape.SWING_TILT)) < 8.0, "%.0f deg on average" % tilt)
 	_check("%s: weak off the handle" % who, weak > 3.0 and weak < star * 0.65, "%.1f m/s, star %.1f" % [weak, star])
 	_check("%s: under the handle misses" % who, not (await _pitch(Vector2(0.42, -0.12), false)).hit)
@@ -110,6 +112,7 @@ func _pitch(off: Vector2, bunt: bool) -> Dictionary:
 	var pit: Pad = m.inputs[1]
 	bat.buttons = 0
 	pit.buttons = 0
+	slants.clear()
 	m.state.batter_idx[0] = 0
 	m.state.strikes = 0
 	m.state.balls = 0
@@ -135,15 +138,37 @@ func _pitch(off: Vector2, bunt: bool) -> Dictionary:
 			var a := m.batter_anim._tip_now
 			var on := Geometry3D.get_closest_point_to_segment(m.ball.global_position, a, m.batter_anim._hands_now)
 			res.gap = on.distance_to(m.ball.global_position)
-			var along := m.batter_anim._hands_now - m.batter_anim._sweet_now
-			res.tilt = rad_to_deg(atan2(along.y, along.x * side))   # + = hands above the star
 		elif flying and m.phase != MatchController.Phase.PITCH_FLIGHT:
 			res.hit = m.phase == MatchController.Phase.IN_PLAY
 			var v := m.ball.vel
 			res.speed = v.length()
 			res.spray = rad_to_deg(atan2(v.x, -v.z))
+			if res.hit and not bunt:
+				res.tilt = await _slant_at(MatchController.CALL_DELAY)
 			break
 	return res
+
+
+func _watch_wand() -> void:
+	var a: BatterAnimator = m.batter_anim if m and is_instance_valid(m.batter_anim) else null
+	if a and a.swinging():
+		var along := a._hands_now - a._sweet_now
+		# + = hands above the star
+		slants.append(Vector2(a._t - a._tt, rad_to_deg(atan2(along.y, along.x * m._hands_side()))))
+
+
+## The wand's slant this long after contact. It turns some 20 degrees a frame
+## through the ball, and frames don't fall at the same moments in every run, so
+## this reads between the frames either side.
+func _slant_at(t: float) -> float:
+	for i in 10:
+		if not slants.is_empty() and slants[-1].x >= t:
+			break
+		await process_frame
+	for i in range(1, slants.size()):
+		if slants[i - 1].x < t and slants[i].x >= t:
+			return lerpf(slants[i - 1].y, slants[i].y, inverse_lerp(slants[i - 1].x, slants[i].x, t))
+	return INF
 
 
 func _check(what: String, ok: bool, detail := "") -> void:
