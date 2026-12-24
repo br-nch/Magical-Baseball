@@ -34,6 +34,7 @@ var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
 var _use_star := false   # star swing / special pitch on this one
+var _use_power := false  # power button before this pitch
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
 var _lays_out := false   # goes for a dive or jump on this play if one is needed
@@ -60,6 +61,9 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PRE_PITCH:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
+				if _use_power and m.phase_time > 0.3:
+					_use_power = false
+					held |= InputFrame.RB
 				var honk := m.power_of(m.batter_char()) as HonkPower
 				if honk and honk.ready(m) and m.phase_time > MatchController.PITCH_READY_AT + HonkPower.GRACE + _honk_after:
 					held |= InputFrame.RB
@@ -161,6 +165,8 @@ func _on_phase(m) -> void:
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)
 			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
+			var pw: Power = m.power_of(m.batter_char()) if m.state.batting_team() == team else null
+			_use_power = pw != null and rng.randf() < pw.cpu_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_lays_out = rng.randf() < 0.6

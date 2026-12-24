@@ -1355,6 +1355,9 @@ func _ball() -> void:
 
 
 func _batter_done() -> void:
+	var pw := power_of(batter_char())
+	if pw:
+		pw.on_at_bat_over(self)
 	state.advance_batter(teams[bat_team()].lineup.size())
 	state.reset_count()
 
@@ -1429,6 +1432,8 @@ func _begin_play() -> void:
 	br.is_batter = true
 	br.forced = true
 	br.heading = 1
+	if br.power:
+		br.power.on_batter_runs(br, self)
 	var chain := true
 	for b in [1, 2, 3]:
 		var r := _runner_starting_at(b)
@@ -2184,7 +2189,7 @@ func _move_runner(r: Runner, dt: float) -> void:
 		r.figure.face(to)
 		if r.heading >= 2 and r.heading != r.base_from and to.length() < SLIDE_DIST and _close_play_at(r.heading):
 			r.figure.slide()
-		r.figure.locomotion(spd, "idle", "sprint")
+		r.figure.locomotion(spd, "idle", r.run_clip())
 
 
 ## Is the ball coming to (or already near) base b? Runners slide into close plays.
@@ -2289,7 +2294,9 @@ func _home_run() -> void:
 			r.visible = false
 	last_play_hr = true
 	var bonus := stage.home_run_bonus(ball)
-	runs += bonus
+	var pw := power_of(batter_char())
+	var extra := pw.home_run_bonus(self) if pw else 0
+	runs += bonus + extra
 	_score_runs(runs)
 	state.bases = [-1, -1, -1]
 	_batter_done()
@@ -2300,6 +2307,8 @@ func _home_run() -> void:
 	else:
 		hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
 		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
+	if extra > 0:
+		hud.sub_label.text = "%d runs (+%d %s)" % [runs, bonus + extra, pw.display_name().to_lower()]
 	_log("HOME RUN, %d runs" % runs)
 	_log("AB_RESULT HR base=4")
 	clean_hit = true   # over the fence is a hit whatever a glove did to it
