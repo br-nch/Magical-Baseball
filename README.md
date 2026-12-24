@@ -20,7 +20,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | B | hold to bunt | tap: changeup. Hold: the same shrinking ring as A; let go when it's smallest for a slower changeup that fades more (the batter can't tell A from B by the ring) | throw to first | all runners back |
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
-| RB | power | power | power | |
+| RB | power (if the character has one; Grok's works before the throw) | power | power | |
 | LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
@@ -67,6 +67,8 @@ Pictures: the select screen shows a headshot rendered live from each character's
 Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Spectral` (`scripts/gameplay/spectral.gd`): a newsreel flicker on their glow and clips stepped at 14 poses a second (swings stay smooth, they are driven frame by frame).
 
 Grok, the robot, has a ball launcher for a right forearm and one real hand. Her file sets `barehanded` (no glove: the left hand catches) and her model hangs `bat_socket` off the left hand, so she swings one-handed. One-handed batters bat from the side of that hand, so she and Wilbur are lefties. The launcher is one rigid barrel from the elbow, and `ModelDB.LAUNCHER_REACH` puts a held ball in its mouth, straight on from the elbow through the wrist (`PlayerFigure.hold_world()`), so throws and pitches leave from there. `MotionClips.for_model()` swaps in her own pitching-machine deliveries (feed the hopper, level the barrel, fire, recoil) and a one-handed bunt.
+
+Grok's power, **Overturned call** (`scripts/abilities/overturned_call.gd`): RB while batting, any time before the ball leaves the pitcher's hand, on as many pitches as she likes. If she takes that pitch the call is turned round: a strike counts as a ball, but a ball counts as a strike. Swinging or bunting wastes it for that pitch. It's secret (`Power.is_secret()`): nothing shows on screen, only the batter's own controller buzzes. Instead of the call, `CallReview` (`scripts/gameplay/call_review.gd`) cuts to her while somebody asks "grok is this true?" (`scripts/ui/fact_check_card.gd`, and `GrokScreen` for her face). The CPU uses it now and then, more often with three balls or two strikes. `tests/overturned_call_test.gd` checks the rules.
 
 **Relationships** are pairs of character ids in `data/relationships.json`, under `friends` or `enemies` (list a pair once, it goes both ways; anyone unlisted is neutral). A friend on base makes the batter better (bigger swing ring and timing window, harder hits), an enemy on base makes them worse, and an enemy on the mound is a bonus of its own. Runners count as one mood: whichever kind there are more of. In the field, throws to a friend are faster and straighter, throws to an enemy slower and wilder. The numbers are the tables at the top of `scripts/data/relationships.gd`; `--log` prints the batter's mood. `tests/relationship_test.gd` checks the file and the effects.
 

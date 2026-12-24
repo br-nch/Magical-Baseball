@@ -488,7 +488,33 @@ static func grok_clips() -> Dictionary:
 	for k in bunt():
 		b.append([k[0], grok_one_hand(k[1])])
 	out["bunt"] = {keys = b, linear = true}
+	out["fact_think"] = {keys = fact_think(), loop = true}
+	out["fact_verdict"] = {keys = fact_verdict()}
 	return out
+
+
+## Being asked "grok is this true?" (CallReview): bat on the shoulder, muzzle
+## to the chin, head tipping one way and then the other.
+static func fact_think() -> Array:
+	var a := P({off = Vector3(0, 0, -0.03), chest = Vector3(0, 3, 0), head = Vector3(-8, -8, 9),
+			handR = Vector3(-0.28, -0.27, 1.00), elbowR = Vector3(-0.45, -0.1, -1), fistR = Vector3(0.35, -0.1, 1), gripR = Vector3(-1, 0, 0),
+			handL = Vector3(0.36, -0.20, 0.92), elbowL = Vector3(1, 0.3, -0.8), fistL = Vector3(0, -0.6, 0.6), gripL = Vector3(0.25, 0.55, 0.8),
+			footL = Vector3(0.17, 0, 0.10), footR = Vector3(-0.17, 0, 0.10)})
+	var b := P({off = Vector3(0.02, 0, -0.045), chest = Vector3(0, 5, 2), head = Vector3(8, -10, -9),
+			handR = Vector3(-0.26, -0.27, 1.02)}, a)
+	return [[0, a], [6, a], [15, b], [21, b], [30, a]]
+
+
+## "No.": the barrel goes up like a finger while she shakes her head.
+static func fact_verdict() -> Array:
+	var a: Dictionary = fact_think()[0][1]
+	var dip := P({off = Vector3(0, 0, -0.08), chest = Vector3(0, 10, 0), head = Vector3(0, 8, 0),
+			handR = Vector3(-0.30, -0.32, 0.90)}, a)
+	var up := P({off = Vector3(0, -0.02, 0.0), chest = Vector3(0, -3, 0), head = Vector3(0, -4, 0),
+			handR = Vector3(-0.42, -0.26, 1.22), elbowR = Vector3(-1, 0, -0.8), fistR = Vector3(0, -0.12, 1)}, a)
+	var left := P({head = Vector3(24, -2, 0), handR = Vector3(-0.38, -0.27, 1.22), fistR = Vector3(0.22, -0.12, 1)}, up)
+	var right := P({head = Vector3(-24, -2, 0), handR = Vector3(-0.45, -0.25, 1.21), fistR = Vector3(-0.22, -0.12, 1)}, up)
+	return [[0, a], [4, dip], [9, up], [13, left], [18, right], [23, left], [28, right], [34, up], [60, up]]
 
 
 ## Batting one-handed (left): the launcher tucks at her right side, barrel
