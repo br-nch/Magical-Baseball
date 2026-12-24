@@ -6,7 +6,7 @@
 script = ExtResource("1_char")
 id = &"entity"
 display_name = "The Entity"
-category = "balance"
+category = "speed"
 number = 66
 slap_power = 6
 charge_power = 7

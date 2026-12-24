@@ -6,7 +6,7 @@
 script = ExtResource("1_char")
 id = &"grok"
 display_name = "Grok"
-category = "power"
+category = "balance"
 number = 0
 slap_power = 7
 charge_power = 8
