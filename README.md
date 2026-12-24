@@ -98,6 +98,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - In menus: `Sfx.ui(name)`.
 - Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
 - The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
+- Bat on ball is `BatSounds` (`scripts/audio/bat_sounds.gd`): good contact snaps, louder and fuller with speed; mishits are hollow off the end of the bat (or early), a dull buzz off the hands (or late), a thin slap over or under the ball. Bunts and foul tips have their own, Blobber splats and Tratchuar's wand chimes. The cutoffs are at the top of the file. `tests/bat_sound_test.gd` checks them.
 - `tests/sound_test.gd` checks the setup.
 
 ## Layout
