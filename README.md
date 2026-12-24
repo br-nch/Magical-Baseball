@@ -6,8 +6,8 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select, a one-by-one draft: player 1 picks, then player 2 or the CPU, and so on; a picked character is gone for the other side), Tutorial, Draft (listed, not open yet), Options (innings, park; saved between sessions), Quit.
-- Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
+- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, where the sides draft their teams. Options has innings, park and volume, saved between sessions.
+- How to Play: every button for batting, pitching, fielding and running, read from `Hud.CONTROLS`. **A** starts a practice game against the CPU, **B** goes back.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
 
@@ -107,9 +107,10 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 
 ## Layout
 
-- `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode (the draft) is an entry there plus a case in `Main._launch()`.
-- `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
-- `scripts/modes/tutorial.gd` - the tutorial's controls card.
+- `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode is an entry there plus a case in `Main._launch()`.
+- `scripts/ui/main_menu.gd` - the main menu and options.
+- `scripts/ui/menu_art.gd` - the look of the menus: felt pennants and banners (`shaders/felt.gdshader`), varsity lettering, jersey-script title, button pictures. Fonts are Molle, Graduate and Zilla Slab (`assets/fonts/`, all OFL). `menu_style.gd` is the older, darker look, still used by the HUD, character select and Stat Lab. Keep menu text short: no descriptions under rows.
+- `scripts/modes/tutorial.gd` - the How to Play card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
 - `scripts/gameplay/dive_move.gd` - what the dive button does (speed, reach, time on the ground, pose). A character with a move of their own instead gets a subclass returned from `DiveMove.for_character()`.
@@ -120,7 +121,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - `tests/character_test.gd` - checks the character files and team building: `godot --headless -s tests/character_test.gd`.
 - `tools/icons/export.py` - redraws the 24x24 pixel icons in `assets/icons/` (one per character id, heads only). Edit the pixel art in `tools/icons/draw.py`, then run `python tools/icons/export.py`; it refuses art that would poke out of the round plates on the fielding screen and lists characters with no icon.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
-- `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
+- `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the only park in the menu, where it's called "Classic": model and collision data from the field pipeline) and `ClassicPark` (the plain starter park, `--stage=starter` only). New parks subclass `Stage`.
 - `scripts/gameplay/batter_animator.gd` - batting animation on top of the clips: the swing goes where you aimed (stride, shoulder tilt and wrists), the clip's contact frame is moved to when the ball arrives so the bat's sweet spot is on the ball, early contact is out in front and late is deep, plus the power-swing coil, squared bunt, star/power swing trail, over-swing on big misses and the bat toss after a hit. Measures each body and bat once, so new characters need nothing extra. `tests/swing_lab.gd` replays scripted pitches at every body for checking it frame by frame (see the top of the file).
 - `scripts/gameplay/pose_mirror.gd` - left-handed batters play the right-handed clips mirrored at the bone level; the model itself is never flipped, so lettering and faces read the right way round. One-handed batters (Grok, Wilbur) keep the bat in the same hand instead of trading arms (`tests/one_hand_test.gd`).
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
