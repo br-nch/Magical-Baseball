@@ -5,6 +5,9 @@ extends RefCounted
 ## Order on the select screen is by name.
 
 const DIR := "res://data/characters"
+## Character categories, id -> name, in the order the select screen lists them.
+## A category nobody is in doesn't show.
+const CATEGORIES := {"power": "Power", "speed": "Speed", "technique": "Technique", "balance": "Balance"}
 
 static var _all: Array[CharacterData] = []
 
@@ -13,6 +16,10 @@ static func all() -> Array[CharacterData]:
 	if _all.is_empty():
 		_load()
 	return _all
+
+
+static func in_category(category: String) -> Array[CharacterData]:
+	return all().filter(func(c: CharacterData) -> bool: return c.category == category)
 
 
 static func get_character(id: StringName) -> CharacterData:

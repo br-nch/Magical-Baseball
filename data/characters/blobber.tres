@@ -6,6 +6,7 @@
 script = ExtResource("1_char")
 id = &"blobber"
 display_name = "Blobber"
+category = "balance"
 number = 99
 slap_power = 5
 charge_power = 6
