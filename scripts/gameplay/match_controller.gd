@@ -176,6 +176,7 @@ const HANDLE_BUNT := 1.2           # and a bunt goes this far past the edge of t
 const FOUL_TIP_EDGE := 0.85        # fraction of the reach where contact can be a nick
 const FOUL_TIP_CHANCE := 0.35      # chance a rim contact is a tip
 const FOUL_TIP_FLIGHT := 0.09      # seconds from the bat into the mitt
+var sounds: FieldSounds
 var aim_ring: MeshInstance3D
 var control_ring: MeshInstance3D
 var coverage := {}
@@ -243,6 +244,8 @@ func _ready() -> void:
 	stage.build()
 	ball = Ball.new()
 	add_child(ball)
+	sounds = FieldSounds.new(self)
+	add_child(sounds)
 	camera = BroadcastCamera.new()
 	camera.mound_dist = stage.mound_dist
 	camera.fence_center = stage.fence_center
@@ -963,6 +966,7 @@ func _swing(charged: bool) -> void:
 		batter_fig.play("swing", SWING_CONTACT_AT - SWING_LAG, 1.0)
 	if charged and swing_power >= 1.0:
 		hud.flash("FULL POWER!", Color(1.0, 0.85, 0.2), 0.6)
+	sounds.swing(charged or star_armed)
 	_log("SWING %s%s hold=%.2f power=%.2f" % ["star " if star_armed else "", "power" if charged else "contact", charge_hold, swing_power])
 
 
@@ -1152,6 +1156,7 @@ func _release_pitch() -> void:
 	ball.state = Ball.State.PITCHED
 	ball.position = pitch_start
 	pitch_t = 0.0
+	sounds.pitch()
 	# the strike zone vanishes once the ball is in the air: judge it by eye
 	zone_node.visible = false
 	_set_phase(Phase.PITCH_FLIGHT)
@@ -1225,6 +1230,7 @@ func _resolve_pitch() -> void:
 		if bat_meet(b2, bunt_reach()).hit:
 			_contact_bunt(b2)
 		else:
+			sounds.mitt()
 			_strike("BUNT MISSED")
 		return
 	if swing_time >= 0.0:
@@ -1246,8 +1252,10 @@ func _resolve_pitch() -> void:
 		else:
 			if batter_anim:
 				batter_anim.missed()
+			sounds.mitt()
 			_strike("SWING AND A MISS")
 		return
+	sounds.mitt()
 	# a pitch in the dirt is marked down where it hit, not at the top of its hop
 	var mark := Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS)))
 	if flipped:
@@ -1332,6 +1340,7 @@ func _foul_tip_held() -> void:
 	tip_t = 0.0
 	holder = null
 	ball.hold()
+	sounds.mitt(FOUL_TIP_FLIGHT)
 	_strike("FOUL TIP")
 	ball.visible = true
 
@@ -1420,6 +1429,7 @@ func _launch_hit(hit: Dictionary, off_handle := false) -> void:
 ## for the log so playtest reports still tell a whiff from a called strike.
 func _strike(reason: String) -> void:
 	state.strikes += 1
+	sounds.call_strike(state.strikes)
 	if state.strikes >= 3:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
@@ -1437,6 +1447,7 @@ func _strike(reason: String) -> void:
 
 func _ball() -> void:
 	state.balls += 1
+	sounds.call_ball(state.balls)
 	if state.balls >= 4:
 		hud.flash("WALK", Color(0.6, 0.9, 1.0), 1.2)
 		_log("walk")
@@ -1899,6 +1910,7 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15
 	ball.vel = away + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.5, 3.0), rng.randf_range(-2.0, 2.0))
 	f.no_catch_time = 0.45
+	sounds.bobble()
 	hud.flash("ERROR!", Color(1, 0.45, 0.35), 0.9)
 	crowd.react(&"gasp")
 	_log("error: %s bobbles it (difficulty %.2f)" % [f.pos_name, diff])
@@ -1941,6 +1953,7 @@ func _on_catch(f: Fielder) -> void:
 	if not ball_touched and ball.has_bounced and not fair_locked and not stage.is_fair(ball.position):
 		_foul_ball()
 		return
+	sounds.caught(f)
 	ball_touched = true
 	throw_receiver = null
 	holder = f
@@ -2014,6 +2027,8 @@ func _runner_hit(hit_r: Runner) -> void:
 	hit_r.out = true
 	hit_r.visible = false
 	state.outs += 1
+	sounds.tag(hit_r.position)
+	sounds.call_out()
 	hud.flash("HIT BY THE BALL - OUT!", Color(1, 0.4, 0.4), 1.4)
 	_log("OUT: runner hit by batted ball")
 	crowd.react(&"gasp")
@@ -2291,6 +2306,7 @@ func _launch_throw(b: int) -> void:
 		if r.live():
 			throw_bases[r] = r.base_from
 	ball.launch(from, v)
+	sounds.throw_ball(from, spd)
 	_log("throw to %d (%s)" % [b, throw_receiver.pos_name if throw_receiver else "-"])
 
 
@@ -2309,6 +2325,7 @@ func _move_runner(r: Runner, dt: float) -> void:
 			r.base_from = r.heading
 			if r.forced and r.base_from > r.start_base:
 				r.forced = false
+			sounds.reached(r)
 			if r.base_from > r.start_base:
 				crowd.runner_safe(r, r.base_from)
 			if r.base_from == 4:
@@ -2356,6 +2373,7 @@ func _check_outs() -> void:
 		var on_base := _flat_dist(r.position, base_pos(r.base_from)) < ON_BASE and not r.must_retag
 		if not on_base and _flat_dist(hp, r.position) < TAG_RADIUS:
 			holder.anim.start_tag(r.position)
+			sounds.tag(r.position)
 			# a runner who still had to advance is a force out even when he's tagged
 			_make_out(r, "TAGGED OUT!", r.forced)
 			if phase != Phase.IN_PLAY:
@@ -2371,6 +2389,7 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 	for o in runners:
 		if o != r and o.start_base > r.start_base:
 			o.forced = false
+	sounds.call_out()
 	hud.flash(msg, Color(1, 0.4, 0.4), 1.2)
 	_log("OUT: " + msg)
 	crowd.out_made(fly_out and r.is_batter and holder != null and holder.going_for_it())
@@ -2405,6 +2424,7 @@ func _end_play(nullify_runs: bool) -> void:
 			nb[b - 1] = r.lineup_idx
 		elif state.outs < 3:
 			state.outs += 1
+			sounds.call_out()
 			hud.flash("TWO ON ONE BASE - OUT!", Color(1, 0.4, 0.4), 1.2)
 	if state.outs >= 3:
 		nb = [-1, -1, -1]
@@ -2491,6 +2511,7 @@ func _foul_ball() -> void:
 		state.strikes = 3
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
+		sounds.call_strike(3)
 		_log("strikeout (foul bunt)")
 		crowd.react(&"big_cheer", fld_team())
 		_tell_pitcher_strikeout()
@@ -2499,6 +2520,7 @@ func _foul_ball() -> void:
 		return
 	if state.strikes < 2:
 		state.strikes += 1
+	sounds.call_foul()
 	hud.flash("FOUL", Color(1, 0.8, 0.5), 1.0)
 	_log("foul")
 	_pause_result(1.6, true)

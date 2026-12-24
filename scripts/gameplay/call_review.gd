@@ -41,6 +41,11 @@ static func ruling(was_strike_: bool, balls: int, strikes: int) -> String:
 
 
 func _ready() -> void:
+	# what the umpire saw; the ruling is called when she gives it
+	if was_strike:
+		m.sounds.call_strike(m.state.strikes + 1)
+	else:
+		m.sounds.call_ball(m.state.balls + 1)
 	m._pause_result(INF)   # the game waits here until the thread is done
 	m.hud.flash("", Color.WHITE, 0.0)
 	# whoever the call hurts does the asking
