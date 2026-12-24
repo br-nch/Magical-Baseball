@@ -2,8 +2,8 @@ class_name LineupScreen
 extends CanvasLayer
 ## Lineups: opens once both teams have drafted their nine. Each side gets a
 ## drawn diamond with its players standing at their positions, and the
-## batting order beside it. A human side's positions start dealt at random
-## (RosterFactory.random_positions); START straight away plays that.
+## batting order beside it. Positions start as they were placed in the draft;
+## START straight away plays that.
 ##
 ## Stick jumps between spots (field positions and batting order rows alike),
 ## A picks a player up and A on another spot swaps them: drop on the field to
@@ -11,8 +11,7 @@ extends CanvasLayer
 ## positions at random, START is ready, B puts a player down (or un-readies).
 ## Nothing here says who suits where (players work the meta out themselves);
 ## anyone can play anywhere, and
-## pitchers bat. Against the CPU the home side is set by
-## RosterFactory.cpu_positions (a bit better than random).
+## pitchers bat. Against the CPU the home side is already set.
 
 signal done(away: TeamData, home: TeamData)
 
@@ -26,11 +25,8 @@ const SPOTS := {
 	"P": Vector2(0, -0.235), "C": Vector2(0, 0.035),
 	"1B": Vector2(0.275, -0.25), "2B": Vector2(0.135, -0.43),
 	"SS": Vector2(-0.135, -0.43), "3B": Vector2(-0.275, -0.25),
-	"LF": Vector2(-0.36, -0.66), "CF": Vector2(0, -0.78), "RF": Vector2(0.36, -0.66),
+	"LF": Vector2(-0.34, -0.61), "CF": Vector2(0, -0.76), "RF": Vector2(0.34, -0.61),
 }
-const GRASS := Color(0.27, 0.48, 0.27)
-const GRASS_DARK := Color(0.23, 0.42, 0.24)
-const DIRT := Color(0.66, 0.42, 0.26)
 
 var vs_cpu := false
 var sides: Array[Board] = []
@@ -73,9 +69,6 @@ func _init(away: TeamData, home: TeamData, vs_cpu_ := false) -> void:
 	if vs_cpu:
 		sides[1].cpu = true
 		sides[1].locked = true
-	for s in sides:
-		if not s.cpu:
-			s.team.positions = RosterFactory.random_positions(s.team.lineup.size())
 
 
 func _ready() -> void:
@@ -233,7 +226,7 @@ class View extends Control:
 		var who := "CPU" if s.cpu else "P%d" % (s.index + 1)
 		MenuArt.word(self, pos + Vector2(36, 40), who, 22, MenuArt.GOLD, MenuArt.VARSITY)
 		MenuArt.word(self, pos + Vector2(48 + MenuArt.width(who, 22, MenuArt.VARSITY), 40), s.team.team_name, 22, MenuArt.CREAM, MenuArt.VARSITY)
-		_draw_field(s)
+		FieldArt.draw(self, scr.home_point(s), LineupScreen.FIELD_S, LineupScreen.FIELD_W * 0.5)
 		var held_idx := s.player_idx(s.held) if s.held != "" else -1
 		var active := not s.cpu and not s.locked
 		# players on the field
@@ -276,55 +269,6 @@ class View extends Control:
 			at.x = MenuArt.hint(self, at, "B", "Put down")
 		at.x = MenuArt.hint(self, at, "Y", "Shuffle")
 		MenuArt.hint(self, at, "START", "Play")
-
-	func _draw_field(s: LineupScreen.Board) -> void:
-		var home := scr.home_point(s)
-		var k := LineupScreen.FIELD_S
-		var half_w := LineupScreen.FIELD_W * 0.5
-		# outfield fan, clipped to the field area
-		var fan := PackedVector2Array([home])
-		for i in 33:
-			var a := -PI * 0.75 + (PI * 0.5) * i / 32.0
-			var p := home + Vector2(cos(a), sin(a)) * k * 0.9
-			p.x = clampf(p.x, home.x - half_w, home.x + half_w)
-			fan.append(p)
-		draw_colored_polygon(fan, LineupScreen.GRASS)
-		# mowing stripes
-		for i in range(1, 9, 2):
-			var band := PackedVector2Array()
-			var r0 := k * 0.9 * i / 9.0
-			var r1 := k * 0.9 * (i + 1) / 9.0
-			for j in 17:
-				var a := -PI * 0.75 + (PI * 0.5) * j / 16.0
-				var q := home + Vector2(cos(a), sin(a)) * r0
-				band.append(Vector2(clampf(q.x, home.x - half_w, home.x + half_w), q.y))
-			for j in range(16, -1, -1):
-				var a := -PI * 0.75 + (PI * 0.5) * j / 16.0
-				var q := home + Vector2(cos(a), sin(a)) * r1
-				band.append(Vector2(clampf(q.x, home.x - half_w, home.x + half_w), q.y))
-			draw_colored_polygon(band, LineupScreen.GRASS_DARK)
-		# infield dirt arc and the grass square inside it
-		var arc := PackedVector2Array([home])
-		for i in 25:
-			var a := -PI * 0.75 + (PI * 0.5) * i / 24.0
-			arc.append(home + Vector2(cos(a), sin(a)) * k * 0.5)
-		draw_colored_polygon(arc, LineupScreen.DIRT)
-		var b := k * 0.33 * 0.7071
-		var mid := home + Vector2(0, -b)
-		var sq := PackedVector2Array()
-		for v in [Vector2(0, b), Vector2(b, 0), Vector2(0, -b), Vector2(-b, 0)]:
-			sq.append(mid + v * 0.8)
-		draw_colored_polygon(sq, LineupScreen.GRASS)
-		draw_circle(home + Vector2(0, -b), k * 0.04, LineupScreen.DIRT)
-		draw_circle(home, k * 0.05, LineupScreen.DIRT)
-		# foul lines and bases
-		for sx in [-1.0, 1.0]:
-			var reach := minf(k * 0.9 * 0.7071, half_w)
-			draw_line(home, home + Vector2(sx, -1) * reach, MenuArt.CREAM, 2.0)
-		for p in [home + Vector2(b, -b), home + Vector2(0, -2 * b), home + Vector2(-b, -b)]:
-			var r := 5.0
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), MenuArt.CREAM)
-		draw_colored_polygon(PackedVector2Array([home + Vector2(-5, -5), home + Vector2(5, -5), home + Vector2(5, 1), home + Vector2(0, 5), home + Vector2(-5, 1)]), MenuArt.CREAM)
 
 	## A player's icon in a round plate.
 	func _token(at: Vector2, c: CharacterData, r: float, accent: Color, cursor: bool, held: bool) -> void:
