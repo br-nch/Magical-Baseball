@@ -6,9 +6,7 @@ extends CanvasLayer
 signal resumed
 signal quit_to_menu
 
-const ROWS := ["RESUME", "QUIT TO MENU"]
-const W := 420.0
-const H := 270.0
+const ROWS := ["Resume", "Quit"]
 
 var note := "":   # why the game paused itself ("" when a player asked)
 	set(v):
@@ -67,20 +65,18 @@ func _input(event: InputEvent) -> void:
 class View extends Control:
 	var menu: PauseMenu
 
+	func _init() -> void:
+		material = MenuArt.felt()
+
 	func _draw() -> void:
-		var S := size
-		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.45))
-		var p := Vector2((S.x - PauseMenu.W) * 0.5, (S.y - PauseMenu.H) * 0.5)
-		MenuStyle.slab(self, p, Vector2(PauseMenu.W, PauseMenu.H), MenuStyle.PANEL, 20)
-		MenuStyle.slab(self, p + Vector2(0, PauseMenu.H - 6), Vector2(PauseMenu.W, 6), MenuStyle.GOLD, 0.5)
-		var x := p.x + 44
-		MenuStyle.text(self, Vector2(x, p.y + 56), "PAUSED", 34, MenuStyle.CHALK, MenuStyle.font(0.7, 3))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(MenuArt.INK, 0.55))
+		var mid := size * 0.5
+		var tw := MenuArt.width("Paused", 110, MenuArt.SCRIPT)
+		MenuArt.jersey(self, Vector2(mid.x - tw * 0.5, mid.y - 70), "Paused", 110)
 		if menu.note != "":
-			MenuStyle.text(self, Vector2(x, p.y + 82), menu.note, 14, MenuStyle.GOLD, MenuStyle.font(0.2))
+			var nw := MenuArt.width(menu.note, 24)
+			MenuArt.word(self, Vector2(mid.x - nw * 0.5, mid.y + 16), menu.note, 24, MenuArt.CREAM, MenuArt.SMALL, 6)
 		for i in PauseMenu.ROWS.size():
-			var at := Vector2(x, p.y + 98 + i * 54)
 			var on := i == menu.sel
-			MenuStyle.slab(self, at, Vector2(320, 44), MenuStyle.GOLD if on else MenuStyle.ROW)
-			MenuStyle.text(self, at + Vector2(24, 30), PauseMenu.ROWS[i], 20, MenuStyle.INK if on else MenuStyle.CHALK, MenuStyle.font(0.55, 2))
-		var bx := MenuStyle.button(self, Vector2(x + 11, p.y + PauseMenu.H - 32), "A", "SELECT")
-		MenuStyle.button(self, Vector2(bx + 11, p.y + PauseMenu.H - 32), "B", "RESUME")
+			MenuArt.pennant(self, Vector2(mid.x - (160 if on else 180), mid.y + 74 + i * 80), 380 if on else 340,
+				PauseMenu.ROWS[i], MenuArt.FELTS[i], MenuArt.TILTS[i], on)

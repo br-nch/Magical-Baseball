@@ -12,7 +12,7 @@
 ##   --menu=options   open the menu on the options page
 ##   --log            print play-by-play to stdout
 ##   --innings=N      game length (default: the menu setting, 3)
-##   --stage=classic  play in the old park
+##   --stage=starter  play in the plain first park (ClassicPark; not in the menu)
 ##   --shots=DIR      save a screenshot every --shot-every seconds (default 2)
 ##   --quit-after=S   exit after S seconds
 
@@ -41,6 +41,7 @@ func _ready() -> void:
 	PlayerInput.reseat()
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	settings = GameModes.load_settings()
+	Sfx.apply_volumes(settings)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -75,17 +76,12 @@ func _ready() -> void:
 func _launch(id: String) -> void:
 	_close_menu()
 	PlayerInput.reseat()
-	# fresh edge detection so the button that picked the mode isn't read as a swing
-	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	_fresh_inputs()
 	match id:
 		"cpu", "2p":
 			_show_teams(id)
 		"tutorial":
 			_start_tutorial()
-		"draft":
-			# Not built yet. The draft screen should build two TeamData and call
-			# _start_game("2p" or "cpu", away, home).
-			_show_menu()
 		"quit":
 			get_tree().quit()
 
@@ -110,6 +106,14 @@ func _close_teams() -> void:
 		team_select = null
 
 
+## New inputs for a new game. A button still down from the screen before (the A
+## or START that got here) doesn't count until it's let go.
+func _fresh_inputs() -> void:
+	p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+	for p in p_inputs:
+		p.ignore_new_presses()
+
+
 ## Character select over the attract game, then the game with those lineups.
 func _show_select(mode: String) -> void:
 	_close_menu()
@@ -132,7 +136,7 @@ func _show_lineups(mode: String, away: TeamData, home: TeamData) -> void:
 		lineups.queue_free()
 		lineups = null
 		_use_spare_pads(mode)
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game(mode, a, h))
 
 
@@ -162,10 +166,11 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 			sources = [p_inputs[0], p_inputs[1]]
 	mode_now = mode
 	match_node = MatchController.new()
+	match_node.audible = mode != "attract"
 	match_node.log_events = opts.has("log")
 	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
 	var park: String = opts.get("stage", settings.park)
-	var stage: Stage = ClassicPark.new() if park == "classic" else SandlotPark.new()
+	var stage: Stage = ClassicPark.new() if park == "starter" else SandlotPark.new()
 	var innings := int(opts.get("innings", str(settings.innings)))
 	match_node.setup(away, home, stage, innings, sources)
 	if opts.has("leadoff"):
@@ -187,7 +192,7 @@ func _start_tutorial() -> void:
 	add_child(tutorial)
 	# the practice game skips character select
 	tutorial.play.connect(func() -> void:
-		p_inputs = [PlayerInput.new(0), PlayerInput.new(1)]
+		_fresh_inputs()
 		_start_game("cpu"))
 	tutorial.back.connect(_show_menu)
 

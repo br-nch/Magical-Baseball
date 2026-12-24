@@ -385,10 +385,10 @@ class View extends Control:
 					["Hit height", CharacterData.TRAJECTORY_NAMES[c.trajectory]],
 					["Direction", CharacterData.DIRECTION_NAMES[c.hit_direction]],
 					["Spread", CharacterData.SPREAD_NAMES[c.spread]],
-					["Best friend", _name_of(c.best_friend)],
-					["Rival", _name_of(c.rival)],
 				]
 				cy = _info_lines(Vector2(cx, cy - 6), lines)
+				cy = _heads_line(Vector2(cx, cy), "Friends", Relationships.friends_of(c.id))
+				cy = _heads_line(Vector2(cx, cy), "Enemies", Relationships.enemies_of(c.id))
 				cy += 30
 				_heading(Vector2(cx, cy), "ABILITIES")
 				cy -= 4
@@ -404,7 +404,7 @@ class View extends Control:
 				for pid in c.powers:
 					var blurb := AbilityDB.power_blurb(pid)
 					if blurb != "":
-						MenuStyle.para(self, Vector2(cx, cy + 8), blurb, 12, MenuStyle.DIM, lx - cx - 12, 2.0)
+						MenuStyle.para(self, Vector2(cx, cy + 16), blurb, 12, MenuStyle.DIM, lx - cx - 12, 2.0)
 		# controls
 		var bx := pos.x + 26
 		var by := pos.y + sz.y - 20
@@ -437,8 +437,12 @@ class View extends Control:
 		MenuStyle.text(self, p + Vector2(0, 6), label, 15, MenuStyle.CHALK, MenuStyle.font(0.3))
 		MenuStyle.star_row(self, p + Vector2(104, 0), value, 9.0, color)
 
-	func _name_of(id: StringName) -> String:
-		if id == &"":
-			return "-"
-		var c := CharacterDB.get_character(id)
-		return c.display_name if c else str(id)
+	## An info line with little heads for its value, squeezed together if there
+	## are too many to fit beside the lineup.
+	func _heads_line(p: Vector2, label: String, ids: Array[StringName]) -> float:
+		var y := _info_lines(p, [[label, "" if ids else "-"]])
+		var step := minf(22.0, 98.0 / maxf(ids.size() - 1, 1.0))
+		for i in ids.size():
+			var icon := Portraits.icon(CharacterDB.get_character(ids[i]))
+			draw_texture_rect(icon, Rect2(p.x + 104 + i * step, y - 16, 20, 20), false)
+		return y

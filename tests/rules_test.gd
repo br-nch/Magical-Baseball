@@ -13,7 +13,7 @@ func _initialize() -> void:
 
 func _new_match() -> MatchController:
 	var away := RosterFactory.generic_team("Away", "AWY", Color.RED, Color.WHITE, 11)
-	var home := RosterFactory.generic_team("Home", "HOM", Color.GREEN, Color.WHITE, 22)
+	var home := RosterFactory.generic_team("Home", "HOM", Color.GREEN, Color.WHITE, 22, [&"sonnet"])   # Sonnet beats the usual man to any bag
 	var mc := MatchController.new()
 	var sources: Array[InputSource] = [InputSource.new(), InputSource.new()]
 	mc.setup(away, home, SandlotPark.new(), 3, sources)
@@ -39,6 +39,31 @@ func _hit(speed: float, launch: float, spray: float, bunt := false) -> void:
 	m.play_was_bunt = bunt
 	m.plate_pos = Vector3(0, 0.8, 0)
 	m._launch_hit({"speed": speed, "launch": launch, "spray": spray, "quality": 0.5})
+
+
+## The shortstop goes for a ball hanging still at `offset` from his feet, with
+## `button` pressed (0 = none) and the stick toward it only for a dive.
+func _tries_for(offset: Vector3, button: int) -> bool:
+	_set_situation([-1, -1, -1], 0)
+	_hit(20.0, 15.0, -10.0)
+	var f: Fielder = m.fielder_by_pos["SS"]
+	f.character.glove = 5
+	f.character.reach = 5
+	f.character.sure_hands = 10
+	m.ball_touched = true   # already touched: no error roll, no fly out
+	var hang := f.position + offset
+	var frame := InputFrame.new()
+	for i in 40:
+		m.ball.position = hang
+		m.ball.vel = Vector3.ZERO
+		m.controlled = f
+		frame.pressed = button if i == 0 else 0
+		frame.held = button
+		frame.stick = Vector2(1, 0) if button == MatchController.DIVE_BUTTON else Vector2.ZERO
+		m._tick_in_play(1.0 / 60.0, InputFrame.new(), frame)
+		if m.holder != null:
+			return m.holder == f
+	return false
 
 
 ## Walks a runner over home plate.
@@ -346,6 +371,21 @@ func _run() -> void:
 	back.pressed = 0
 	m._tick_in_play(1.0 / 60.0, back, InputFrame.new())
 	_check("B cancels the held go-ahead", not m.hold_go and batter_r.heading == batter_r.base_from)
+
+	# dive: takes a low ball he can't reach standing, then he's down a moment
+	_check("standing: ball 2 m away is out of reach", not _tries_for(Vector3(2.0, 0.5, 0), 0))
+	_check("dive reaches it", _tries_for(Vector3(2.0, 0.5, 0), MatchController.DIVE_BUTTON))
+	var diver := m.holder
+	_check("after a dive he gets up before he can throw", diver != null and diver.diving() and m.transfer_time > 0.4, "%.2f" % m.transfer_time)
+	_check("dive doesn't take a high ball", not _tries_for(Vector3(2.0, 1.9, 0), MatchController.DIVE_BUTTON))
+	# jump: takes a ball over his head
+	_check("standing: ball over his head is out of reach", not _tries_for(Vector3(0, 2.7, 0), 0))
+	_check("jump reaches it", _tries_for(Vector3(0, 2.7, 0), MatchController.JUMP_BUTTON))
+	var jumper := m.holder
+	for i in 90:
+		if jumper and jumper.busy():
+			jumper.tick_move(1.0 / 60.0)
+	_check("jumper lands", jumper != null and not jumper.busy() and jumper.air == 0.0)
 
 	# fielders stay out of the yards beyond the foul boundary
 	var p := m.stage.clamp_in_play(Vector3(-40, 0, -5))

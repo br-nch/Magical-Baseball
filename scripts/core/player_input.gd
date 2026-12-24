@@ -1,10 +1,13 @@
 class_name PlayerInput
 extends InputSource
 ## Local player: a controller of their own, plus a keyboard fallback.
-## Player 1 keyboard: WASD stick, J=A, K=B, U=X, I=Y, O=RB, Enter=Start.
-## Player 2 keyboard: arrows, Num1=A, Num2=B, Num4=X, Num5=Y, Num6=RB, NumEnter=Start.
+## Player 1 keyboard: WASD stick, J=A, K=B, U=X, I=Y, O=RB, Enter=Start,
+## E=LT, Space=RT.
+## Player 2 keyboard: arrows, Num1=A, Num2=B, Num4=X, Num5=Y, Num6=RB, NumEnter=Start,
+## Num7=LT, Num0=RT.
 
 const DEADZONE := 0.22
+const TRIGGER_ON := 0.4   # how far a trigger is pulled before it counts as pressed
 
 ## Which controller each player holds (device id, -1 = none). A controller
 ## stays with its player: when one drops out, nobody else's changes hands.
@@ -62,6 +65,11 @@ func describe() -> String:
 	return "Keyboard"
 
 
+func nudge() -> void:
+	if joypad_id() >= 0:
+		Input.start_joy_vibration(joypad_id(), 0.4, 0.0, 0.15)
+
+
 func poll(_match) -> InputFrame:
 	var f := InputFrame.new()
 	var held := 0
@@ -82,6 +90,8 @@ func poll(_match) -> InputFrame:
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER): held |= InputFrame.RB
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_START): held |= InputFrame.START
 		if Input.is_joy_button_pressed(dev, JOY_BUTTON_LEFT_SHOULDER): held |= InputFrame.LB
+		if Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON: held |= InputFrame.LT
+		if Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT) > TRIGGER_ON: held |= InputFrame.RT
 	var kb := _keyboard(held)
 	held = kb[0]
 	if kb[1] != Vector2.ZERO:
@@ -95,14 +105,14 @@ func _keyboard(held: int) -> Array:
 	var s := Vector2.ZERO
 	var keys: Array
 	if player_index == 0:
-		keys = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_J, KEY_K, KEY_U, KEY_I, KEY_O, KEY_ENTER, KEY_Q]
+		keys = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_J, KEY_K, KEY_U, KEY_I, KEY_O, KEY_ENTER, KEY_Q, KEY_E, KEY_SPACE]
 	else:
-		keys = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_KP_1, KEY_KP_2, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_ENTER, KEY_KP_3]
+		keys = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_KP_1, KEY_KP_2, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_ENTER, KEY_KP_3, KEY_KP_7, KEY_KP_0]
 	if Input.is_physical_key_pressed(keys[0]): s.x -= 1.0
 	if Input.is_physical_key_pressed(keys[1]): s.x += 1.0
 	if Input.is_physical_key_pressed(keys[2]): s.y += 1.0
 	if Input.is_physical_key_pressed(keys[3]): s.y -= 1.0
-	var bits := [InputFrame.A, InputFrame.B, InputFrame.X, InputFrame.Y, InputFrame.RB, InputFrame.START, InputFrame.LB]
+	var bits := [InputFrame.A, InputFrame.B, InputFrame.X, InputFrame.Y, InputFrame.RB, InputFrame.START, InputFrame.LB, InputFrame.LT, InputFrame.RT]
 	for i in bits.size():
 		if Input.is_physical_key_pressed(keys[4 + i]):
 			held |= bits[i]

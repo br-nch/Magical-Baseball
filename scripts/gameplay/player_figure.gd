@@ -5,7 +5,7 @@ extends Node3D
 ## Faces +Z. Later each character can supply its own model scene here.
 
 const PLAYER_SCENE := "res://assets/models/player.glb"
-const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch"]
+const LOOPING := ["idle", "run", "bat_idle", "pitch_set", "shuffle_side", "shuffle_fwd", "sprint", "lead", "celebrate", "slump", "crouch", "carry", "poise", "stroll"]
 ## Clips baked by PoseRig, shared by every figure on the same model.
 static var _baked := {}
 
@@ -25,6 +25,8 @@ var body_tilt := Vector2.ZERO   # x: roll toward +X (the glove side), y: pitch f
 var _model_base := Vector3.ZERO
 var _body_applied := false
 var pose_mirror: PoseMirror
+var platter_node: Node3D   # Sterling's silver platter, out only while the ball is on it
+var platter_out := false
 var bat_kept := false   # a prop the character keeps (Tratchuar's wand), never tossed
 var model_id := ""
 ## Launcher forearm: metres past the wrist, along the forearm, where a held
@@ -34,6 +36,9 @@ var launcher_reach := 0.0
 var shuffle_enabled := false
 ## Runners bank into turns.
 var lean_into_turns := false
+var _built_scale := 1.0
+var _size: BodySize      # only on bodies that have grown (set_size)
+var _meals: Array[Node3D] = []
 var _last_pos := Vector3.ZERO
 var _last_yaw := 0.0
 var _lean := 0.0
@@ -42,6 +47,7 @@ var _lean := 0.0
 func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_glove: bool, scale_factor := 1.0, model_id := "", bat_id := "") -> void:
 	var scene: PackedScene = load(ModelDB.scene_path(model_id))
 	model = scene.instantiate()
+	_built_scale = scale_factor
 	model.scale = Vector3.ONE * scale_factor
 	add_child(model)
 	_model_base = model.position
@@ -63,6 +69,11 @@ func build(primary: Color, secondary: Color, skin: Color, with_bat: bool, with_g
 		bat_kept = ModelDB.bat_scene_path(model_id, bat_id).contains("wand")
 	if with_glove:
 		glove_node = _attach(ModelDB.glove_scene_path(model_id), "glove_socket")
+	var platter := ModelDB.platter_scene_path(model_id)
+	if platter != "" and not with_bat:
+		platter_node = _attach(platter, "platter_socket")
+		platter_node.visible = false
+		_add_poise()
 	if ModelDB.is_spectral(model_id):
 		var sp := Spectral.new()
 		sp.name = "Spectral"
@@ -101,6 +112,44 @@ func hold_world() -> Vector3:
 	return skeleton.global_transform * (wrist + (wrist - elbow).normalized() * launcher_reach)
 
 
+## Bring the platter out (or put it away). While it's out he runs and stands
+## holding it level instead of with the ordinary clips.
+func show_platter(on: bool) -> void:
+	if platter_node == null or platter_out == on:
+		return
+	platter_out = on
+	platter_node.visible = on
+	if on:
+		platter_node.scale = Vector3.ONE * 0.2
+		create_tween().tween_property(platter_node, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif current in ["carry", "poise", "serve"]:
+		play("idle")
+
+
+## Centre of a ball resting on the platter.
+func platter_world() -> Vector3:
+	var i := skeleton.find_bone("platter_ball") if skeleton else -1
+	return skeleton.global_transform * bone_pose(i).origin if i >= 0 else hold_world()
+
+
+## `poise`: standing still with the platter up, the pose `serve` starts from.
+func _add_poise() -> void:
+	var lib := anim.get_animation_library("")
+	if lib.has_animation("poise"):
+		return
+	var from := anim.get_animation("serve")
+	var a := Animation.new()
+	a.length = 1.0
+	a.loop_mode = Animation.LOOP_LINEAR
+	for t in from.get_track_count():
+		if from.track_get_key_count(t) == 0:
+			continue
+		var n := a.add_track(from.track_get_type(t))
+		a.track_set_path(n, from.track_get_path(t))
+		a.track_insert_key(n, 0.0, from.track_get_key_value(t, 0))
+	lib.add_animation("poise", a)
+
+
 ## Emitted once the skeleton has its final pose for the frame (clip plus the
 ## IK and pitch-height layers): the moment to put things in his hands.
 signal posed
@@ -121,12 +170,71 @@ func bone_pose(i: int) -> Transform3D:
 
 
 func _on_skeleton_updated() -> void:
-	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip"]:
+	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip", "platter_ball"]:
 		var i := skeleton.find_bone(n)
 		if i >= 0:
 			_posed[i] = skeleton.get_bone_global_pose(i)
 	_posed_frame = Engine.get_process_frames()
 	posed.emit()
+
+
+## Grow the whole body to `size` times what it was built at, with a bat that is
+## part of it `club` times longer again.
+func set_size(size: float, club := 1.0) -> void:
+	model.scale = Vector3.ONE * _built_scale * size
+	_proportions.clear()
+	if _size == null and skeleton:
+		_size = BodySize.new()
+		_size.name = "BodySize"
+		skeleton.add_child(_size)
+		skeleton.move_child(_size, 0)
+	if _size:
+		_size.size = size
+		_size.club = club
+	for meal in _meals:
+		meal.scale = Vector3.ONE / model.scale.x
+
+
+func body_size() -> float:
+	return _size.size if _size else 1.0
+
+
+func bat_stretch() -> float:
+	return _size.club if _size else 1.0
+
+
+## Grow to a new size over `time`, with a wobble at the end.
+func swell(size: float, club: float, time: float) -> void:
+	var s0 := body_size()
+	var c0 := bat_stretch()
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void: set_size(lerpf(s0, size, k), lerpf(c0, club, k)), 0.0, 1.0, time) \
+			.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The middle of the belly (belly_socket on the model), else the chest.
+func belly_world() -> Vector3:
+	var i := skeleton.find_bone("belly_socket") if skeleton else -1
+	if i < 0:
+		return global_position + Vector3(0, proportions().hip, 0)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
+
+
+## A swallowed baseball floating in the belly, real size however big the body
+## is. `n` picks its spot, so the same balls sit in the same places all game.
+func add_meal(n: int) -> void:
+	var spot := _attach_node(Node3D.new(), "belly_socket")
+	if spot == null:
+		return
+	var a := n * 2.4
+	var r := 0.07 + 0.025 * (n % 4)
+	spot.position = Vector3(cos(a) * r, 0.05 * ((n * 3) % 5) - 0.12, sin(a) * r)
+	spot.rotation = Vector3(a, a * 1.7, 0)
+	spot.scale = Vector3.ONE / model.scale.x
+	var item: Node3D = (load(Ball.MODEL) as PackedScene).instantiate()
+	item.scale = Vector3.ONE * Ball.MODEL_SCALE
+	spot.add_child(item)
+	_meals.append(spot)
 
 
 var _proportions := {}
@@ -192,6 +300,12 @@ func _install_motion() -> void:
 			var club := (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_SCALE_3D)
 			if club >= 0:
 				(made["bunt"] as Animation).track_set_key_value(club, 0, Vector3.ONE)
+			# and straight out of the hands, where the swing holds it
+			club = (made["bunt"] as Animation).find_track(NodePath(rig.track_prefix + ":pseudopod"), Animation.TYPE_ROTATION_3D)
+			if club >= 0:
+				var straight := skeleton.get_bone_rest(skeleton.find_bone("pseudopod")).basis.get_rotation_quaternion()
+				for k in (made["bunt"] as Animation).track_get_key_count(club):
+					(made["bunt"] as Animation).track_set_key_value(club, k, straight)
 		_baked[key] = made
 	var lib := anim.get_animation_library("")
 	for n in _baked[key]:
@@ -304,6 +418,7 @@ func slide() -> void:
 func mirror() -> void:
 	if pose_mirror == null and skeleton:
 		pose_mirror = PoseMirror.new()
+		pose_mirror.fig = self
 		skeleton.add_child(pose_mirror)
 
 
@@ -387,8 +502,14 @@ func face(dir: Vector3) -> void:
 func locomotion(speed: float, idle_anim := "idle", run_anim := "run") -> void:
 	if is_one_shot_playing():
 		return
+	if platter_out:
+		if speed > 0.5:
+			play("carry", 0.0, clampf(speed / 5.0, 0.6, 2.4))
+		else:
+			play("poise")
+		return
 	if speed > 0.5:
-		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 1.6))
+		play(run_anim, 0.0, clampf(speed / 6.0, 0.6, 2.6))
 	else:
 		play(idle_anim)
 
