@@ -177,7 +177,7 @@ func start_throw(to: Vector3) -> float:
 		hold = Hold.THROWING
 	fig.show_platter(false)
 	if dive_t >= 0.0:
-		dive_t = maxf(dive_t, DIVE_FALL + DIVE_DOWN)   # scramble up
+		dive_t = maxf(dive_t, _dive_len() - _dive_up())   # scramble up
 	fig.face(throw_dir)
 	fig.play("throw", THROW_CLIP_RELEASE - THROW_WIND)
 	return THROW_WIND
@@ -310,7 +310,7 @@ func _tick_stretch(ball: Ball) -> void:
 	var w := 1.0
 	if f.diving():
 		target = f.dive_move.glove_target(f)
-		w = 1.0 - smoothstep(f.dive_move.total_time - DIVE_UP, f.dive_move.total_time, f.dive_t)
+		w = 1.0 - smoothstep(f.dive_move.total_time - f.dive_move.get_up, f.dive_move.total_time, f.dive_t)
 	else:
 		target = f.position + Vector3.UP * (p.shoulder + p.arm * 0.95) + fwd * p.arm * 0.2 \
 				+ fig.global_transform.basis.x.normalized() * p.arm * 0.45   # beside the head, on the glove side
@@ -370,7 +370,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 	pts.append_array(Array(path))
 	for i in pts.size():
 		var p: Vector3 = pts[i]
-		if p.y - f.position.y > catch_h + 0.3:
+		if p.y - f.position.y > catch_h + 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var d := Vector2(p.x, p.z).distance_to(here)
 		if d < best_d:
@@ -399,7 +399,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 		return
 	# out of reach and low with no time left: lay out for it
 	# (judged on how close the ball will pass him, not where the glove first touches it)
-	if auto_dive and f.dive_move.lays_out and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
+	if auto_dive and f.dive_move.auto and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
 			and best_d < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
 		dive_t = 0.0
 		dive_dir = to.normalized()
@@ -479,6 +479,14 @@ func _tick_tag(dt: float) -> void:
 	fig.ik.glove_fingers = to.normalized() if to.length() > 0.01 else fig.global_transform.basis.z
 
 
+func _dive_len() -> float:
+	return f.dive_move.total_time
+
+
+func _dive_up() -> float:
+	return f.dive_move.get_up
+
+
 ## Dives move the whole body: launch, lie there a beat, get up.
 func _tick_body(dt: float) -> void:
 	if dive_t < 0.0:
@@ -492,16 +500,18 @@ func _tick_body(dt: float) -> void:
 	# a button dive has moved his feet already
 	var reach: float = 0.0 if f.diving() else minf(dive_len - p.arm * 0.6, p.hip * 1.4)
 	var lie := 0.0
-	if dive_t < DIVE_FALL:
-		lie = smoothstep(0.0, 1.0, dive_t / DIVE_FALL)
-	elif dive_t < DIVE_FALL + DIVE_DOWN:
+	var fall := f.dive_move.fall
+	var up_at := _dive_len() - _dive_up()
+	if dive_t < fall:
+		lie = f.dive_move.fall_curve(dive_t / fall)
+	elif dive_t < up_at:
 		lie = 1.0
-	elif dive_t < DIVE_FALL + DIVE_DOWN + DIVE_UP:
-		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - DIVE_FALL - DIVE_DOWN) / DIVE_UP)
+	elif dive_t < _dive_len():
+		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - up_at) / _dive_up())
 	else:
 		dive_t = -1.0
 		lie = 0.0
 	fig.face(dive_dir)
-	fig.body_tilt = Vector2(0.0, lie * 1.35)
-	var arc: float = sin(clampf(dive_t / DIVE_FALL, 0.0, 1.0) * PI) * p.hip * 0.35 if dive_t < DIVE_FALL else 0.0
+	fig.body_tilt = Vector2(0.0, lie * f.dive_move.tilt)
+	var arc: float = sin(clampf(dive_t / fall, 0.0, 1.0) * PI) * p.hip * f.dive_move.hop if dive_t < fall else 0.0
 	fig.body_shift = dive_dir * reach * lie + Vector3.UP * (arc + minf(p.hip * 0.18, 0.12) * lie)

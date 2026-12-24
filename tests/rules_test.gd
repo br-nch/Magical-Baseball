@@ -372,6 +372,11 @@ func _run() -> void:
 	m._tick_in_play(1.0 / 60.0, back, InputFrame.new())
 	_check("B cancels the held go-ahead", not m.hold_go and batter_r.heading == batter_r.base_from)
 
+	# an ordinary shortstop for these: the roster is random, and some powers change the dive or the reach
+	var imp: Fielder = m.fielder_by_pos["SS"]
+	imp.character = CharacterDB.instance(&"seamus")
+	imp.power = null
+	imp.dive_move = DiveMove.new()
 	# dive: takes a low ball he can't reach standing, then he's down a moment
 	_check("standing: ball 2 m away is out of reach", not _tries_for(Vector3(2.0, 0.5, 0), 0))
 	_check("dive reaches it", _tries_for(Vector3(2.0, 0.5, 0), MatchController.DIVE_BUTTON))
@@ -379,7 +384,6 @@ func _run() -> void:
 	_check("after a dive he gets up before he can throw", diver != null and diver.diving() and m.transfer_time > 0.4, "%.2f" % m.transfer_time)
 	_check("dive doesn't take a high ball", not _tries_for(Vector3(2.0, 1.9, 0), MatchController.DIVE_BUTTON))
 	# Gremlin's dive button is his tongue: longer, but thin, and quick to throw from
-	var imp: Fielder = m.fielder_by_pos["SS"]
 	var plain := imp.dive_move
 	imp.dive_move = AbilityDB.create_power(CharacterDB.instance(&"gremlin").power_id).dive_move()
 	_check("Gremlin's dive is his tongue", imp.dive_move is TongueMove and CharacterDB.instance(&"gremlin").pull_catch_range == 0.0)

@@ -25,6 +25,9 @@ func _init() -> void:
 	total_time = OUT + HOLD + BACK
 	ahead = LENGTH
 	max_height = 2.2
+	lead_min = 0.1
+	lead_max = OUT + HOLD
+	auto = false
 	lays_out = false
 	ends_on_catch = true
 
@@ -51,9 +54,9 @@ func catch_radius(_standing: float) -> float:
 	return WIDTH
 
 
-## Worth it for the CPU: the ball crosses the tongue's reach as it gets there.
-func cpu_goes(_f: Fielder, away: float, up: float, t: float, _run: float) -> bool:
-	return t >= 0.1 and t <= OUT + HOLD and away < LENGTH and up < max_height
+## The CPU shoots when the ball will cross its reach while it's out.
+func covers(dist: float, _t: float, _r: float, _run: float) -> bool:
+	return dist < LENGTH
 
 
 func start_pose(a: FielderAnim) -> void:

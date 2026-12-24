@@ -170,6 +170,11 @@ func catch_height(base: float) -> float:
 	return power.modify_catch_height(h, self) if power else h
 
 
+## The height the match plans his route with: plain, unless his power changes it.
+func plan_height(base: float) -> float:
+	return power.modify_catch_height(base, self) if power else base
+
+
 ## Whether a ball `up` metres above his feet can be caught at all.
 func can_catch(up: float) -> bool:
 	return power == null or power.can_catch(up, self)
