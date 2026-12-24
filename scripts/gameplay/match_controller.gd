@@ -50,6 +50,10 @@ const SWING_CONTACT_AT := 0.30   # in the "swing" animation
 const CATCH_RADIUS := 1.1
 const CATCH_HEIGHT := 1.95
 const PATH_DT := 0.05
+const LOW_BALL_SPEED := 4.0   # m/s: slower than this, a fielder who can't bend leaves it to a teammate
+const CANT_FIELD := 100.0     # s added to the time of a fielder who can't pick the ball up at all
+const DIRT_THROW_CHANCE := 0.04   # throws that come in at the receiver's shoes, plus DIRT_THROW_ERR times the thrower's error chance
+const DIRT_THROW_ERR := 1.5
 const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const THROW_MIN_DIST := 2.5   # closer to the base than this, the fielder runs instead of throwing
@@ -1645,6 +1649,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if f.no_catch_time > 0.0 or (f.diving() and not f.going_for_it()):
 				continue
 			if not f.can_catch(ball.position.y - f.position.y):
+				f.power.on_cant_catch(f, self)
 				continue
 			var reach := f.catch_radius(CATCH_RADIUS, ball.vel.length())
 			var away := _flat_dist(ball.position, f.catch_center())
@@ -1740,15 +1745,27 @@ func _refresh_path() -> void:
 ## Earliest point on the ball's path this fielder can get to: [time, point].
 func intercept(f: Fielder) -> Array:
 	var reach := CATCH_RADIUS * 0.8
+	var top := f.plan_height(CATCH_HEIGHT)
+	var low := []   # first point he could only get to by going down for it
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y > CATCH_HEIGHT or not f.can_catch(p.y - f.position.y):
+		if p.y > top:
 			continue
 		var t := (i + 1) * PATH_DT
+		if not low.is_empty() and t >= low[0]:
+			break
 		if _flat_dist(f.position, p) - reach <= f.speed_toward(p - f.position) * t:
-			return [t, p]
+			if f.can_catch(p.y - f.position.y):
+				return [t, p]
+			if low.is_empty():
+				low = [t + f.dive_move.low_ball_delay, p]
+	# a hot one he can go down for as it comes by; a slow or dead one he'd only
+	# stand over, so that's somebody else's
+	if not low.is_empty() and ball.vel.length() > LOW_BALL_SPEED:
+		return low
 	var last := ball_path[ball_path.size() - 1] if ball_path.size() > 0 else ball.position
-	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.run_speed(), last]
+	var late := 0.0 if f.can_catch(last.y - f.position.y) else CANT_FIELD
+	return [late + ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.run_speed(), last]
 
 
 ## Where the receiver of a throw should stand: of the points on the throw he
@@ -1763,7 +1780,7 @@ func _receive_point(f: Fielder) -> Vector3:
 	var best_d := INF
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) or p.y < 0.3 or not f.can_catch(p.y - f.position.y):
+		if p.y - f.position.y > f.catch_height(CATCH_HEIGHT) or p.y < 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var t := (i + 1) * PATH_DT
 		if _flat_dist(f.position, p) - reach > f.speed_toward(p - f.position) * t:
@@ -2222,14 +2239,20 @@ func _launch_throw(b: int) -> void:
 	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
 	# a little scatter on every throw, and now and then a wild one (Sure Hands)
 	var miss := holder.character.throw_scatter() * float(mood.scatter)
+	var wild := false
 	var long_throw := clampf(_flat_dist(from, to) / 40.0, 0.0, 1.0)
 	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6 * float(mood.error):
 		miss = rng.randf_range(2.5, 4.5)
+		wild = true
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
 		if b == 1:
 			clean_hit = false
 	var miss_dir := rng.randf() * TAU
 	to += Vector3(cos(miss_dir) * miss, rng.randf_range(-0.3, 0.6) * minf(miss, 1.0), sin(miss_dir) * miss)
+	if not wild and rng.randf() < DIRT_THROW_CHANCE + holder.character.error_chance(long_throw * 0.7) * DIRT_THROW_ERR * float(mood.error):
+		# low, at his shoes: anyone who can bend digs it out
+		to.y = aim.y + Ball.RADIUS
+		_log("throw in the dirt")
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var t := maxf(flat.length() / spd, 0.15)
 	var v := flat / t
