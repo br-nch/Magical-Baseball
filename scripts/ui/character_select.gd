@@ -335,8 +335,7 @@ class View extends Control:
 	const TOP := 84.0
 	const PANEL_W := 340.0
 	const FIELD_S := 290.0
-	const FELTS := {"power": MenuArt.MAROON, "speed": MenuArt.NAVY, "technique": MenuArt.GREEN,
-		"balance": MenuArt.RUST, "defense": Color(0.24, 0.30, 0.34), "special": MenuArt.PLUM}
+	const FELTS := {"power": MenuArt.MAROON, "speed": MenuArt.NAVY, "technique": MenuArt.GREEN, "balance": MenuArt.RUST}
 
 	var sel: CharacterSelect
 	var _logos: Array[Texture2D] = []
@@ -468,7 +467,7 @@ class View extends Control:
 		_draw_diamond(s, Vector2(pos.x + PANEL_W * 0.5 + 6, r.end.y - 54))
 
 	func _draw_diamond(s: CharacterSelect.Picker, home: Vector2) -> void:
-		FieldArt.draw(self, home, FIELD_S, 130.0)
+		FieldArt.draw(self, home, FIELD_S, 142.0)
 		for p in TeamData.POSITIONS:
 			var at: Vector2 = home + LineupScreen.SPOTS[p] * FIELD_S
 			var here: bool = s.placing != null and s.spot == p

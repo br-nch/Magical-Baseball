@@ -7,8 +7,7 @@ extends RefCounted
 const DIR := "res://data/characters"
 ## Character categories, id -> name, in the order the select screen lists them.
 ## A category nobody is in doesn't show.
-const CATEGORIES := {"power": "Power", "speed": "Speed", "technique": "Technique",
-	"balance": "Balance", "defense": "Defense", "special": "Special"}
+const CATEGORIES := {"power": "Power", "speed": "Speed", "technique": "Technique", "balance": "Balance"}
 
 static var _all: Array[CharacterData] = []
 

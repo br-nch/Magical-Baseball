@@ -7,31 +7,22 @@ const GRASS_DARK := Color(0.23, 0.42, 0.24)
 const DIRT := Color(0.66, 0.42, 0.26)
 
 
-## `home` is home plate, `k` the scale (base path = 0.33 * k). The outfield is
-## clipped to `half_w` either side of home.
+## `home` is home plate, `k` the scale (base path = 0.33 * k). The foul poles
+## stand `half_w` either side of home, and the fence curves out to 0.9 * k in
+## dead center.
 static func draw(ci: CanvasItem, home: Vector2, k: float, half_w: float) -> void:
-	# outfield fan, clipped to the field area
-	var fan := PackedVector2Array([home])
+	var pole := half_w * sqrt(2.0)
+	# the outfield edge, foul pole to foul pole, from home
+	var fence := PackedVector2Array()
 	for i in 33:
-		var a := -PI * 0.75 + (PI * 0.5) * i / 32.0
-		var p := home + Vector2(cos(a), sin(a)) * k * 0.9
-		p.x = clampf(p.x, home.x - half_w, home.x + half_w)
-		fan.append(p)
-	ci.draw_colored_polygon(fan, GRASS)
-	# mowing stripes
-	for i in range(1, 9, 2):
-		var band := PackedVector2Array()
-		var r0 := k * 0.9 * i / 9.0
-		var r1 := k * 0.9 * (i + 1) / 9.0
-		for j in 17:
-			var a := -PI * 0.75 + (PI * 0.5) * j / 16.0
-			var q := home + Vector2(cos(a), sin(a)) * r0
-			band.append(Vector2(clampf(q.x, home.x - half_w, home.x + half_w), q.y))
-		for j in range(16, -1, -1):
-			var a := -PI * 0.75 + (PI * 0.5) * j / 16.0
-			var q := home + Vector2(cos(a), sin(a)) * r1
-			band.append(Vector2(clampf(q.x, home.x - half_w, home.x + half_w), q.y))
-		ci.draw_colored_polygon(band, GRASS_DARK)
+		var a := lerpf(-PI / 4.0, PI / 4.0, i / 32.0)  # 0 = dead center
+		fence.append(Vector2.UP.rotated(a) * lerpf(pole, k * 0.9, cos(a * 2.0)))
+	# mowing stripes, from the fence in
+	for n in range(9, 0, -1):
+		var grass := PackedVector2Array([home])
+		for v in fence:
+			grass.append(home + v * n / 9.0)
+		ci.draw_colored_polygon(grass, GRASS if n % 2 else GRASS_DARK)
 	# infield dirt arc and the grass square inside it
 	var arc := PackedVector2Array([home])
 	for i in 25:
@@ -48,8 +39,7 @@ static func draw(ci: CanvasItem, home: Vector2, k: float, half_w: float) -> void
 	ci.draw_circle(home, k * 0.05, DIRT)
 	# foul lines and bases
 	for sx in [-1.0, 1.0]:
-		var reach := minf(k * 0.9 * 0.7071, half_w)
-		ci.draw_line(home, home + Vector2(sx, -1) * reach, MenuArt.CREAM, 2.0)
+		ci.draw_line(home, home + Vector2(sx, -1) * half_w, MenuArt.CREAM, 2.0)
 	for p in [home + Vector2(b, -b), home + Vector2(0, -2 * b), home + Vector2(-b, -b)]:
 		var r := 5.0
 		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), MenuArt.CREAM)

@@ -25,7 +25,7 @@ const SPOTS := {
 	"P": Vector2(0, -0.235), "C": Vector2(0, 0.035),
 	"1B": Vector2(0.275, -0.25), "2B": Vector2(0.135, -0.43),
 	"SS": Vector2(-0.135, -0.43), "3B": Vector2(-0.275, -0.25),
-	"LF": Vector2(-0.36, -0.66), "CF": Vector2(0, -0.78), "RF": Vector2(0.36, -0.66),
+	"LF": Vector2(-0.34, -0.61), "CF": Vector2(0, -0.76), "RF": Vector2(0.34, -0.61),
 }
 
 var vs_cpu := false

@@ -60,7 +60,7 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export var number := 0
 ## What they are best at, for new players: the row they sit in on the select
 ## screen (see CharacterDB.CATEGORIES).
-@export_enum("power", "speed", "technique", "balance", "defense", "special") var category := "balance"
+@export_enum("power", "speed", "technique", "balance") var category := "balance"
 
 @export_group("Batting")
 @export_range(1, 10) var slap_power := 5      # exit speed on a normal swing
