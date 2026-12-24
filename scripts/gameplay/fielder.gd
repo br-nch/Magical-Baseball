@@ -99,7 +99,9 @@ func going_for_it() -> bool:
 
 ## Seconds until a diving fielder is back on his feet.
 func recover_left() -> float:
-	return maxf(0.0, dive_move.total_time - dive_t) if diving() else 0.0
+	if not diving() or (has_ball and dive_move.ends_on_catch):
+		return 0.0
+	return maxf(0.0, dive_move.total_time - dive_t)
 
 
 ## Lay out along `dir` (world XZ), or the way he faces if the stick is centred.
@@ -131,7 +133,7 @@ func tick_move(dt: float) -> void:
 		var spd := dive_move.speed(self, dive_t)
 		position += dive_dir * spd * dt
 		last_speed = spd
-		if dive_t >= dive_move.total_time:
+		if dive_t >= dive_move.total_time or (has_ball and dive_move.ends_on_catch):
 			dive_t = -1.0
 	elif jump_t >= 0.0:
 		jump_t += dt
@@ -146,16 +148,17 @@ func tick_move(dt: float) -> void:
 				jump_t = -1.0
 
 
-## Middle of his catch circle on the ground: ahead of his feet in a dive.
-func catch_center() -> Vector3:
-	return dive_move.catch_center(self, dive_t) if diving() and going_for_it() else position
+## Middle of his catch circle on the ground for a ball at `ball_pos`: ahead of
+## his feet in a dive.
+func catch_center(ball_pos: Vector3) -> Vector3:
+	return dive_move.catch_center(self, dive_t, ball_pos) if diving() and going_for_it() else position
 
 
 ## Catch radius for a ball at `ball_speed`: hot shots are harder to reach.
 func catch_radius(base: float, ball_speed: float) -> float:
 	var r := base * character.glove_mult() * clampf(14.0 / maxf(ball_speed, 1.0), 0.45, 1.0)
 	if diving():
-		r += dive_move.glove
+		r = dive_move.catch_radius(r)
 	return power.modify_catch_radius(r, self) if power else r
 
 

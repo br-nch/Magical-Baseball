@@ -1662,7 +1662,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				f.power.on_cant_catch(f, self)
 				continue
 			var reach := f.catch_radius(CATCH_RADIUS, ball.vel.length())
-			var away := _flat_dist(ball.position, f.catch_center())
+			var away := _flat_dist(ball.position, f.catch_center(ball.position))
 			if _pull_toward(f, reach):
 				continue
 			if away < reach and ball.position.y - f.position.y < f.catch_height(CATCH_HEIGHT):
@@ -2652,4 +2652,6 @@ func _update_hud() -> void:
 				role = "batting" if batting else "pitching"
 			Phase.IN_PLAY:
 				role = "running" if batting else "fielding"
+				if not batting and controlled and controlled.dive_move is TongueMove:
+					role = "fielding_tongue"
 		hud.set_controls(p, role, not (inputs[p] is BotInput))
