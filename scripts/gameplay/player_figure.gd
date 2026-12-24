@@ -170,7 +170,7 @@ func bone_pose(i: int) -> Transform3D:
 
 
 func _on_skeleton_updated() -> void:
-	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue_tip", "platter_ball"]:
+	for n in ["hand.L", "hand.R", "forearm.R", "bat_socket", "tongue", "platter_ball"]:
 		var i := skeleton.find_bone(n)
 		if i >= 0:
 			_posed[i] = skeleton.get_bone_global_pose(i)

@@ -28,6 +28,7 @@ var hop := 0.35           # leap at the start, as a fraction of his leg length
 var low_ball_delay := 0.8
 var auto := true          # teammates nobody is steering lay out for show when a ball just misses them
 var lays_out := true      # the whole body goes down (false: he stays on his feet)
+var ends_on_catch := false   # free to move and throw as soon as he has it
 
 
 static func for_character(_c: CharacterData) -> DiveMove:
@@ -52,8 +53,8 @@ func speed(f: Fielder, t: float) -> float:
 	return top * maxf(0.0, 1.0 - (t - fall) / (catch_time - fall))
 
 
-## Middle of the catch circle on the ground.
-func catch_center(f: Fielder, t: float) -> Vector3:
+## Middle of the catch circle on the ground, for a ball at `_ball_pos`.
+func catch_center(f: Fielder, t: float, _ball_pos: Vector3) -> Vector3:
 	return f.position + f.dive_dir * ahead * f.character.model_scale * clampf(t / fall, 0.0, 1.0)
 
 
@@ -72,6 +73,11 @@ func covers(dist: float, _t: float, r: float, run: float) -> bool:
 ## How far down the body is, 0 to 1, `k` of the way through the fall.
 func fall_curve(k: float) -> float:
 	return smoothstep(0.0, 1.0, k)
+
+
+## Catch radius meanwhile, from what it would be standing.
+func catch_radius(standing: float) -> float:
+	return standing + glove
 
 
 ## Starts the animation.
