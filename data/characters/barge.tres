@@ -6,6 +6,7 @@
 script = ExtResource("1_char")
 id = &"barge"
 display_name = "Barge"
+category = "power"
 number = 34
 slap_power = 9
 charge_power = 10

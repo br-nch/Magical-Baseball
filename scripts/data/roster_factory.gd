@@ -72,6 +72,21 @@ static func cpu_positions(lineup: Array[CharacterData], rng: RandomNumberGenerat
 	return best
 
 
+## Where the CPU puts one drafted player: the best of CPU_TRIES open spots
+## drawn at random, so again only a little better than random.
+static func cpu_spot(c: CharacterData, open: Array[String]) -> String:
+	var lineup: Array[CharacterData] = [c]
+	var best := ""
+	var best_score := -INF
+	for n in CPU_TRIES:
+		var spot: String = open.pick_random()
+		var sc := fit_score(lineup, {spot: 0})
+		if sc > best_score:
+			best_score = sc
+			best = spot
+	return best
+
+
 ## How well an arrangement suits its players (POSITION_WANTS stats, plus a
 ## bonus for natural positions). Only the CPU looks at this.
 static func fit_score(lineup: Array[CharacterData], positions: Dictionary) -> float:

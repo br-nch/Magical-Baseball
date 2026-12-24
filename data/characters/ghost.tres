@@ -6,6 +6,7 @@
 script = ExtResource("1_char")
 id = &"ghost"
 display_name = "Dead Ball"
+category = "speed"
 full_name = "\"Dead Ball\" Dooley"
 number = 19
 slap_power = 2
