@@ -338,14 +338,9 @@ class View extends Control:
 	const FELTS := {"power": MenuArt.MAROON, "speed": MenuArt.NAVY, "technique": MenuArt.GREEN, "balance": MenuArt.RUST}
 
 	var sel: CharacterSelect
-	var _logos: Array[Texture2D] = []
 
 	func _init() -> void:
 		material = MenuArt.felt()
-
-	func _ready() -> void:
-		for s in sel.sides:
-			_logos.append(load("res://assets/teams/%s.png" % s.team.short.to_lower()))
 
 	func _draw() -> void:
 		var S := size
@@ -397,17 +392,14 @@ class View extends Control:
 
 	func _draw_head(i: int, r: Rect2) -> void:
 		var c := sel.roster[i]
-		var owner_: CharacterSelect.Picker = null
-		for s in sel.sides:
-			if c.id in s.picks:
-				owner_ = s
 		draw_rect(r, Color(MenuArt.INK, 0.35))
 		var shot := Portraits.headshot(c)
 		if shot:
-			draw_texture_rect(shot, r, false, Color(0.3, 0.3, 0.3) if owner_ else Color.WHITE)
-		if owner_:
-			var w := r.size.x * 0.6
-			draw_texture_rect(_logos[owner_.index], Rect2(r.get_center() - Vector2(w, w) * 0.5, Vector2(w, w)), false)
+			# picked already: only the silhouette is left, laid on a few times so
+			# see-through bodies come out solid too
+			var taken := sel.is_taken(c.id)
+			for n in 4 if taken else 1:
+				draw_texture_rect(shot, r, false, Color.BLACK if taken else Color.WHITE)
 		for s in sel.sides:
 			if s.cpu or s.ready() or (sel.hovered(s) != c):
 				continue
