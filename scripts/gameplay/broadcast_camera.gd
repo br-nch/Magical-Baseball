@@ -55,6 +55,13 @@ func set_mode(m: Mode) -> void:
 	mode = m
 
 
+## Cut straight to where the current view wants to be, even while the match
+## is stopped.
+func snap() -> void:
+	_cut = true
+	_process(0.0)
+
+
 func _process(dt: float) -> void:
 	var want_pos: Vector3
 	var want_look: Vector3

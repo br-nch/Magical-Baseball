@@ -14,6 +14,7 @@ var forced := false
 var must_retag := false
 var out := false
 var scored := false
+var startled := 0.0   # s he is still frozen with fright (the Entity's jumpscare)
 var speed := 6.2
 var figure: PlayerFigure
 var gimmick: NeverSeenMoving
@@ -43,6 +44,12 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 func current_speed() -> float:
 	var spd := speed * (gimmick.speed_scale() if gimmick else 1.0)
 	return power.modify_run_speed(spd, self) if power else spd
+
+
+## Frozen on the spot for `time` seconds, jumping out of his skin.
+func startle(time: float) -> void:
+	startled = time
+	figure.play("startle")
 
 
 func run_clip() -> String:

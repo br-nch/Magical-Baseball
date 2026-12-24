@@ -126,6 +126,16 @@ func jump(dir: Vector3) -> void:
 	figure.locomotion(0.0)
 
 
+## Out of any dive or jump and straight onto his feet.
+func stand_up() -> void:
+	dive_t = -1.0
+	jump_t = -1.0
+	air = 0.0
+	last_speed = 0.0
+	anim.stand_up()
+	figure.locomotion(0.0)
+
+
 ## One tick of a dive or jump.
 func tick_move(dt: float) -> void:
 	if diving():

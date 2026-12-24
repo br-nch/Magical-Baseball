@@ -90,6 +90,7 @@ static func all() -> Dictionary:
 		"celebrate": {keys = celebrate(), loop = true},
 		"slump": {keys = slump(), loop = true},
 		"bunt": {keys = bunt(), linear = true},
+		"startle": {keys = startle()},
 	}
 
 
@@ -98,6 +99,8 @@ static func for_model(model_id: String) -> Dictionary:
 	var clips := all()
 	if model_id == "grok":
 		clips.merge(grok_clips(), true)
+	elif model_id == "entity":
+		clips.merge({"lunge": {keys = lunge()}}, true)
 	elif model_id == "home_run":
 		clips.merge({"eat_donut": {keys = eat_donut()}, "stroll": {keys = stroll(), loop = true, linear = true}})
 	return clips
@@ -414,6 +417,41 @@ static func slide() -> Array:
 			fistL = Vector3(0, 0, 1), fistR = Vector3(0, 0, 1), elbowL = Vector3(1, 0, 0), elbowR = Vector3(-1, 0, 0)})
 	var rest := P({head = Vector3(0, 46, 0), off = Vector3(0, 0.16, -0.45)}, down)
 	return [[0, st], [4, drop], [9, down], [24, rest], [40, rest]]
+
+
+## A runner scared out of his skin: a jump with the arms thrown up, then
+## rooted to the spot and shaking.
+static func startle() -> Array:
+	var flinch := P({off = Vector3(0, 0, -0.10), chest = Vector3(0, 16, 0), head = Vector3(0, 10, 0),
+			handL = Vector3(0.30, -0.22, 0.86), handR = Vector3(-0.30, -0.22, 0.86)})
+	var jump := P({off = Vector3(0, -0.02, 0.24), chest = Vector3(0, -12, 0), head = Vector3(0, -10, 0),
+			handL = Vector3(0.46, -0.10, 1.36), handR = Vector3(-0.46, -0.10, 1.36), fistL = Vector3(0.3, 0, 1), fistR = Vector3(-0.3, 0, 1),
+			elbowL = Vector3(1, 0.3, -0.3), elbowR = Vector3(-1, 0.3, -0.3),
+			footL = Vector3(0.24, 0.02, 0.38), footR = Vector3(-0.24, 0.02, 0.38), toeL = Vector3(14, 35, 0), toeR = Vector3(-14, 35, 0)})
+	var rooted := P({off = Vector3(0, 0, -0.10), chest = Vector3(0, 8, 0), head = Vector3(0, -4, 0),
+			handL = Vector3(0.20, -0.26, 1.02), handR = Vector3(-0.20, -0.26, 1.02), fistL = Vector3(0, -0.2, 1), fistR = Vector3(0, -0.2, 1),
+			footL = Vector3(0.12, 0, 0.10), footR = Vector3(-0.12, 0, 0.10), toeL = Vector3(-14, 0, 0), toeR = Vector3(14, 0, 0),
+			kneeL = Vector3(-0.3, -1, 0), kneeR = Vector3(0.3, -1, 0)})
+	var keys := [[0, flinch], [4, jump], [9, rooted]]
+	for i in 8:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		keys.append([11 + i * 2, P({off = Vector3(0.018 * s, 0, -0.10), chest = Vector3(3 * s, 9, 0), head = Vector3(-5 * s, -4, 0)}, rooted)])
+	return keys
+
+
+# ---------------------------------------------------------------- the Entity's jumpscare (JumpscareCut)
+
+## Up against the glass: arms reaching past the camera on both sides, the head
+## cocked and trembling.
+static func lunge() -> Array:
+	var a := P({off = Vector3(0, -0.10, -0.06), chest = Vector3(0, 22, 0), head = Vector3(0, -12, 9),
+			handL = Vector3(0.34, -0.62, 1.16), handR = Vector3(-0.34, -0.62, 1.16), fistL = Vector3(0.2, -0.3, 1), fistR = Vector3(-0.2, -0.3, 1),
+			elbowL = Vector3(1, 0.2, -0.2), elbowR = Vector3(-1, 0.2, -0.2)})
+	var keys := [[0, a]]
+	for i in 16:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		keys.append([2 + i * 2, P({head = Vector3(1.5 * s, -12, 9 + 2.5 * s)}, a)])
+	return keys
 
 
 # ---------------------------------------------------------------- batting

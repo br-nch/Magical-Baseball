@@ -45,6 +45,7 @@ const POWER_INFO := {
 	&"donut": ["DONUT", "RB before a pitch: he eats a donut. A homer in that at-bat scores an extra run, but on any other hit he strolls to first."],
 	&"honk": ["HONK", "At bat: if the pitcher dawdles, honk to make him throw right now."],
 	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
+	&"jumpscare": ["JUMPSCARE", "RB with the ball, for a star: appears right behind the lead runner between bases."],
 	&"heartbreak": ["HEARTBREAK", "Every hit he gives up makes him sadder and his pitches bend more. A strikeout cheers him up."],
 }
 
@@ -83,6 +84,8 @@ static func create_power(id: StringName) -> Power:
 			return HonkPower.new()
 		&"platter_run":
 			return PlatterRun.new()
+		&"jumpscare":
+			return Jumpscare.new()
 		&"heartbreak":
 			return Heartbreak.new()
 	if id in PLANNED_POWERS:
