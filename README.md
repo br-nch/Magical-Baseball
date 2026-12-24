@@ -41,7 +41,7 @@ The ball never goes under the ground: a pitch steered into the dirt skips up off
 
 ## Clubs and the HUD
 
-Versus CPU and Two Players open on **Pick a team** (`scripts/ui/team_select.gd`): eight clubs, plus two made-up teams the players put together themselves (**Y** on one changes its place, name and two colours; saved between sessions). Both sides pick at once and can't take the same tile; the CPU picks after you. When the two main colours are too alike, the home side swaps its colours round, or wears white or black if that doesn't help.
+Versus CPU and Two Players open on **Pick a team** (`scripts/ui/team_select.gd`), a wall of felt pennants: eight clubs, plus two made-up teams the players put together themselves (**Y** on one changes its place, name and two colours; saved between sessions). Both sides pick at once and can't take the same tile; the CPU picks after you. When the two main colours are too alike, the home side swaps its colours round, or wears white or black if that doesn't help.
 
 Clubs, and the places, nicknames and colours for made-up teams, are lists in `scripts/data/clubs.gd`. `GameModes.TEAMS` holds the two playing now; anything that skips the screen gets the first two clubs. Colors feed the TeamPrimary / TeamSecondary uniform materials. Every club and nickname has a 16x16 pixel logo named after its short name, drawn in `tools/teams/draw.py` and `draw_more.py`; run `python tools/teams/export.py` to write `assets/teams/<short>.png`. `tests/clubs_test.gd` checks logos, colours and saving.
 

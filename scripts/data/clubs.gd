@@ -18,6 +18,9 @@ const ALL := [
 	{"name": "St. Agnes Bingo Club", "short": "BNG", "primary": Color(0.42, 0.24, 0.70), "secondary": Color(0.99, 0.81, 0.25)},
 ]
 
+## Where the clubs above are from: their names split here on the team screen.
+const CLUB_PLACES := ["Larch County", "Eastvale", "Saltwick", "Brinetown", "Route 9", "Dunmoor", "Mudport", "St. Agnes"]
+
 const PLACES := ["Soup City", "Exit 12", "Boggy Creek", "Dusty Flats", "Gull Island", "Lost Valley",
 	"Moose Falls", "Mount Ham", "Old Quarry", "Upper Nowhere", "Tall Pines", "Crab Bay"]
 const NICKNAMES := [

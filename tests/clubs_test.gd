@@ -11,6 +11,8 @@ func _init() -> void:
 		_check(not shorts.has(t.short), "short name %s used once" % t.short)
 		shorts[t.short] = true
 		_check(ResourceLoader.exists("res://assets/teams/%s.png" % t.short.to_lower()), "logo for %s" % t.short)
+	for t in Clubs.ALL:
+		_check(Clubs.CLUB_PLACES.any(func(p: String) -> bool: return t.name.begins_with(p + " ")), "%s has a place" % t.name)
 	# every pair of clubs can be told apart on the field, either way round
 	for a in Clubs.ALL:
 		for b in Clubs.ALL:

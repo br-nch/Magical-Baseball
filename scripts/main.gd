@@ -90,6 +90,8 @@ func _launch(id: String) -> void:
 ## Each side picks a club, then character select.
 func _show_teams(mode: String) -> void:
 	_close_menu()
+	if match_node == null:
+		_start_game("attract")
 	team_select = TeamSelect.new(mode == "cpu")
 	add_child(team_select)
 	team_select.done.connect(func(clubs: Array[Dictionary]) -> void:

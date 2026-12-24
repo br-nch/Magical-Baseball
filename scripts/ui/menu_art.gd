@@ -91,8 +91,9 @@ static func _spaced(ci: CanvasItem, pos: Vector2, s: String, size: int, gap: flo
 ## A felt pennant hung by its left edge, `pos` the middle of that edge. A
 ## chosen one is bigger, trimmed in gold and flutters with `time`. `value` is
 ## a setting written after the label at `value_x`, with arrows if `choices`.
-static func pennant(ci: CanvasItem, pos: Vector2, length: float, label: String, color: Color, tilt: float, on: bool, time := 0.0, value := "", value_x := 0.0, choices := false) -> void:
-	var h := 72.0 if on else 60.0
+## `height` is the hoist's; a chosen one stands a fifth taller.
+static func pennant(ci: CanvasItem, pos: Vector2, length: float, label: String, color: Color, tilt: float, on: bool, time := 0.0, value := "", value_x := 0.0, choices := false, height := 60.0) -> void:
+	var h := height * 1.2 if on else height
 	var wave := func(t: float) -> float: return sin(time * 5.0 - t * 5.0) * 7.0 * t * t if on else 0.0
 	var shape := func(inset: float) -> PackedVector2Array:
 		var pts := PackedVector2Array()
@@ -127,6 +128,11 @@ static func pennant(ci: CanvasItem, pos: Vector2, length: float, label: String, 
 				var c := Vector2(value_x - 20 if d < 0.0 else value_x + width(value, fs, VARSITY) + 20, 0)
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(d * 7, 0), c + Vector2(-d * 5, -8), c + Vector2(-d * 5, 8)]), ink)
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+## Lettering that reads on a felt of any colour: cream, or ink on pale ones.
+static func ink_on(felt_color: Color) -> Color:
+	return INK if felt_color.get_luminance() > 0.45 else CREAM
 
 
 ## A square felt banner with a cream binding down the left and a stitched edge.
