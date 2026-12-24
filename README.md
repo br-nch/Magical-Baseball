@@ -6,7 +6,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, where the sides draft their teams. Options has innings, park and volume, saved between sessions.
+- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, which starts with a coin flip for first pick, then a snake draft: one pick, then two each. Options has innings, park and volume, saved between sessions.
 - How to Play: every button for batting, pitching, fielding and running, read from `Hud.CONTROLS`. **A** starts a practice game against the CPU, **B** goes back.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
@@ -21,7 +21,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
 | RB | power (if the character has one; Grok's works before the throw) | power | power | |
-| LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
+| LT | | | dive the way the stick points (low balls only; he's down for a moment after). Gremlin shoots his tongue out instead: longer and quicker than a dive but narrow, and he can't move until it's back | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
 START (or Esc) pauses: resume, or quit to the main menu. A controller stays with its player; if one drops out mid-game the game pauses until you plug it back in or resume (on the keyboard, or a spare controller).
@@ -111,7 +111,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - `scripts/ui/menu_art.gd` - the look of the menus: felt pennants and banners (`shaders/felt.gdshader`), varsity lettering, jersey-script title, button pictures. Fonts are Molle, Graduate and Zilla Slab (`assets/fonts/`, all OFL). `menu_style.gd` is the older, darker look, still used by the HUD, character select and Stat Lab. Keep menu text short: no descriptions under rows.
 - `scripts/modes/tutorial.gd` - the How to Play card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
-- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
+- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. What the dive button does is in `dive_move.gd`, and Gremlin's version in `tongue_move.gd`. `tests/fielding_drill.gd` films scripted drills of each.
 - `scripts/gameplay/dive_move.gd` - what the dive button does (speed, reach, time on the ground, pose). A character with a move of their own instead gets a subclass returned from `DiveMove.for_character()`.
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).

@@ -32,7 +32,7 @@ func fall_curve(k: float) -> float:
 
 ## The middle of him, not the glove at the end: with his long reach the circle
 ## covers him from the shins to past his head.
-func catch_center(f: Fielder, t: float) -> Vector3:
+func catch_center(f: Fielder, t: float, _ball_pos: Vector3) -> Vector3:
 	return f.position + f.dive_dir * ahead * fall_curve(clampf(t / fall, 0.0, 1.0))
 
 
