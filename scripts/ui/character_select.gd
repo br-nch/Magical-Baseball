@@ -433,7 +433,7 @@ class View extends Control:
 				for pid in c.powers:
 					var blurb := AbilityDB.power_blurb(pid)
 					if blurb != "":
-						MenuStyle.para(self, Vector2(cx, cy + 8), blurb, 12, MenuStyle.DIM, lx - cx - 12, 2.0)
+						MenuStyle.para(self, Vector2(cx, cy + 16), blurb, 12, MenuStyle.DIM, lx - cx - 12, 2.0)
 		# controls
 		var bx := pos.x + 26
 		var by := pos.y + sz.y - 20

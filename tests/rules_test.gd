@@ -13,7 +13,7 @@ func _initialize() -> void:
 
 func _new_match() -> MatchController:
 	var away := RosterFactory.generic_team("Away", "AWY", Color.RED, Color.WHITE, 11)
-	var home := RosterFactory.generic_team("Home", "HOM", Color.GREEN, Color.WHITE, 22)
+	var home := RosterFactory.generic_team("Home", "HOM", Color.GREEN, Color.WHITE, 22, [&"sonnet"])   # Sonnet beats the usual man to any bag
 	var mc := MatchController.new()
 	var sources: Array[InputSource] = [InputSource.new(), InputSource.new()]
 	mc.setup(away, home, SandlotPark.new(), 3, sources)

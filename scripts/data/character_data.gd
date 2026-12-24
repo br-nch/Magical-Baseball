@@ -73,9 +73,6 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 
 @export_group("Fielding and running")
 @export_range(1, 10) var speed := 5           # running and fielding speed
-## Hidden multiplier on top of Speed for characters faster than the scale
-## allows (Sonnet). 1.0 for everyone else.
-@export_range(1.0, 2.0, 0.05) var speed_boost := 1.0
 ## Frozen and slow while on camera, very fast off it (NeverSeenMoving). Was the
 ## Entity's gimmick; shelved for now (no character has it on).
 @export var never_seen_moving := false
@@ -111,6 +108,9 @@ const SPREAD_NAMES := ["Tight", "Normal", "Spray"]
 @export_group("Look")
 @export var model_id := ""                    # "" = player.glb, else assets/models/characters/<id>.glb
 @export var bat_id := ""                      # "" = <model_id>_bat.glb if it exists, else the standard bat
+## What the bat covers when it swings (and the reticle's shape); STAR is
+## Tratchuar's wand. See BatShape.
+@export var bat_shape := BatShape.Kind.ROUND
 @export var skin_color := Color(0.93, 0.76, 0.6)
 @export var model_scale := 1.0
 ## Headshot framing for the select screen, in metres at model scale 1:
@@ -198,7 +198,7 @@ func fastball_mult() -> float: return scale(velocity, 0.85, 1.2)     # divides f
 func curve_mult() -> float: return scale(control, 0.55, 1.6)
 func changeup_mult() -> float: return scale(changeup, 0.9, 1.2)      # multiplies changeup flight time
 func stamina_pitches() -> int: return int(scale(stamina, 30, 120))
-func speed_mult() -> float: return scale(speed, 0.8, 1.22) * speed_boost
+func speed_mult() -> float: return scale(speed, 0.8, 1.22)
 func arm_mult() -> float: return scale(arm, 0.75, 1.25)
 func glove_mult() -> float: return scale(glove, 0.75, 1.3)
 ## Catch height: a bigger body reaches higher, plus the stat.

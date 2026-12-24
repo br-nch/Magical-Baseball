@@ -10,6 +10,7 @@ var _take := false
 var _power := false       # power swing: hold A from the windup, let go at the swing moment
 var _charge_start := 0.0  # seconds into the windup to start holding
 var _pitch_delay := 1.0
+var _honk_after := 0.0   # Goose: seconds past the first chance to honk (INF = not this pitch)
 var _pitch_button := InputFrame.A
 var _pitch_hold := 0.0   # seconds to hold A: a tap is a control pitch, a hold charges the fastball
 var _aim_goal := Vector2.ZERO
@@ -21,13 +22,19 @@ const DECIDE_AT := 0.4          # fraction of the flight before the batter commi
 const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutral count
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
+## Fielding with someone who skids (Sonnet): slow to react, and starts braking
+## too late, so he runs past the ball.
+const SKID_REACTION := 0.35     # extra seconds before he goes
+const SKID_BRAKE := 0.45        # fraction of the stopping distance the CPU allows for
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
+const BOW_READ_ERR := 0.35      # share of a pitch's sideways swing the batter takes for where it's going
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
 const BAT_TIMING_ERR := 0.1   # seconds of swing timing error (moves with MatchController.SWING_WINDOW)
 var _cursor_err := Vector2.ZERO
 var _throw_delay := 0.0
 var _sent := false
 var _use_star := false   # star swing / special pitch on this one
+var _use_power := false  # power button before this pitch
 var _reaction := 0.4
 var _route_err := Vector3.ZERO
 var _lays_out := false   # goes for a dive or jump on this play if one is needed
@@ -54,6 +61,12 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PRE_PITCH:
 			if batting:
 				f.stick = _steer(m.cursor, m.zone_center())
+				if _use_power and m.phase_time > 0.3:
+					_use_power = false
+					held |= InputFrame.RB
+				var honk := m.power_of(m.batter_char()) as HonkPower
+				if honk and honk.ready(m) and m.phase_time > MatchController.PITCH_READY_AT + HonkPower.GRACE + _honk_after:
+					held |= InputFrame.RB
 				if _use_star and m.phase_time > 0.5:
 					_use_star = false
 					if not m.star_armed:
@@ -77,6 +90,10 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PITCH_FLIGHT:
 			if batting and not _decided and m.pitch_t >= float(m.pitch.duration) * DECIDE_AT:
 				_decide(m)
+				var pw: Power = m.power_of(m.batter_char())
+				if pw and pw.cpu_uses_at_bat(m, _take, m.in_zone(m.pitch_heading()), rng):
+					_take = true
+					held |= InputFrame.RB
 			if batting:
 				var goal: Vector2 = m.pitch_crossing() + _cursor_err
 				f.stick = _steer(m.cursor, goal)
@@ -97,16 +114,23 @@ func poll(m) -> InputFrame:
 					_throw_delay -= 1.0 / 60.0
 					if _throw_delay <= 0.0 and m.pending_throw < 0:
 						var b: int = m.best_throw_base()
-						if b >= 0 and b != m.run_to_base:
+						if b >= 0 and m.better_to_carry(b):
+							var to: Vector3 = m.base_pos(b) - c.position
+							if Vector2(to.x, to.z).length() > 0.3:
+								f.stick = Vector2(to.x, -to.z).normalized()
+						elif b >= 0 and b != m.run_to_base:
 							held |= MatchController.THROW_BUTTONS[b]
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
-					if c != m.throw_receiver and m.play_time > _reaction:
+					if c != m.throw_receiver and m.play_time > _reaction + (SKID_REACTION if _skid_time(c) > 0.0 else 0.0):
 						var info: Array = m.intercept(c)
 						var t: Vector3 = info[1] + _route_err * clampf(float(info[0]) / 1.2, 0.0, 1.0)
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
 							f.stick = d.normalized() * 0.95
+							var brake := 0.5 * c.last_speed * c.last_speed / c.run_speed() * _skid_time(c) * SKID_BRAKE
+							if d.length() < brake:
+								f.stick *= d.length() / brake
 						if _lays_out and not c.busy() and not m.ball_touched:
 							held |= _dive_or_jump(m, c, f)
 			elif batting:
@@ -128,6 +152,10 @@ func _on_phase(m) -> void:
 	match m.phase:
 		MatchController.Phase.PRE_PITCH:
 			_pitch_delay = rng.randf_range(0.8, 1.6)
+			_honk_after = rng.randf_range(0.2, 2.0) if rng.randf() < 0.6 else INF
+			if m.power_of(m.batter_char()) is HonkPower and rng.randf() < 0.5:
+				# he forgets himself against Goose, or there'd never be time to honk
+				_pitch_delay = MatchController.PITCH_READY_AT + HonkPower.GRACE + rng.randf_range(0.5, 2.0)
 			_pitch_button = [InputFrame.A, InputFrame.A, InputFrame.A, InputFrame.B][rng.randi_range(0, 3)]
 			# two in three pitches are charged, released near the sweet spot
 			_pitch_hold = 0.03 if rng.randf() < 0.33 else MatchController.PITCH_PERFECT_AT + rng.randf_range(-0.22, 0.22)
@@ -137,6 +165,8 @@ func _on_phase(m) -> void:
 			_power = rng.randf() < 0.33
 			_charge_start = rng.randf_range(0.0, 0.5)
 			_use_star = m.state.stars[team] > 0 and rng.randf() < _star_chance(m)
+			var pw: Power = m.power_of(m.batter_char()) if m.state.batting_team() == team else null
+			_use_power = pw != null and rng.randf() < pw.cpu_chance(m)
 		MatchController.Phase.IN_PLAY:
 			_reaction = rng.randf_range(0.3, 0.6)
 			_lays_out = rng.randf() < 0.6
@@ -147,23 +177,28 @@ func _on_phase(m) -> void:
 			_take = true
 
 
+static func _skid_time(c: Fielder) -> float:
+	return c.power.skid_time() if c.power else 0.0
+
+
 ## A ball about to pass just out of reach: the button to press (0 = neither),
 ## with the stick set the right way for a dive.
 func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
 	var r := c.catch_radius(MatchController.CATCH_RADIUS, m.ball.vel.length())
 	var top := c.catch_height(MatchController.CATCH_HEIGHT)
 	var button := 0
-	for i in mini(m.ball_path.size(), 8):
+	var mv := c.dive_move
+	for i in mini(m.ball_path.size(), ceili(mv.lead_max / MatchController.PATH_DT)):
 		var p: Vector3 = m.ball_path[i]
 		var t: float = (i + 1) * MatchController.PATH_DT
 		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
 		var up := p.y - c.position.y
 		var run := r + c.speed_toward(to) * t
-		if to.length() < run and up < top:
+		if to.length() < run and up < top and c.can_catch(up):
 			return 0   # he gets there on his feet
 		if button != 0:
 			continue
-		if up < c.dive_move.max_height and t >= 0.15 and t <= 0.4 and to.length() < run + c.dive_move.ahead:
+		if up < mv.max_height and t >= mv.lead_min and t <= mv.lead_max and mv.covers(to.length(), t, r, run - r):
 			button = InputFrame.LT
 			f.stick = Vector2(to.x, -to.z).normalized()
 		elif up >= top and up < top + Fielder.JUMP_HEIGHT * 0.8 and t >= 0.2 and t <= 0.4 and to.length() < r:
@@ -191,7 +226,11 @@ func _decide(m) -> void:
 	var t_rem: float = maxf(0.0, dur - m.pitch_t)
 	var heading := Vector2(m.aim.x + m.break_off.x + m.break_vel.x * t_rem, m.aim.y + m.break_off.y + m.break_vel.y * t_rem)
 	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
+	seen.x += float(m.pitch.get("bow", 0.0)) * BOW_READ_ERR
 	var looks_strike: bool = m.in_zone(seen)
+	var pw: Power = m.power_of(m.batter_char())
+	if pw and pw.flips_call():
+		looks_strike = not looks_strike   # go by what it will be called
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
 	var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE

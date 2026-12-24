@@ -15,10 +15,12 @@ extends RefCounted
 ##    `tongue` clip), then dropped into the glove.
 ##  - barehanded (Grok): no glove either; the left hand catches, and the
 ##    ball rides and leaves from the mouth of his launcher (hold_world()).
+##  - Sterling: out of the glove the ball goes onto his silver platter and
+##    rides there, held high, while he runs. Tags and force outs are served.
 ##  - Anyone who can't get the glove all the way to the ball (Stilts on a
 ##    grounder) has it pop up into the glove off the stilt.
 
-enum Hold { NONE, GLOVE, TRANSFER, HAND, THROWING, MAGIC, TONGUE }
+enum Hold { NONE, GLOVE, TRANSFER, HAND, THROWING, MAGIC, TONGUE, PLATTER }
 
 const LOOKAHEAD := 0.5        # s of ball flight the glove reacts to
 const STEP := 1.0 / 30.0
@@ -70,6 +72,7 @@ func reset() -> void:
 	tag_t = -1.0
 	throw_t = -1.0
 	tongue_t = -1.0
+	fig.show_platter(false)
 	fig.body_shift = Vector3.ZERO
 	fig.body_tilt = Vector2.ZERO
 	if fig.ik:
@@ -104,6 +107,8 @@ func ball_anchor() -> Vector3:
 			return fig.glove_world() if k < 0.55 else _palm()
 		Hold.HAND, Hold.THROWING:
 			return _palm()
+		Hold.PLATTER:
+			return _palm().lerp(fig.platter_world(), clampf(hold_t / 0.1, 0.0, 1.0))
 		Hold.MAGIC:
 			return _float_spot()
 		Hold.TONGUE:
@@ -163,8 +168,9 @@ func start_throw(to: Vector3) -> float:
 	throw_t = 0.0
 	if hold != Hold.MAGIC:
 		hold = Hold.THROWING
+	fig.show_platter(false)
 	if dive_t >= 0.0:
-		dive_t = maxf(dive_t, DIVE_FALL + DIVE_DOWN)   # scramble up
+		dive_t = maxf(dive_t, _dive_len() - _dive_up())   # scramble up
 	fig.face(throw_dir)
 	fig.play("throw", THROW_CLIP_RELEASE - THROW_WIND)
 	return THROW_WIND
@@ -176,8 +182,18 @@ func released() -> void:
 
 
 func start_tag(at: Vector3) -> void:
+	if hold == Hold.PLATTER:
+		fig.face(at - f.position)
+		serve()
+		return
 	tag_t = 0.0
 	tag_point = at
+
+
+## Out made with the ball on the platter: he presents it with a slight bow.
+func serve() -> void:
+	if hold == Hold.PLATTER:
+		fig.play("serve", 0.15)
 
 
 ## The fielder has the ball and nothing to show: put it in the throwing hand.
@@ -188,6 +204,7 @@ func give_ball() -> void:
 
 func drop_ball() -> void:
 	hold = Hold.NONE
+	fig.show_platter(false)
 
 
 ## A dive from the button. Fielder moves him along the ground; this lays the
@@ -222,6 +239,10 @@ func tick(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r: float
 			hold = Hold.TRANSFER
 		elif hold == Hold.TRANSFER and hold_t >= transfer_len:
 			hold = Hold.HAND
+			if fig.platter_node:
+				hold = Hold.PLATTER
+				hold_t = 0.0
+				fig.show_platter(true)
 	elif hold != Hold.NONE and throw_t < 0.0:
 		hold = Hold.NONE
 	if tongue_t >= 0.0:
@@ -258,6 +279,9 @@ func _tick_arms(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r:
 	if not has_ball and f.busy() and not magic() and fig.ik:
 		_tick_stretch(ball if may_catch else null)
 		return
+	if hold == Hold.PLATTER:
+		_relax(dt, 16.0)   # arms free for the platter
+		return
 	if not has_ball and may_catch and ball and ball.state == Ball.State.LIVE:
 		_track(dt, ball, catch_r, catch_h)
 		return
@@ -280,7 +304,7 @@ func _tick_stretch(ball: Ball) -> void:
 	var w := 1.0
 	if f.diving():
 		target = f.dive_move.glove_target(f)
-		w = 1.0 - smoothstep(f.dive_move.total_time - DIVE_UP, f.dive_move.total_time, f.dive_t)
+		w = 1.0 - smoothstep(f.dive_move.total_time - f.dive_move.get_up, f.dive_move.total_time, f.dive_t)
 	else:
 		target = f.position + Vector3.UP * (p.shoulder + p.arm * 0.95) + fwd * p.arm * 0.2 \
 				+ fig.global_transform.basis.x.normalized() * p.arm * 0.45   # beside the head, on the glove side
@@ -313,7 +337,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 	pts.append_array(Array(path))
 	for i in pts.size():
 		var p: Vector3 = pts[i]
-		if p.y - f.position.y > catch_h + 0.3:
+		if p.y - f.position.y > catch_h + 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var d := Vector2(p.x, p.z).distance_to(here)
 		if d < best_d:
@@ -346,7 +370,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 		return
 	# out of reach and low with no time left: lay out for it
 	# (judged on how close the ball will pass him, not where the glove first touches it)
-	if auto_dive and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
+	if auto_dive and f.dive_move.auto and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
 			and best_d < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
 		dive_t = 0.0
 		dive_dir = to.normalized()
@@ -426,6 +450,14 @@ func _tick_tag(dt: float) -> void:
 	fig.ik.glove_fingers = to.normalized() if to.length() > 0.01 else fig.global_transform.basis.z
 
 
+func _dive_len() -> float:
+	return f.dive_move.total_time
+
+
+func _dive_up() -> float:
+	return f.dive_move.get_up
+
+
 ## Dives move the whole body: launch, lie there a beat, get up.
 func _tick_body(dt: float) -> void:
 	if dive_t < 0.0:
@@ -439,16 +471,18 @@ func _tick_body(dt: float) -> void:
 	# a button dive has moved his feet already
 	var reach: float = 0.0 if f.diving() else minf(dive_len - p.arm * 0.6, p.hip * 1.4)
 	var lie := 0.0
-	if dive_t < DIVE_FALL:
-		lie = smoothstep(0.0, 1.0, dive_t / DIVE_FALL)
-	elif dive_t < DIVE_FALL + DIVE_DOWN:
+	var fall := f.dive_move.fall
+	var up_at := _dive_len() - _dive_up()
+	if dive_t < fall:
+		lie = f.dive_move.fall_curve(dive_t / fall)
+	elif dive_t < up_at:
 		lie = 1.0
-	elif dive_t < DIVE_FALL + DIVE_DOWN + DIVE_UP:
-		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - DIVE_FALL - DIVE_DOWN) / DIVE_UP)
+	elif dive_t < _dive_len():
+		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - up_at) / _dive_up())
 	else:
 		dive_t = -1.0
 		lie = 0.0
 	fig.face(dive_dir)
-	fig.body_tilt = Vector2(0.0, lie * 1.35)
-	var arc: float = sin(clampf(dive_t / DIVE_FALL, 0.0, 1.0) * PI) * p.hip * 0.35 if dive_t < DIVE_FALL else 0.0
+	fig.body_tilt = Vector2(0.0, lie * f.dive_move.tilt)
+	var arc: float = sin(clampf(dive_t / fall, 0.0, 1.0) * PI) * p.hip * f.dive_move.hop if dive_t < fall else 0.0
 	fig.body_shift = dive_dir * reach * lie + Vector3.UP * (arc + minf(p.hip * 0.18, 0.12) * lie)
