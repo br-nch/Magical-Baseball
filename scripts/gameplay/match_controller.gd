@@ -50,6 +50,10 @@ const SWING_CONTACT_AT := 0.30   # in the "swing" animation
 const CATCH_RADIUS := 1.1
 const CATCH_HEIGHT := 1.95
 const PATH_DT := 0.05
+const LOW_BALL_SPEED := 4.0   # m/s: slower than this, a fielder who can't bend leaves it to a teammate
+const CANT_FIELD := 100.0     # s added to the time of a fielder who can't pick the ball up at all
+const DIRT_THROW_CHANCE := 0.04   # throws that come in at the receiver's shoes, plus DIRT_THROW_ERR times the thrower's error chance
+const DIRT_THROW_ERR := 1.5
 const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const THROW_MIN_DIST := 2.5   # closer to the base than this, the fielder runs instead of throwing
@@ -129,6 +133,10 @@ var ball_on_bat := false
 var loose_bat: Node3D             # the bat dropped on the way to first
 var zone_node: Node3D
 var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make contact
+var _reticle_key := []             # what the reticle's shape was last drawn for
+var _round_ring: Mesh
+var _round_sweet: Mesh
+var _round_charge: TorusMesh
 var _reticle_on := false           # the reticle is up for this pitch (hidden while bunting)
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
 var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the plate
@@ -157,6 +165,10 @@ const BUNT_AIM_X := 0.45           # the bat covers this far either side of the 
 const BUNT_AIM_LOW := 0.05         # and from this far under the strike zone
 const BUNT_AIM_HIGH := 0.2         # to this far over it
 const BUNT_CHARGE_TO := 0.5        # third baseman charges to this far from home (fraction of a base path)
+## Off a shaped bat's handle (BatShape) it's never square: the lowest quality
+## the timing allows, and then this much of the speed.
+const HANDLE_SPEED := 0.6
+const HANDLE_BUNT := 1.2           # and a bunt goes this far past the edge of the spray: always foul
 ## Foul tips: contact out on the rim of the reach is sometimes only a nick that
 ## goes sharp and straight back. Caught by the catcher it's a strike (and can be
 ## strike three); dropped, it's an ordinary foul ball.
@@ -317,6 +329,8 @@ func _build_markers() -> void:
 	sweet_spot = _disc(SWEET_SPOT_FRAC, Color(1.0, 0.9, 0.2, 0.75))
 	cursor_ring.add_child(sweet_spot)
 	sweet_spot.layers = LAYER_SWING_RING
+	_round_ring = cursor_ring.mesh
+	_round_sweet = sweet_spot.mesh
 	pitch_mark = _disc(Ball.RADIUS, Color.WHITE)   # the ball's real size, so overlap reads true
 	add_child(pitch_mark)
 	pitch_mark.visible = false
@@ -330,6 +344,8 @@ func _build_markers() -> void:
 	swing_charge_ring = _ring(1.0, 0.03, Color(1, 1, 1, 0.9))
 	swing_charge_ring.layers = LAYER_SWING_RING
 	swing_charge_ring.visible = false
+	swing_charge_ring.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED   # the wand's star is flat
+	_round_charge = swing_charge_ring.mesh
 	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
 	control_ring.rotation = Vector3.ZERO
 	control_ring.top_level = true
@@ -475,6 +491,33 @@ func swing_reach() -> float:
 	if star_armed:
 		reach *= 1.25
 	return reach
+
+
+## How the ball at b2 meets the bat aimed at `cursor` (see BatShape.meet).
+func bat_meet(b2: Vector2, reach: float) -> Dictionary:
+	return BatShape.meet(batter_char().bat_shape, b2 - cursor, reach, _hands_side(), 0.0 if bunting else BatShape.SWING_TILT)
+
+
+## Which side of the plate the batter's hands are: -1 left (a righty), 1 right.
+func _hands_side() -> float:
+	return 1.0 if batter_char().bats_left else -1.0
+
+
+## The reticle is the bat's own shape: the circle, or the wand's outline.
+func _shape_reticle(reach: float) -> void:
+	var shape := batter_char().bat_shape
+	var key := [shape] if shape == BatShape.Kind.ROUND else [shape, reach, _hands_side()]
+	if key != _reticle_key:
+		_reticle_key = key
+		if shape == BatShape.Kind.ROUND:
+			cursor_ring.mesh = _round_ring
+			sweet_spot.mesh = _round_sweet
+		else:
+			cursor_ring.mesh = BatShape.line_mesh(BatShape.outline(reach, _hands_side()), reach * 0.08, reach * 0.32)
+			sweet_spot.mesh = BatShape.star_mesh(reach * SWEET_SPOT_FRAC, _hands_side())
+	# the circle is drawn at radius 1, the wand at its real size
+	cursor_ring.rotation.z = 0.0 if shape == BatShape.Kind.ROUND else _hands_side() * BatShape.SWING_TILT
+	cursor_ring.scale = Vector3.ONE * (reach if shape == BatShape.Kind.ROUND else 1.0)
 
 
 ## A held ball goes where the hand was actually drawn this frame (after the
@@ -978,7 +1021,9 @@ func _drive_batter_anim() -> void:
 		ball_on_bat = false
 		return
 	var reach := bunt_reach() if bunt_hit else swing_reach()
-	var will_hit := cursor.distance_to(_predicted_crossing()) <= reach
+	var crossing := _predicted_crossing()
+	var met := bat_meet(crossing, reach)
+	var will_hit: bool = met.hit
 	if bunt_hit:
 		# the bat stays level across the plate at the ring and meets the ball
 		# where it is along the barrel, so the bunt's direction is visible;
@@ -992,12 +1037,16 @@ func _drive_batter_anim() -> void:
 		batter_anim.hold(null)
 		return
 	if will_hit:
-		batter_anim.aim_world = to_global(_pitch_position(contact_t))
+		var meet := _pitch_position(contact_t)
+		if met.handle:
+			# the star stays where it was aimed; the ball runs into the handle
+			meet += Vector3(cursor.x - crossing.x, cursor.y - crossing.y, 0.0)
+		batter_anim.aim_world = to_global(meet)
 	elif batter_anim.swinging() or bunt_hit:
 		batter_anim.aim_world = ring
 	# from the moment it reaches the bat until the hit is decided, the ball rides the sweet spot
 	ball_on_bat = will_hit and pitch_t >= contact_t
-	batter_anim.hold(ball if ball_on_bat else null)
+	batter_anim.hold(ball if ball_on_bat else null, met.back)
 
 
 ## 0..1 from how close a held button was let go to its sweet spot
@@ -1015,17 +1064,24 @@ static func pitch_quality(hold: float) -> float:
 
 
 ## The power swing's ring closes onto the reticle as it charges and turns
-## gold at full power.
+## gold at full power. For the wand it's a star that closes onto its star.
 func _update_swing_charge_ring(show: bool, base_r: float) -> void:
 	swing_charge_ring.visible = show
 	if not show:
 		return
 	var lvl := charge_level()
-	var r := base_r + 0.01 + (1.0 - lvl) * 0.3
+	var gap := 0.01 + (1.0 - lvl) * 0.3
 	swing_charge_ring.position = Vector3(cursor.x, cursor.y, 0.02)
-	var tm := swing_charge_ring.mesh as TorusMesh
-	tm.outer_radius = r
-	tm.inner_radius = r - 0.03
+	if batter_char().bat_shape == BatShape.Kind.ROUND:
+		swing_charge_ring.mesh = _round_charge
+		swing_charge_ring.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+		_round_charge.outer_radius = base_r + gap
+		_round_charge.inner_radius = base_r + gap - 0.03
+	else:
+		var side := _hands_side()
+		var star := BatShape.star_points(base_r + gap / BatShape.STAR_TIP, side)
+		swing_charge_ring.mesh = BatShape.line_mesh(star, 0.02)
+		swing_charge_ring.rotation = Vector3(0.0, 0.0, side * BatShape.SWING_TILT)
 	var hot := lvl >= 1.0
 	(swing_charge_ring.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.2, 1.0) if hot else Color(1, 1, 1, 0.85)
 
@@ -1153,13 +1209,12 @@ func _resolve_pitch() -> void:
 	var flipped := pw != null and pw.flips_call()
 	if pw:
 		pw.on_pitch_over()
-	var dist := cursor.distance_to(b2)
 	if _batter_takes_pitch():
 		power_of(c).on_pitch_taken(self)
 		_strike("ATE THE PITCH")
 		return
 	if swing_time < 0.0 and bunting:
-		if dist <= bunt_reach():
+		if bat_meet(b2, bunt_reach()).hit:
 			_contact_bunt(b2)
 		else:
 			_strike("BUNT MISSED")
@@ -1169,15 +1224,17 @@ func _resolve_pitch() -> void:
 		var window := _swing_window(swing_charged, star)
 		var reach := swing_reach()
 		var err := swing_time + SWING_LAG - float(pitch.duration)
+		var met := bat_meet(b2, reach)
+		var dist: float = met.dist
 		if star:
 			state.stars[bat_team()] -= 1
 			star_armed = false
 		_log("swing err=%.3f dist=%.2f window=%.3f reach=%.2f" % [err, dist, window, reach])
-		if absf(err) <= window and dist <= reach:
+		if absf(err) <= window and met.hit:
 			if not star and dist >= reach * FOUL_TIP_EDGE and rng.randf() < FOUL_TIP_CHANCE:
 				_foul_tip()
 			else:
-				_contact_swing(b2, err, window, dist, reach, star)
+				_contact_swing(met, err, window, reach, star)
 		else:
 			if batter_anim:
 				batter_anim.missed()
@@ -1204,20 +1261,20 @@ func _show_call(b2: Vector2, strike: bool) -> void:
 	pitch_mark.visible = true
 
 
-func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: float, star: bool) -> void:
+func _contact_swing(met: Dictionary, err: float, window: float, reach: float, star: bool) -> void:
 	var c := batter_char()
 	var qt := 1.0 - absf(err) / window
 	# full quality anywhere on the sweet spot, falling off to the dashed edge
 	var sweet := reach * SWEET_SPOT_FRAC
-	var qp := clampf(1.0 - (dist - sweet) / (reach - sweet), 0.0, 1.0)
+	var qp := 0.0 if met.handle else clampf(1.0 - (float(met.dist) - sweet) / (reach - sweet), 0.0, 1.0)
 	var q := clampf(0.55 * qt + 0.45 * qp, 0.0, 1.0)
 	var hand := -1.0 if c.bats_left else 1.0
 	var spray := (err / window) * 52.0 * hand
-	spray += (b2.x - cursor.x) / reach * 8.0
+	spray += met.at.x / reach * 8.0
 	spray += rng.randf_range(-6.0, 6.0) * (1.2 - q) * c.spread_mult()
 	# the hitter's favourite side: pull is toward third for a righty
 	spray -= c.pull_bias() * hand
-	var dy := cursor.y - b2.y
+	var dy: float = -met.at.y
 	var launch := 14.0 + c.launch_bias() - (dy / reach) * 40.0 + rng.randf_range(-5.0, 5.0) + (1.0 - q) * rng.randf_range(-20.0, 25.0)
 	launch = clampf(launch, -25.0, 75.0)
 	var speed := 12.0 + 13.6 * q
@@ -1235,15 +1292,22 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	var pw := power_of(c)
 	if pw:
 		pw.modify_hit(hit)
-	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
+	if met.handle:
+		hit.speed *= HANDLE_SPEED
+		hud.flash("OFF THE HANDLE", Color(1, 0.8, 0.5), 0.8)
+	_log(("handle " if met.handle else "") + "contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	play_was_bunt = false
-	_launch_hit(hit)
+	# where on the bat: out toward the end or in by the hands (a swing that's
+	# early catches it out there, a late one is jammed), and over or under it
+	BatSounds.swing(self, Vector2(met.at.x * hand / reach - 0.5 * err / window, -dy / reach), q, hit.speed)
+	_launch_hit(hit, met.handle)
 
 
 ## The bat only nicked it: the ball goes sharp and straight back at the catcher.
 ## If he holds it, it's a strike like a swing and miss, so it can be strike
 ## three. If he doesn't, it's a plain foul ball.
 func _foul_tip() -> void:
+	BatSounds.tip(self)
 	if batter_anim:
 		batter_anim.contact()
 	var catcher := fielder_by_pos["C"] as Fielder
@@ -1279,13 +1343,16 @@ func _contact_bunt(b2: Vector2) -> void:
 		batter_anim.contact()
 	else:
 		batter_fig.play("swing", SWING_CONTACT_AT - 0.02, 0.4)
-	var hit := bunt_result(b2 - cursor, bunt_reach(), batter_char().bunt_mult(), _pitch_speed(), rng)
+	var met := bat_meet(b2, bunt_reach())
+	var off: Vector2 = met.at * Vector2(HANDLE_BUNT if met.handle else 1.0, 1.0)
+	var hit := bunt_result(off, bunt_reach(), batter_char().bunt_mult(), _pitch_speed(), rng)
 	if hit.kind == "pop":
 		hud.flash("POPPED IT UP", Color(1, 0.7, 0.5), 0.8)
 	elif hit.kind == "chop":
 		hud.flash("CHOPPED IT", Color(1, 0.8, 0.5), 0.8)
-	_log("bunt %s off=%.2f,%.2f speed=%.1f launch=%.0f spray=%.0f" % [hit.kind, (b2.x - cursor.x) / bunt_reach(), (b2.y - cursor.y) / bunt_reach(), hit.speed, hit.launch, hit.spray])
+	_log("bunt %s off=%.2f,%.2f speed=%.1f launch=%.0f spray=%.0f" % [hit.kind, off.x / bunt_reach(), off.y / bunt_reach(), hit.speed, hit.launch, hit.spray])
 	play_was_bunt = true
+	BatSounds.bunt(self, hit.kind)
 	_launch_hit(hit)
 
 
@@ -1319,14 +1386,14 @@ static func bunt_result(off: Vector2, reach: float, skill: float, pace: float, r
 	return {"speed": speed, "launch": launch, "spray": spray, "quality": 0.3, "kind": kind}
 
 
-func _launch_hit(hit: Dictionary) -> void:
+func _launch_hit(hit: Dictionary, off_handle := false) -> void:
 	var phi := deg_to_rad(float(hit.spray))
 	var th := deg_to_rad(float(hit.launch))
 	var dir := Vector3(sin(phi), 0.0, -cos(phi))
 	var v := dir * cos(th) * float(hit.speed) + Vector3.UP * sin(th) * float(hit.speed)
 	# off the bat where they met (out front when pulled), else just in front of the plate
 	var from := plate_pos + Vector3(0, 0, -0.2)
-	if play_was_bunt and ball_on_bat:
+	if (play_was_bunt or off_handle) and ball_on_bat:
 		from = ball.position
 		from.z = minf(from.z, -0.05)
 	elif ball_on_bat and batter_anim:
@@ -1582,6 +1649,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			if f.no_catch_time > 0.0 or (f.diving() and not f.going_for_it()):
 				continue
 			if not f.can_catch(ball.position.y - f.position.y):
+				f.power.on_cant_catch(f, self)
 				continue
 			var reach := f.catch_radius(CATCH_RADIUS, ball.vel.length())
 			var away := _flat_dist(ball.position, f.catch_center())
@@ -1677,15 +1745,27 @@ func _refresh_path() -> void:
 ## Earliest point on the ball's path this fielder can get to: [time, point].
 func intercept(f: Fielder) -> Array:
 	var reach := CATCH_RADIUS * 0.8
+	var top := f.plan_height(CATCH_HEIGHT)
+	var low := []   # first point he could only get to by going down for it
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y > CATCH_HEIGHT or not f.can_catch(p.y - f.position.y):
+		if p.y > top:
 			continue
 		var t := (i + 1) * PATH_DT
+		if not low.is_empty() and t >= low[0]:
+			break
 		if _flat_dist(f.position, p) - reach <= f.speed_toward(p - f.position) * t:
-			return [t, p]
+			if f.can_catch(p.y - f.position.y):
+				return [t, p]
+			if low.is_empty():
+				low = [t + f.dive_move.low_ball_delay, p]
+	# a hot one he can go down for as it comes by; a slow or dead one he'd only
+	# stand over, so that's somebody else's
+	if not low.is_empty() and ball.vel.length() > LOW_BALL_SPEED:
+		return low
 	var last := ball_path[ball_path.size() - 1] if ball_path.size() > 0 else ball.position
-	return [ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.run_speed(), last]
+	var late := 0.0 if f.can_catch(last.y - f.position.y) else CANT_FIELD
+	return [late + ball_path.size() * PATH_DT + _flat_dist(f.position, last) / f.run_speed(), last]
 
 
 ## Where the receiver of a throw should stand: of the points on the throw he
@@ -1700,7 +1780,7 @@ func _receive_point(f: Fielder) -> Vector3:
 	var best_d := INF
 	for i in ball_path.size():
 		var p := ball_path[i]
-		if p.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) or p.y < 0.3 or not f.can_catch(p.y - f.position.y):
+		if p.y - f.position.y > f.catch_height(CATCH_HEIGHT) or p.y < 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var t := (i + 1) * PATH_DT
 		if _flat_dist(f.position, p) - reach > f.speed_toward(p - f.position) * t:
@@ -2159,14 +2239,20 @@ func _launch_throw(b: int) -> void:
 	var to := Vector3(aim.x, aim.y + 1.2, aim.z)
 	# a little scatter on every throw, and now and then a wild one (Sure Hands)
 	var miss := holder.character.throw_scatter() * float(mood.scatter)
+	var wild := false
 	var long_throw := clampf(_flat_dist(from, to) / 40.0, 0.0, 1.0)
 	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6 * float(mood.error):
 		miss = rng.randf_range(2.5, 4.5)
+		wild = true
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
 		if b == 1:
 			clean_hit = false
 	var miss_dir := rng.randf() * TAU
 	to += Vector3(cos(miss_dir) * miss, rng.randf_range(-0.3, 0.6) * minf(miss, 1.0), sin(miss_dir) * miss)
+	if not wild and rng.randf() < DIRT_THROW_CHANCE + holder.character.error_chance(long_throw * 0.7) * DIRT_THROW_ERR * float(mood.error):
+		# low, at his shoes: anyone who can bend digs it out
+		to.y = aim.y + Ball.RADIUS
+		_log("throw in the dirt")
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
 	var t := maxf(flat.length() / spd, 0.15)
 	var v := flat / t
@@ -2496,7 +2582,7 @@ func _update_visuals() -> void:
 	cursor_ring.position = Vector3(cursor.x, cursor.y, 0.02)
 	var holding := charging
 	var reach := swing_reach() if phase != Phase.INTRO else SWING_REACH
-	cursor_ring.scale = Vector3.ONE * reach
+	_shape_reticle(reach)
 	# no circle on a bunt; the first tick of a pitch waits to see if B is still held
 	cursor_ring.visible = _reticle_on and not bunting and not _batter_takes_pitch() and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
 	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], reach)

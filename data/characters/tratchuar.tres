@@ -28,5 +28,6 @@ hit_direction = 1
 spread = 2
 model_id = "tratchuar"
 bat_id = "tratchuar_wand"
+bat_shape = 1
 headshot_frame = Vector2(1.22, 0.3)
 natural_positions = Array[String](["SS", "2B", "3B", "1B"])
