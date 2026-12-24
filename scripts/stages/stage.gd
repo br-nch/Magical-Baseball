@@ -242,26 +242,37 @@ var play_area := PackedVector2Array()
 
 
 ## Keeps a fielder inside the park's play area (a little in from its edge).
+## Pushes him straight off the edge, so he can still run along it.
 func clamp_in_play(p: Vector3) -> Vector3:
 	if play_area.size() < 3:
 		return p
-	var q := Vector2(p.x, p.z)
 	var inset := 0.6
-	var best := q
-	var best_d := INF
-	var inside := Geometry2D.is_point_in_polygon(q, play_area)
-	for i in play_area.size():
-		var c := Geometry2D.get_closest_point_to_segment(q, play_area[i], play_area[(i + 1) % play_area.size()])
-		var d := q.distance_to(c)
-		if d < best_d:
-			best_d = d
-			best = c
-	if inside and best_d >= inset:
-		return p
-	# step back inside, toward home plate's side of the edge
-	var toward := (Vector2(0, -20) - best).normalized()
-	var out := best + toward * inset
-	return Vector3(out.x, p.y, out.y)
+	var q := Vector2(p.x, p.z)
+	var moved := false
+	for pass_n in 8:   # in a corner, clearing one edge can bring him too near the next
+		var best := q
+		var best_d := INF
+		var edge := Vector2.ZERO
+		for i in play_area.size():
+			var a := play_area[i]
+			var b := play_area[(i + 1) % play_area.size()]
+			var c := Geometry2D.get_closest_point_to_segment(q, a, b)
+			var d := q.distance_to(c)
+			if d < best_d:
+				best_d = d
+				best = c
+				edge = b - a
+		var inside := Geometry2D.is_point_in_polygon(q, play_area)
+		if inside and best_d >= inset - 0.001:
+			break
+		var inward := (q - best) if inside else (best - q)
+		if best_d < 0.001:   # right on the edge: square to it, on home plate's side
+			inward = edge.orthogonal()
+			if inward.dot(Vector2(0, -20) - best) < 0.0:
+				inward = -inward
+		q = best + inward.normalized() * inset
+		moved = true
+	return Vector3(q.x, p.y, q.y) if moved else p
 
 
 ## Extra runs a home run earns on its way out (e.g. through the sandlot donut).
