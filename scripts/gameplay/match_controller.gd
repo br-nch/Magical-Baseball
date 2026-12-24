@@ -64,6 +64,7 @@ const JUMP_BUTTON := InputFrame.RT
 ## Fielding: the face buttons sit like the diamond. B first, Y second, X third, A home.
 const THROW_BUTTONS := {1: InputFrame.B, 2: InputFrame.Y, 3: InputFrame.X, 4: InputFrame.A}
 const BATTER_X := 1.0
+const GROW_TIME := 0.8     # s a batter takes to swell to a new size
 const LEAD_OFF := 1.5
 const SLIDE_DIST := 2.6   # runners start a slide this far from the base
 
@@ -439,7 +440,12 @@ func _disc(radius: float, c: Color) -> MeshInstance3D:
 
 
 func bunt_reach() -> float:
-	return BUNT_REACH * batter_char().bunt_mult() * float(bat_mood.contact)
+	return _bat_reach(BUNT_REACH * batter_char().bunt_mult() * float(bat_mood.contact))
+
+
+func _bat_reach(reach: float) -> float:
+	var pw := power_of(batter_char())
+	return pw.modify_bat_reach(reach) if pw else reach
 
 
 ## How far from the reticle's center the ball can be and still be hit,
@@ -448,7 +454,7 @@ func swing_reach() -> float:
 	var c := batter_char()
 	if bunting:
 		return bunt_reach()
-	var reach := SWING_REACH * c.contact_mult() * float(bat_mood.contact)
+	var reach := _bat_reach(SWING_REACH * c.contact_mult() * float(bat_mood.contact))
 	if swing_charged or charging:
 		reach *= 0.82
 	if star_armed:
@@ -513,6 +519,8 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 	add_child(r)
 	var team := teams[bat_team()]
 	var pos := base_pos(base) if base > 0 else (batter_fig.position if batter_fig else Vector3(-BATTER_X, 0, 0))
+	if base == 0:   # a grown batter stands further off, but his run to first is the same
+		pos.x = clampf(pos.x, -BATTER_X, BATTER_X)
 	r.power = power_of(team.lineup[idx])
 	r.setup(team.lineup[idx], idx, base, team, pos)
 	runners.append(r)
@@ -650,16 +658,19 @@ func _setup_batter() -> void:
 	batter_fig = PlayerFigure.new()
 	add_child(batter_fig)
 	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale, c.model_id, c.bat_id)
+	var pw := power_of(c)
+	if pw:
+		pw.dress(batter_fig)
+		pw.on_batter_ready(self)
 	# switch hitters take the box opposite the pitcher's throwing arm
 	c.face_pitcher(teams[fld_team()].player_at("P"))
-	var z := c.strike_zone()
+	var z := c.strike_zone() * (pw.body_size() if pw else 1.0)
 	var grow := (z.y - z.x) * ZONE_HEIGHT_GROW * 0.5
 	z = Vector2(z.x - grow, z.y + grow)
 	zone_min = Vector2(-ZONE_HALF_W, z.x)
 	zone_max = Vector2(ZONE_HALF_W, z.y)
 	_rebuild_zone_marker()
 	var side := 1.0 if c.bats_left else -1.0
-	camera.frame_zone(z.x, z.y, side)
 	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
 	batter_fig.face(Vector3(-side, 0, 0))
 	# lefties stand in the other box with a mirrored body so the swing faces the pitcher
@@ -667,8 +678,34 @@ func _setup_batter() -> void:
 		batter_fig.mirror()
 	batter_fig.play("bat_idle")
 	batter_anim = BatterAnimator.attach(batter_fig)
+	if pw:
+		batter_fig.position.x = side * _batter_stand(pw)
+	camera.frame_zone(z.x, z.y, side, absf(batter_fig.position.x))
 	contact_t = -1.0
 	ball_on_bat = false
+
+
+## How far from the middle of the plate the batter stands: a grown one backs
+## off so his swing still meets the ball over the plate.
+func _batter_stand(pw: Power) -> float:
+	if batter_anim == null:
+		return BATTER_X
+	return BATTER_X + batter_anim.plate_reach(pw.body_size(), pw.bat_stretch()) - batter_anim.plate_reach(1.0, 1.0)
+
+
+## A power made the batter bigger mid at-bat: show it happening. The strike
+## zone follows on the next pitch.
+func batter_grew() -> void:
+	var pw := power_of(batter_char())
+	batter_fig.swell(pw.body_size(), pw.bat_stretch(), GROW_TIME)
+	var tw := batter_fig.create_tween().set_parallel()
+	tw.tween_property(batter_fig, "body_shift", Vector3.ZERO, GROW_TIME * 0.5)
+	tw.tween_property(batter_fig, "position:x", signf(batter_fig.position.x) * _batter_stand(pw), GROW_TIME * 0.5)
+
+
+func _batter_takes_pitch() -> bool:
+	var pw := power_of(batter_char())
+	return pw != null and pw.takes_pitch()
 
 
 # ---------------------------------------------------------------- main loop
@@ -806,6 +843,11 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 		cursor = cursor.clamp(Vector2(-BUNT_AIM_X, zone_min.y - BUNT_AIM_LOW), Vector2(BUNT_AIM_X, zone_max.y + BUNT_AIM_HIGH))
 	if bat_in.just(InputFrame.RB):
 		_use_power(batter_char())
+	if _batter_takes_pitch():
+		charging = false
+		charge_hold = 0.0
+		bunting = false
+		return
 	if not in_flight and bat_in.just(InputFrame.Y):
 		if star_armed:
 			star_armed = false
@@ -1074,6 +1116,8 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	ball.position = _pitch_position(minf(pitch_t, dur + 0.12))
 	ball.spin_pitch(pitch.kind, break_vel, float(pitch.wobble_amp) > 0.0)
 	_drive_batter_anim()
+	if _batter_takes_pitch():
+		power_of(batter_char()).pull_pitch(self)
 	if not arrived and pitch_t >= dur:
 		arrived = true
 		var cross := pitch_crossing()
@@ -1090,6 +1134,10 @@ func _resolve_pitch() -> void:
 	_log("PLATE x=%.2f y=%.2f zone=%s aim=%.2f,%.2f" % [b2.x, b2.y, "in" if strike_zone else "out", aim.x, aim.y])
 	var c := batter_char()
 	var dist := cursor.distance_to(b2)
+	if _batter_takes_pitch():
+		power_of(c).on_pitch_taken(self)
+		_strike("ATE THE PITCH")
+		return
 	if swing_time < 0.0 and bunting:
 		if dist <= bunt_reach():
 			_contact_bunt(b2)
@@ -2384,7 +2432,7 @@ func _update_visuals() -> void:
 	var reach := swing_reach() if phase != Phase.INTRO else SWING_REACH
 	cursor_ring.scale = Vector3.ONE * reach
 	# no circle on a bunt; the first tick of a pitch waits to see if B is still held
-	cursor_ring.visible = _reticle_on and not bunting and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
+	cursor_ring.visible = _reticle_on and not bunting and not _batter_takes_pitch() and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
 	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], reach)
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:

@@ -24,5 +24,6 @@ natural_positions = Array[String](["1B", "LF"])
 trajectory = 1
 hit_direction = 1
 spread = 1
+powers = Array[StringName]([&"pitch_eater"])
 model_id = "blobber"
 headshot_frame = Vector2(0.6, 0.4)
