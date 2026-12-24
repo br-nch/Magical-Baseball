@@ -2,7 +2,7 @@
 extends Camera3D
 ## Behind-the-plate view for pitching, a high follow view once the ball is in play.
 
-enum Mode { PITCH, FOLLOW, OVERVIEW, PITCHER }
+enum Mode { PITCH, FOLLOW, OVERVIEW, PITCHER, CLOSEUP }
 
 var mode := Mode.OVERVIEW
 var follow_point := Vector3.ZERO
@@ -28,6 +28,10 @@ const CAM_FIT := 1.4
 const LAYER_CATCHER := 8
 var mound_dist := 13.5     # from the stage: the pitcher and overview shots scale with the field
 var fence_center := 58.0
+## Mode.CLOSEUP: a shot set by whoever asked for it, cut to and from.
+var shot_from := Vector3(0, 1, 3)
+var shot_look := Vector3.ZERO
+var shot_fov := 40.0
 
 
 func _ready() -> void:
@@ -47,7 +51,7 @@ func frame_zone(bottom: float, top: float, side := -1.0, stand := 1.0) -> void:
 func set_mode(m: Mode) -> void:
 	# cut (like TV) from the umpire's view to the play: easing out from right
 	# behind the plate would leave the batter-runner off screen for a moment
-	_cut = mode == Mode.PITCH and m == Mode.FOLLOW
+	_cut = (mode == Mode.PITCH and m == Mode.FOLLOW) or mode == Mode.CLOSEUP or m == Mode.CLOSEUP
 	mode = m
 
 
@@ -69,6 +73,11 @@ func _process(dt: float) -> void:
 			want_look = Vector3(0.0, zone_center - 0.1, 0.5)
 			want_fov = 19.0
 			k = 8.0
+		Mode.CLOSEUP:
+			want_pos = shot_from
+			want_look = shot_look
+			want_fov = shot_fov
+			k = 8.0
 		Mode.FOLLOW:
 			var t := follow_point
 			var depth := clampf(-t.z, 0.0, fence_center * 1.2)
@@ -80,7 +89,7 @@ func _process(dt: float) -> void:
 			want_look = Vector3(0, 0, -fence_center * 0.43)
 			k = 1.5
 	if cull_mask != 0:
-		cull_mask = (cull_mask & ~LAYER_CATCHER) if mode == Mode.PITCH else (cull_mask | LAYER_CATCHER)
+		cull_mask = (cull_mask & ~LAYER_CATCHER) if mode in [Mode.PITCH, Mode.CLOSEUP] else (cull_mask | LAYER_CATCHER)
 	var a := 1.0 - exp(-k * dt)
 	if _cut:
 		a = 1.0
