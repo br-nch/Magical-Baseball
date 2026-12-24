@@ -38,8 +38,12 @@ const PLANNED_POWERS: Array[StringName] = []
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
 	&"tongue_grab": ["TONGUE GRAB", "The dive button shoots his tongue out instead. Aim it with the stick."],
+	&"pitch_eater": ["CHOMP", "RB at bat: eats the pitch and grows for the rest of the game. Always a strike."],
+	&"ridiculous_speed": ["RIDICULOUS SPEED", "Stupidly fast. Good luck stopping in the field."],
+	&"donut": ["DONUT", "RB before a pitch: he eats a donut. A homer in that at-bat scores an extra run, but on any other hit he strolls to first."],
 	&"honk": ["HONK", "At bat: if the pitcher dawdles, honk to make him throw right now."],
 	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
+	&"heartbreak": ["HEARTBREAK", "Every hit he gives up makes him sadder and his pitches bend more. A strikeout cheers him up."],
 }
 
 
@@ -63,10 +67,18 @@ static func create_power(id: StringName) -> Power:
 			return null
 		&"tongue_grab":
 			return TongueGrab.new()
+		&"donut":
+			return DonutPower.new()
+		&"pitch_eater":
+			return PitchEater.new()
+		&"ridiculous_speed":
+			return RidiculousSpeed.new()
 		&"honk":
 			return HonkPower.new()
 		&"platter_run":
 			return PlatterRun.new()
+		&"heartbreak":
+			return Heartbreak.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)

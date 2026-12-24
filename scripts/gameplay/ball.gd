@@ -7,6 +7,8 @@ extends Node3D
 enum State { HELD, PITCHED, LIVE }
 
 const RADIUS := 0.12
+const MODEL := "res://assets/models/ball.glb"
+const MODEL_SCALE := RADIUS / 0.075   # the model is drawn smaller
 const GRAVITY := 8.0
 const ROLL_FRICTION := 3.4
 ## Fastest the seams turn on screen (rad/s, about 5 turns a second). A real ball
@@ -29,8 +31,8 @@ var stage: Stage   # set on the first step; used for terrain in predictions
 
 
 func _ready() -> void:
-	var item: Node3D = (load("res://assets/models/ball.glb") as PackedScene).instantiate()
-	item.scale = Vector3.ONE * (RADIUS / 0.075)
+	var item: Node3D = (load(MODEL) as PackedScene).instantiate()
+	item.scale = Vector3.ONE * MODEL_SCALE
 	body = Node3D.new()
 	add_child(body)
 	body.add_child(item)
