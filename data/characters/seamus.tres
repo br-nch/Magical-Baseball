@@ -6,6 +6,7 @@
 script = ExtResource("1_char")
 id = &"seamus"
 display_name = "Seamus O'Tawny"
+category = "balance"
 number = 17
 slap_power = 7
 charge_power = 7

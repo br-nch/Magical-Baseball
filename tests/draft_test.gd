@@ -64,6 +64,45 @@ func _run() -> void:
 	_check("the draft finishes", teams.size() == 2)
 	if teams.size() == 2 and s.roster.size() >= 18:
 		_check("with nine a side", teams[0].lineup.size() == 9 and teams[1].lineup.size() == 9)
+		_check("and everyone where they were placed", s.sides[0].spots.keys().all(func(p: String) -> bool:
+			return teams[0].lineup[teams[0].positions[p]].id == s.sides[0].spots[p]))
+	s.queue_free()
+
+	# picking has two steps: the character, then where they play
+	s = await _open(false, 0)
+	s._flip.hurry()
+	s._flip.hurry()
+	await _frames(3)
+	var me := s.sides[0]
+	await _tap(JOY_BUTTON_A)
+	_check("A picks somebody up without ending the turn", me.placing == s.roster[0] and s._order.is_empty())
+	await _tap(JOY_BUTTON_B)
+	_check("B puts them back", me.placing == null and not s._finished)
+	await _tap(JOY_BUTTON_A)
+	s._move_spot(me, Vector2i(0, 1))
+	_check("the stick walks the diamond", me.spot == "C")
+	await _tap(JOY_BUTTON_A)
+	_check("A places them and passes the turn", me.spots == {"C": s.roster[0].id} and s.on_turn() == s.sides[1])
+	for spot in me.open_spots():
+		me.spot = spot
+		for dir in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			s._move_spot(me, dir)
+			if me.spot == "C":
+				_check("a filled spot is skipped", false)
+	s._undo(me)
+	_check("undo empties the spot", me.spots.is_empty() and me.picks.is_empty())
+	# every head can be reached, and the last spots too
+	var reached := {0: true}
+	var todo := [0]
+	while not todo.is_empty():
+		var from: int = todo.pop_back()
+		for dir in [Vector2i(0, 1), Vector2i(1, 0)]:
+			me.cursor = from
+			s._move_cursor(me, dir)
+			if not reached.has(me.cursor):
+				reached[me.cursor] = true
+				todo.append(me.cursor)
+	_check("the cursor reaches all %d" % s.roster.size(), reached.size() == CharacterDB.all().size())
 	s.queue_free()
 
 	# B while the coin is up goes back to the menu
