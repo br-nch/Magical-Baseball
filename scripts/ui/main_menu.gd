@@ -5,10 +5,9 @@ extends CanvasLayer
 
 signal chosen(id: String)
 
-const ROW_H := 46.0
-const ROW_GAP := 12.0
-const ROW_W := 360.0
-const LEFT := 64.0
+const LEFT := 70.0
+const TOP := 330.0     # middle of the first pennant
+const ROW_H := 77.0
 const REPEAT_DELAY := 0.38
 const REPEAT_RATE := 0.11
 
@@ -21,8 +20,6 @@ var _pads: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
 var _stick_dir := 0
 var _stick_time := 0.0
 var _t := 0.0
-var _deny_t := 0.0
-var _attendance := 0
 
 
 func _init(settings_: Dictionary) -> void:
@@ -31,7 +28,6 @@ func _init(settings_: Dictionary) -> void:
 
 func _ready() -> void:
 	layer = 10
-	_attendance = randi_range(9, 31)
 	_view = View.new()
 	_view.menu = self
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -54,11 +50,11 @@ func rows() -> Array:
 	if page == "main":
 		return GameModes.MENU
 	return [
-		{"id": "innings", "title": "INNINGS", "enabled": true, "blurb": "How long a game lasts. Extra innings if it's tied."},
-		{"id": "park", "title": "PARK", "enabled": true, "blurb": "Where the game is played."},
-		{"id": "sound", "title": "SOUND", "enabled": true, "blurb": "How loud everything is."},
-		{"id": "crowd", "title": "CROWD", "enabled": true, "blurb": "How loud the crowd is."},
-		{"id": "back", "title": "BACK", "enabled": true, "blurb": ""},
+		{"id": "innings", "title": "Innings"},
+		{"id": "park", "title": "Park"},
+		{"id": "sound", "title": "Sound"},
+		{"id": "crowd", "title": "Crowd"},
+		{"id": "back", "title": "Back"},
 	]
 
 
@@ -69,13 +65,17 @@ func value_text(id: String) -> String:
 		"park":
 			return GameModes.PARK_NAMES[settings.park]
 		"sound", "crowd":
-			return "OFF" if int(settings[id]) == 0 else str(settings[id])
+			return "Off" if int(settings[id]) == 0 else str(settings[id])
 	return ""
+
+
+## Whether left and right do anything on this row.
+func has_choices(id: String) -> bool:
+	return id in ["innings", "sound", "crowd"] or (id == "park" and GameModes.PARKS.size() > 1)
 
 
 func _physics_process(dt: float) -> void:
 	_t += dt
-	_deny_t = maxf(0.0, _deny_t - dt)
 	var f0 := _pads[0].poll(null)
 	var f1 := _pads[1].poll(null)
 	var pressed := f0.pressed | f1.pressed
@@ -110,9 +110,6 @@ func _physics_process(dt: float) -> void:
 
 func _activate() -> void:
 	var row: Dictionary = rows()[sel]
-	if not row.enabled:
-		_deny_t = 0.5
-		return
 	match row.id:
 		"options":
 			open_page("options")
@@ -140,86 +137,19 @@ func _change(id: String, step: int) -> void:
 class View extends Control:
 	var menu: MainMenu
 
+	func _init() -> void:
+		material = MenuArt.felt()
+
 	func _draw() -> void:
-		var S := size
-		var t := menu._t
-		var ease := func(delay: float) -> float: return 1.0 - pow(1.0 - clampf((t - delay) / 0.28, 0.0, 1.0), 3.0)
-		# dim the park, then the angled panel down the left with its gold edge
-		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.18))
-		var pw := 540.0
-		draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(pw, 0), Vector2(pw - 110, S.y), Vector2(0, S.y)]), MenuStyle.PANEL)
-		draw_colored_polygon(PackedVector2Array([Vector2(pw, 0), Vector2(pw + 9, 0), Vector2(pw - 101, S.y), Vector2(pw - 110, S.y)]), MenuStyle.GOLD)
-
-		# masthead
-		var x := MainMenu.LEFT
-		MenuStyle.text(self, Vector2(x + 2, 96), "MAGICAL", 30, MenuStyle.GOLD, MenuStyle.font(0.35, 9))
-		MenuStyle.text(self, Vector2(x, 160), "BASEBALL", 68, MenuStyle.CHALK, MenuStyle.font(0.7, 3))
-		MenuStyle.slab(self, Vector2(x, 176), Vector2(250, 7), MenuStyle.GOLD, 7)
-		MenuStyle.slab(self, Vector2(x + 262, 176), Vector2(60, 7), MenuStyle.MUTED, 7)
-
-		# section label
-		var y := 236.0
-		var section := "MAIN MENU" if menu.page == "main" else "OPTIONS"
-		MenuStyle.text(self, Vector2(x, y), section, 14, MenuStyle.DIM, MenuStyle.font(0.3, 4))
-		y += 16.0
-
+		MenuArt.jersey(self, Vector2(48, 216), "Baseball", 128, "MAGICAL")
 		var rows := menu.rows()
 		for i in rows.size():
-			var row: Dictionary = rows[i]
-			var k: float = ease.call(i * 0.035)
+			var id: String = rows[i].id
 			var on := i == menu.sel
-			var rx := x - 40.0 * (1.0 - k) + (14.0 if on else 0.0)
-			var pos := Vector2(rx, y)
-			var col := MenuStyle.CHALK if row.enabled else MenuStyle.MUTED
-			if on and row.enabled:
-				MenuStyle.slab(self, pos, Vector2(MainMenu.ROW_W, MainMenu.ROW_H), Color(MenuStyle.GOLD, k))
-				col = MenuStyle.INK
-			elif on:
-				MenuStyle.slab(self, pos, Vector2(MainMenu.ROW_W, MainMenu.ROW_H), Color(1, 1, 1, 0.14 * k))
-			else:
-				MenuStyle.slab(self, pos, Vector2(MainMenu.ROW_W, MainMenu.ROW_H), Color(1, 1, 1, 0.05 * k))
-				MenuStyle.slab(self, pos, Vector2(5, MainMenu.ROW_H), Color(MenuStyle.MUTED, k))
-			if on:
-				# notch on the left like a broadcast selector
-				draw_colored_polygon(PackedVector2Array([pos + Vector2(-22, 13), pos + Vector2(-12, 23), pos + Vector2(-22, 33)]), Color(MenuStyle.GOLD, k))
-			MenuStyle.text(self, pos + Vector2(26, 31), row.title, 22, Color(col, k), MenuStyle.font(0.55, 2))
-			var tag := ""
-			if not row.enabled:
-				tag = "CLOSED"
-			elif menu.page == "options":
-				tag = menu.value_text(row.id)
-			if tag != "":
-				var tf := MenuStyle.font(0.35, 2)
-				var tw := MenuStyle.text_width(tag, 15, tf)
-				var tx := pos.x + MainMenu.ROW_W - 26 - tw
-				var arrows: bool = menu.page == "options" and on and row.id != "back"
-				if arrows:
-					tx -= 16
-				var tcol := col if row.enabled else (MenuStyle.GOLD if on and menu._deny_t > 0.0 else MenuStyle.MUTED)
-				MenuStyle.text(self, Vector2(tx, pos.y + 29), tag, 15, Color(tcol, k), tf)
-				if arrows:
-					MenuStyle.arrow(self, Vector2(tx - 16, pos.y + 23), -1, MenuStyle.INK)
-					MenuStyle.arrow(self, Vector2(tx + tw + 16, pos.y + 23), 1, MenuStyle.INK)
-			y += MainMenu.ROW_H + MainMenu.ROW_GAP
-
-		# what the highlighted entry does
-		var blurb: String = rows[menu.sel].blurb
-		if blurb != "":
-			MenuStyle.slab(self, Vector2(x, y + 14), Vector2(3, 54), MenuStyle.GOLD, 0)
-			MenuStyle.para(self, Vector2(x + 16, y + 32), blurb, 17, MenuStyle.DIM, 330)
-
-		# controls, bottom of the panel
-		var bx := x
-		bx = MenuStyle.button(self, Vector2(bx + 11, S.y - 40), "A", "SELECT")
-		if menu.page == "options":
-			MenuStyle.button(self, Vector2(bx + 11, S.y - 40), "B", "BACK")
-
-		# lower-right ticker
-		var s: Dictionary = menu.settings
-		var ticker := "%s     %d INNINGS     ATTENDANCE %d" % [GameModes.PARK_NAMES[s.park], s.innings, menu._attendance]
-		var tf := MenuStyle.font(0.3, 3)
-		var tw := MenuStyle.text_width(ticker, 14, tf)
-		var tpos := Vector2(S.x - tw - 70, S.y - 62)
-		MenuStyle.slab(self, tpos, Vector2(tw + 48, 34), MenuStyle.PANEL)
-		MenuStyle.slab(self, tpos + Vector2(-16, 0), Vector2(10, 34), MenuStyle.GOLD)
-		MenuStyle.text(self, tpos + Vector2(24, 23), ticker, 14, MenuStyle.CHALK, tf)
+			# rows swing in one after another
+			var k := pow(1.0 - clampf((menu._t - i * 0.035) / 0.2, 0.0, 1.0), 3.0)
+			var pos := Vector2(MainMenu.LEFT + (28.0 if on else 0.0) - 60.0 * k, MainMenu.TOP + i * MainMenu.ROW_H)
+			var value := menu.value_text(id)
+			var length := (430.0 if on else 380.0) + (240.0 if menu.page == "options" else 0.0)
+			MenuArt.pennant(self, pos, length, rows[i].title, MenuArt.FELTS[i % MenuArt.FELTS.size()],
+				MenuArt.TILTS[i % MenuArt.TILTS.size()], on, menu._t, value, 226.0, menu.has_choices(id))
