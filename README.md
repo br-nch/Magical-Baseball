@@ -94,7 +94,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 
 ## Sound
 
-Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav`, or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
+Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav` (or `.ogg` for long ones), or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
 
 - In a match: `sound(&"powers/honk", volume_db, pitch, at, bus)` on `MatchController` (all but the name optional; `at` is a spot in the park, leave it out for a sound that is equally clear from every camera), and `sound_loop(name, volume_db, bus)` for one that repeats. Both keep quiet in the game behind the menu, pause with the game and stop when it ends.
 - In menus: `Sfx.ui(name)`.
@@ -103,6 +103,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 - Bat on ball is `BatSounds` (`scripts/audio/bat_sounds.gd`): good contact snaps, louder and fuller with speed; mishits are hollow off the end of the bat (or early), a dull buzz off the hands (or late), a thin slap over or under the ball. Bunts and foul tips have their own, Blobber splats and Tratchuar's wand chimes. The cutoffs are at the top of the file. `tests/bat_sound_test.gd` checks them.
 - `tests/sound_test.gd` checks the setup.
 - Pitches, swings, gloves, throws, bounces, fences, footsteps, dives, slides and the umpire's calls are in `scripts/audio/field_sounds.gd` (`MatchController.sounds`). The ball says what it hits through `Ball.hit`; a park says what its outfield wall is made of in `fence_is_at` and names what its scenery is made of in `add_scenery_collision`. A pitch sounds the same leaving the hand whatever it is, so listening never gives it away. `tests/field_sounds_test.gd` checks what plays when. The umpire's voice is made by `tools/sounds/umpire.py`, which needs a voice model (link at the top of the file).
+- The crowd is `Crowd` (`scripts/audio/crowd.gd`): a murmur that gets restless with the count, the runners and the score, and a table of what they do when something happens. New moment in a match: `crowd.react(&"cheer", team)`, where `team` is who it was good for (they lean towards the home side). The files are built by `tools/sounds/crowd.py` from public domain recordings in `tools/sounds/crowd_sources/` plus made-up voices. `tests/crowd_test.gd` checks the reactions.
 
 ## Layout
 
