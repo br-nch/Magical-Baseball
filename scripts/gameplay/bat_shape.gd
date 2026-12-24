@@ -42,11 +42,6 @@ static func meet(kind: Kind, off: Vector2, reach: float, side: float, tilt := SW
 	return {"hit": false, "dist": dist, "at": off, "handle": false, "back": 0.0}
 
 
-## Farthest the bat's fat end gets from the sweet spot.
-static func radius(kind: Kind, reach: float) -> float:
-	return reach * (STAR_TIP if kind == Kind.STAR else 1.0)
-
-
 ## How far the star's edge is in this direction, in reaches.
 static func _star_edge(dir: Vector2, side: float) -> float:
 	var a := absf(wrapf(Vector2(-dir.x * side, dir.y).angle(), -POINT * 0.5, POINT * 0.5))
@@ -78,8 +73,9 @@ static func outline(reach: float, side: float) -> PackedVector2Array:
 	return out
 
 
-## Reticle line just inside a closed outline, dashed, with solid corners.
-static func dashed_mesh(pts: PackedVector2Array, thickness: float, dash: float) -> ArrayMesh:
+## Line just inside a closed outline: solid, or with a dash every `dash` metres
+## and the corners always filled in.
+static func line_mesh(pts: PackedVector2Array, thickness: float, dash := 0.0) -> ArrayMesh:
 	var n := pts.size()
 	var turn := 1.0 if Geometry2D.is_polygon_clockwise(pts) else -1.0
 	var inner := PackedVector2Array()
@@ -91,15 +87,20 @@ static func dashed_mesh(pts: PackedVector2Array, thickness: float, dash: float) 
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in n:
 		var j := (i + 1) % n
-		var count := maxi(1, roundi(pts[i].distance_to(pts[j]) / dash))
+		var count := maxi(1, roundi(pts[i].distance_to(pts[j]) / dash)) if dash > 0.0 else 1
+		var parts: Array[Vector2] = [Vector2(0.0, 0.28), Vector2(0.72, 1.0)]
+		if dash <= 0.0:
+			parts = [Vector2(0.0, 1.0)]
+		var inward := (pts[j] - pts[i]).normalized().orthogonal() * -turn * thickness
 		for d in count:
-			for part: Vector2 in [Vector2(0.0, 0.28), Vector2(0.72, 1.0)]:
+			for part in parts:
 				var t0 := (d + part.x) / count
 				var t1 := (d + part.y) / count
 				var o0 := pts[i].lerp(pts[j], t0)
 				var o1 := pts[i].lerp(pts[j], t1)
-				var i0 := inner[i].lerp(inner[j], t0)
-				var i1 := inner[i].lerp(inner[j], t1)
+				# square ends, mitred at the corners
+				var i0 := inner[i] if t0 <= 0.0 else o0 + inward
+				var i1 := inner[j] if t1 >= 1.0 else o1 + inward
 				for v: Vector2 in [o0, i0, o1, o1, i0, i1]:
 					st.add_vertex(Vector3(v.x, v.y, 0.0))
 	return st.commit()

@@ -129,6 +129,7 @@ var cursor_ring: MeshInstance3D    # dashed circle: everywhere the bat can make 
 var _reticle_key := []             # what the reticle's shape was last drawn for
 var _round_ring: Mesh
 var _round_sweet: Mesh
+var _round_charge: TorusMesh
 var _reticle_on := false           # the reticle is up for this pitch (hidden while bunting)
 var sweet_spot: MeshInstance3D     # filled dot: the sweet spot of the bat
 var pitch_mark: MeshInstance3D     # after a taken pitch: where it crossed the plate
@@ -323,6 +324,8 @@ func _build_markers() -> void:
 	swing_charge_ring = _ring(1.0, 0.03, Color(1, 1, 1, 0.9))
 	swing_charge_ring.layers = LAYER_SWING_RING
 	swing_charge_ring.visible = false
+	swing_charge_ring.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED   # the wand's star is flat
+	_round_charge = swing_charge_ring.mesh
 	control_ring = _ring(0.8, 0.1, Color(0.3, 1.0, 1.0, 0.85))
 	control_ring.rotation = Vector3.ZERO
 	control_ring.top_level = true
@@ -485,7 +488,7 @@ func _shape_reticle(reach: float) -> void:
 			cursor_ring.mesh = _round_ring
 			sweet_spot.mesh = _round_sweet
 		else:
-			cursor_ring.mesh = BatShape.dashed_mesh(BatShape.outline(reach, _hands_side()), reach * 0.08, reach * 0.32)
+			cursor_ring.mesh = BatShape.line_mesh(BatShape.outline(reach, _hands_side()), reach * 0.08, reach * 0.32)
 			sweet_spot.mesh = BatShape.star_mesh(reach * SWEET_SPOT_FRAC, _hands_side())
 	# the circle is drawn at radius 1, the wand at its real size
 	cursor_ring.rotation.z = 0.0 if shape == BatShape.Kind.ROUND else _hands_side() * BatShape.SWING_TILT
@@ -1000,17 +1003,24 @@ static func pitch_quality(hold: float) -> float:
 
 
 ## The power swing's ring closes onto the reticle as it charges and turns
-## gold at full power.
+## gold at full power. For the wand it's a star that closes onto its star.
 func _update_swing_charge_ring(show: bool, base_r: float) -> void:
 	swing_charge_ring.visible = show
 	if not show:
 		return
 	var lvl := charge_level()
-	var r := BatShape.radius(batter_char().bat_shape, base_r) + 0.01 + (1.0 - lvl) * 0.3
+	var gap := 0.01 + (1.0 - lvl) * 0.3
 	swing_charge_ring.position = Vector3(cursor.x, cursor.y, 0.02)
-	var tm := swing_charge_ring.mesh as TorusMesh
-	tm.outer_radius = r
-	tm.inner_radius = r - 0.03
+	if batter_char().bat_shape == BatShape.Kind.ROUND:
+		swing_charge_ring.mesh = _round_charge
+		swing_charge_ring.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+		_round_charge.outer_radius = base_r + gap
+		_round_charge.inner_radius = base_r + gap - 0.03
+	else:
+		var side := _hands_side()
+		var star := BatShape.star_points(base_r + gap / BatShape.STAR_TIP, side)
+		swing_charge_ring.mesh = BatShape.line_mesh(star, 0.02)
+		swing_charge_ring.rotation = Vector3(0.0, 0.0, side * BatShape.SWING_TILT)
 	var hot := lvl >= 1.0
 	(swing_charge_ring.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.2, 1.0) if hot else Color(1, 1, 1, 0.85)
 
