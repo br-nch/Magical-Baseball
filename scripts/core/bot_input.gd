@@ -22,6 +22,10 @@ const DECIDE_AT := 0.4          # fraction of the flight before the batter commi
 const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutral count
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
+## Fielding with someone who skids (Sonnet): slow to react, and starts braking
+## too late, so he runs past the ball.
+const SKID_REACTION := 0.35     # extra seconds before he goes
+const SKID_BRAKE := 0.45        # fraction of the stopping distance the CPU allows for
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
 const BOW_READ_ERR := 0.35      # share of a pitch's sideways swing the batter takes for where it's going
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
@@ -110,12 +114,15 @@ func poll(m) -> InputFrame:
 							held |= MatchController.THROW_BUTTONS[b]
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
-					if c != m.throw_receiver and m.play_time > _reaction:
+					if c != m.throw_receiver and m.play_time > _reaction + (SKID_REACTION if _skid_time(c) > 0.0 else 0.0):
 						var info: Array = m.intercept(c)
 						var t: Vector3 = info[1] + _route_err * clampf(float(info[0]) / 1.2, 0.0, 1.0)
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
 							f.stick = d.normalized() * 0.95
+							var brake := 0.5 * c.last_speed * c.last_speed / c.run_speed() * _skid_time(c) * SKID_BRAKE
+							if d.length() < brake:
+								f.stick *= d.length() / brake
 						if _lays_out and not c.busy() and not m.ball_touched:
 							held |= _dive_or_jump(m, c, f)
 			elif batting:
@@ -158,6 +165,10 @@ func _on_phase(m) -> void:
 			# hold off until the pitch has been read (see _decide)
 			_decided = false
 			_take = true
+
+
+static func _skid_time(c: Fielder) -> float:
+	return c.power.skid_time() if c.power else 0.0
 
 
 ## A ball about to pass just out of reach: the button to press (0 = neither),
