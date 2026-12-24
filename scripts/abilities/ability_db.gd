@@ -42,6 +42,7 @@ const POWER_INFO := {
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
 	&"honk": ["HONK", "At bat: if the pitcher dawdles, honk to make him throw right now."],
 	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
+	&"heartbreak": ["HEARTBREAK", "Every hit he gives up makes him sadder and his pitches bend more. A strikeout cheers him up."],
 }
 
 
@@ -71,6 +72,8 @@ static func create_power(id: StringName) -> Power:
 			return HonkPower.new()
 		&"platter_run":
 			return PlatterRun.new()
+		&"heartbreak":
+			return Heartbreak.new()
 	if id in PLANNED_POWERS:
 		return null
 	push_warning("Unknown power id %s" % id)

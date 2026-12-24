@@ -70,6 +70,7 @@ const SLIDE_DIST := 2.6   # runners start a slide this far from the base
 
 var state := GameState.new()
 var teams: Array[TeamData] = []
+var clean_hit := true   # this ball in play is a hit if the batter gets on: no error, no force out
 var _powers := {}   # CharacterData -> Power (or null), kept for the whole game; see power_of
 var stage: Stage
 var inputs: Array[InputSource] = []
@@ -1097,6 +1098,7 @@ func _pitch_position(t: float) -> Vector3:
 	var p := pitch_start.lerp(target, s)
 	if s < 1.0:
 		p.y += float(pitch.arc) * 4.0 * s * (1.0 - s)
+		p.x += float(pitch.get("bow", 0.0)) * 4.0 * s * (1.0 - s)
 		if float(pitch.wobble_amp) > 0.0:
 			p.x += sin(s * TAU * float(pitch.wobble_freq)) * float(pitch.wobble_amp) * sin(PI * s)
 	# a pitch steered into the dirt skips off it instead of going through
@@ -1324,6 +1326,7 @@ func _strike(reason: String) -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (%s)" % reason)
+		_tell_pitcher_strikeout()
 		_batter_done()
 	else:
 		hud.flash("STRIKE", Color(1, 0.6, 0.4), 0.9)
@@ -1363,6 +1366,22 @@ func _pause_result(wait: float, keep_ball := false) -> void:
 	_set_phase(Phase.PITCH_RESULT)
 
 
+func _tell_pitcher_strikeout() -> void:
+	var pw := power_of(pitcher().character)
+	if pw:
+		pw.on_strikeout(pitcher(), self)
+
+
+## The batter reached base on a ball in play.
+func _tell_pitcher_hit() -> void:
+	if not clean_hit:
+		return
+	_log("hit off " + pitcher().character.display_name)
+	var pw := power_of(pitcher().character)
+	if pw:
+		pw.on_hit_allowed(pitcher(), self)
+
+
 func _score_runs(n: int) -> void:
 	state.score[bat_team()] += n
 	_update_scoreboard()
@@ -1383,6 +1402,7 @@ func _begin_play() -> void:
 	_set_phase(Phase.IN_PLAY)
 	_show_markers(false)
 	fly_out = false
+	clean_hit = true
 	throw_bases.clear()
 	hold_go = false
 	run_to_base = -1
@@ -1749,6 +1769,7 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 		return true
 	# the ball squirts off the glove; it can't be a fly out any more
 	ball_touched = true
+	clean_hit = false
 	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15
 	ball.vel = away + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.5, 3.0), rng.randf_range(-2.0, 2.0))
 	f.no_catch_time = 0.45
@@ -1887,6 +1908,8 @@ func _runner_hit(hit_r: Runner) -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if not r.live() else "SAFE", 0 if not r.live() else 1])
+			if r.live():
+				_tell_pitcher_hit()
 	_batter_done()
 	_finish_play(1.6)
 
@@ -1938,6 +1961,8 @@ func _ball_out_of_play() -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", mini(throw_bases.get(r, r.base_from) + 2, 4)])
+			if throw_bases.get(r, r.base_from) >= 1:
+				_tell_pitcher_hit()
 	_batter_done()
 	hud.flash("BALL OUT OF PLAY", Color(1, 0.9, 0.5), 1.6)
 	hud.sub_label.text = "Two bases for every runner"
@@ -2111,6 +2136,8 @@ func _launch_throw(b: int) -> void:
 	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6 * float(mood.error):
 		miss = rng.randf_range(2.5, 4.5)
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
+		if b == 1:
+			clean_hit = false
 	var miss_dir := rng.randf() * TAU
 	to += Vector3(cos(miss_dir) * miss, rng.randf_range(-0.3, 0.6) * minf(miss, 1.0), sin(miss_dir) * miss)
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
@@ -2200,6 +2227,8 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 	r.out = true
 	r.visible = false
 	state.outs += 1
+	if by_force:
+		clean_hit = false
 	for o in runners:
 		if o != r and o.start_base > r.start_base:
 			o.forced = false
@@ -2218,6 +2247,8 @@ func _end_play(nullify_runs: bool) -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", r.base_from])
+			if r.base_from >= 1:
+				_tell_pitcher_hit()
 	if nullify_runs and runs_this_play > 0:
 		_score_runs(-runs_this_play)
 		_log("runs wiped by third-out force")
@@ -2271,6 +2302,8 @@ func _home_run() -> void:
 		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
 	_log("HOME RUN, %d runs" % runs)
 	_log("AB_RESULT HR base=4")
+	clean_hit = true   # over the fence is a hit whatever a glove did to it
+	_tell_pitcher_hit()
 	_finish_play(3.0)
 
 
@@ -2292,6 +2325,7 @@ func _ground_rule_double() -> void:
 	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
 	_log("ground rule double")
 	_log("AB_RESULT SAFE base=2")
+	_tell_pitcher_hit()
 	_finish_play(2.0)
 
 
@@ -2310,6 +2344,7 @@ func _foul_ball() -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (foul bunt)")
+		_tell_pitcher_strikeout()
 		_batter_done()
 		_pause_result(1.4)
 		return

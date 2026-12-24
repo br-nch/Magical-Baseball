@@ -84,7 +84,20 @@ func modify_hit(_hit: Dictionary) -> void:
 	pass
 
 
+## `pitch` is one from PitchTypes.make. It can also be given a `bow`: metres
+## it swings out sideways mid-flight before coming back to where it was going.
 func modify_pitch(_pitch: Dictionary) -> void:
+	pass
+
+
+## He was pitching and the batter got a hit off him: no error, nobody forced
+## out instead. Called once the play is over.
+func on_hit_allowed(_pitcher: Fielder, _match) -> void:
+	pass
+
+
+## He was pitching and struck the batter out.
+func on_strikeout(_pitcher: Fielder, _match) -> void:
 	pass
 
 
