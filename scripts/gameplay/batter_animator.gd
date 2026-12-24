@@ -135,7 +135,7 @@ func _calibrate() -> void:
 		var xz := box.get_center()
 		_sweet_local = fig.bat_node.transform * Vector3(xz.x, lerpf(lo, hi, SWEET_FRAC), xz.z)
 		_tip_local = fig.bat_node.transform * Vector3(xz.x, hi, xz.z)
-	var club := ModelDB.body_bat_length(fig.model_id)
+	var club := ModelDB.body_bat_length(fig.model_id) * fig.bat_stretch()
 	if club > 0.0:   # the bat is part of the body, so there is no mesh to measure
 		_sweet_local = Vector3(0, club * SWEET_FRAC, 0)
 		_tip_local = Vector3(0, club, 0)
@@ -181,6 +181,16 @@ func _measure() -> Dictionary:
 	var g := sk.get_bone_global_pose(_bat)
 	return {"hands": g.origin, "basis": g.basis.orthonormalized(), "sweet": g * _sweet_local,
 			"pivot": sk.get_bone_global_pose(_spine).origin}
+
+
+## Metres from his feet to the sweet spot at contact, along the ground toward
+## the plate, if his body were `size` and a bat that's part of it `club` longer.
+func plate_reach(size: float, club: float) -> float:
+	var sweet: Vector3 = _swing_ref.sweet
+	var own := ModelDB.body_bat_length(fig.model_id)
+	if own > 0.0:
+		sweet = (_swing_ref.hands as Vector3) + (_swing_ref.basis as Basis).y * own * club * SWEET_FRAC
+	return sweet.dot(_fwd) * fig.model.scale.x / fig.body_size() * size
 
 
 func _use_ref(r: Dictionary) -> void:

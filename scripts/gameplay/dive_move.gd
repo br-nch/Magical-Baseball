@@ -21,9 +21,19 @@ static func for_character(_c: CharacterData) -> DiveMove:
 	return DiveMove.new()
 
 
+## He is leaving his feet, going for f.dive_dir (which this may change).
+func launch(_f: Fielder) -> void:
+	pass
+
+
+## How fast he goes until he hits the ground.
+func top_speed(f: Fielder) -> float:
+	return f.speed_toward(f.dive_dir) + burst
+
+
 ## Ground speed `t` seconds in: the launch, then a belly slide dying out.
 func speed(f: Fielder, t: float) -> float:
-	var top := f.speed_toward(f.dive_dir) + burst
+	var top := top_speed(f)
 	if t < FielderAnim.DIVE_FALL:
 		return top
 	return top * maxf(0.0, 1.0 - (t - FielderAnim.DIVE_FALL) / (catch_time - FielderAnim.DIVE_FALL))

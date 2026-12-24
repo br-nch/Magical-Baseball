@@ -26,7 +26,7 @@ class TestPower extends Power:
 
 
 var m: MatchController
-var fails := 0
+var fails := 1   # taken back at the end of _run, so a script error can't pass
 
 
 func _initialize() -> void:
@@ -101,3 +101,4 @@ func _run() -> void:
 	var r := m._spawn_runner(m.teams[1].lineup.find(ss), 1)
 	_check(r.power == pw and is_equal_approx(r.current_speed(), r.speed * 2.0), "the power follows him to the bases")
 	_check(pw.uses == 2, "and still remembers")
+	fails -= 1

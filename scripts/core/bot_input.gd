@@ -22,7 +22,12 @@ const DECIDE_AT := 0.4          # fraction of the flight before the batter commi
 const PITCH_IN_ZONE := 0.44     # share of pitches aimed in the zone on a neutral count
 const SWING_IN_ZONE := 0.62     # swing rate at pitches the batter reads as strikes
 const SWING_OUT_ZONE := 0.22    # chase rate
+## Fielding with someone who skids (Sonnet): slow to react, and starts braking
+## too late, so he runs past the ball.
+const SKID_REACTION := 0.35     # extra seconds before he goes
+const SKID_BRAKE := 0.45        # fraction of the stopping distance the CPU allows for
 const BAT_READ_ERR := 0.06      # metres of misjudgement on where the pitch is
+const BOW_READ_ERR := 0.35      # share of a pitch's sideways swing the batter takes for where it's going
 const BAT_CURSOR_ERR := 0.115   # metres of swing-reticle placement error
 const BAT_TIMING_ERR := 0.1   # seconds of swing timing error (moves with MatchController.SWING_WINDOW)
 var _cursor_err := Vector2.ZERO
@@ -81,6 +86,10 @@ func poll(m) -> InputFrame:
 		MatchController.Phase.PITCH_FLIGHT:
 			if batting and not _decided and m.pitch_t >= float(m.pitch.duration) * DECIDE_AT:
 				_decide(m)
+				var pw: Power = m.power_of(m.batter_char())
+				if pw and pw.cpu_uses_at_bat(m, _take, m.in_zone(m.pitch_heading()), rng):
+					_take = true
+					held |= InputFrame.RB
 			if batting:
 				var goal: Vector2 = m.pitch_crossing() + _cursor_err
 				f.stick = _steer(m.cursor, goal)
@@ -109,12 +118,15 @@ func poll(m) -> InputFrame:
 							held |= MatchController.THROW_BUTTONS[b]
 				else:
 					_throw_delay = rng.randf_range(0.15, 0.45)
-					if c != m.throw_receiver and m.play_time > _reaction:
+					if c != m.throw_receiver and m.play_time > _reaction + (SKID_REACTION if _skid_time(c) > 0.0 else 0.0):
 						var info: Array = m.intercept(c)
 						var t: Vector3 = info[1] + _route_err * clampf(float(info[0]) / 1.2, 0.0, 1.0)
 						var d := Vector2(t.x - c.position.x, -(t.z - c.position.z))
 						if d.length() > 0.3:
 							f.stick = d.normalized() * 0.95
+							var brake := 0.5 * c.last_speed * c.last_speed / c.run_speed() * _skid_time(c) * SKID_BRAKE
+							if d.length() < brake:
+								f.stick *= d.length() / brake
 						if _lays_out and not c.busy() and not m.ball_touched:
 							held |= _dive_or_jump(m, c, f)
 			elif batting:
@@ -157,6 +169,10 @@ func _on_phase(m) -> void:
 			# hold off until the pitch has been read (see _decide)
 			_decided = false
 			_take = true
+
+
+static func _skid_time(c: Fielder) -> float:
+	return c.power.skid_time() if c.power else 0.0
 
 
 ## A ball about to pass just out of reach: the button to press (0 = neither),
@@ -205,6 +221,7 @@ func _decide(m) -> void:
 	var t_rem: float = maxf(0.0, dur - m.pitch_t)
 	var heading := Vector2(m.aim.x + m.break_off.x + m.break_vel.x * t_rem, m.aim.y + m.break_off.y + m.break_vel.y * t_rem)
 	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
+	seen.x += float(m.pitch.get("bow", 0.0)) * BOW_READ_ERR
 	var looks_strike: bool = m.in_zone(seen)
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
