@@ -52,6 +52,8 @@ func rows() -> Array:
 	return [
 		{"id": "innings", "title": "Innings"},
 		{"id": "park", "title": "Park"},
+		{"id": "sound", "title": "Sound"},
+		{"id": "crowd", "title": "Crowd"},
 		{"id": "back", "title": "Back"},
 	]
 
@@ -62,12 +64,14 @@ func value_text(id: String) -> String:
 			return str(settings.innings)
 		"park":
 			return GameModes.PARK_NAMES[settings.park]
+		"sound", "crowd":
+			return "Off" if int(settings[id]) == 0 else str(settings[id])
 	return ""
 
 
 ## Whether left and right do anything on this row.
 func has_choices(id: String) -> bool:
-	return id == "innings" or (id == "park" and GameModes.PARKS.size() > 1)
+	return id in ["innings", "sound", "crowd"] or (id == "park" and GameModes.PARKS.size() > 1)
 
 
 func _physics_process(dt: float) -> void:
@@ -112,7 +116,7 @@ func _activate() -> void:
 		"back":
 			GameModes.save_settings(settings)
 			open_page("main")
-		"innings", "park":
+		"innings", "park", "sound", "crowd":
 			_change(row.id, 1)
 		_:
 			chosen.emit(row.id)
@@ -125,6 +129,9 @@ func _change(id: String, step: int) -> void:
 		"park":
 			var i := GameModes.PARKS.find(settings.park)
 			settings.park = GameModes.PARKS[wrapi(i + step, 0, GameModes.PARKS.size())]
+		"sound", "crowd":
+			settings[id] = wrapi(int(settings[id]) + step, 0, Sfx.FULL_VOLUME + 1)
+			Sfx.apply_volumes(settings)
 
 
 class View extends Control:

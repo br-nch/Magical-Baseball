@@ -39,6 +39,7 @@ func _ready() -> void:
 	PlayerInput.reseat()
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	settings = GameModes.load_settings()
+	Sfx.apply_volumes(settings)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -141,6 +142,7 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 			sources = [p_inputs[0], p_inputs[1]]
 	mode_now = mode
 	match_node = MatchController.new()
+	match_node.audible = mode != "attract"
 	match_node.log_events = opts.has("log")
 	match_node.pitch_cams_enabled = opts.has("pitchcam")  # shelved prototype of per-player views
 	var park: String = opts.get("stage", settings.park)

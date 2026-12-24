@@ -54,6 +54,7 @@ const TAG_RADIUS := 0.9
 const BASE_TOUCH := 1.1
 const THROW_MIN_DIST := 2.5   # closer to the base than this, the fielder runs instead of throwing
 const ON_BASE := 0.35
+const CARRY_EDGE := 0.25       # s a CPU fielder who is fast with the ball gives up to run it rather than throw
 const THROW_SPEED := 20.5
 const INFIELD_FLY_MIN_HANG := 2.2    # a pop-up, not a line drive
 const RUNNER_HIT_RADIUS := 0.45
@@ -63,16 +64,19 @@ const JUMP_BUTTON := InputFrame.RT
 ## Fielding: the face buttons sit like the diamond. B first, Y second, X third, A home.
 const THROW_BUTTONS := {1: InputFrame.B, 2: InputFrame.Y, 3: InputFrame.X, 4: InputFrame.A}
 const BATTER_X := 1.0
+const GROW_TIME := 0.8     # s a batter takes to swell to a new size
 const LEAD_OFF := 1.5
 const SLIDE_DIST := 2.6   # runners start a slide this far from the base
 
 var state := GameState.new()
 var teams: Array[TeamData] = []
+var clean_hit := true   # this ball in play is a hit if the batter gets on: no error, no force out
 var _powers := {}   # CharacterData -> Power (or null), kept for the whole game; see power_of
 var stage: Stage
 var inputs: Array[InputSource] = []
 var rng := RandomNumberGenerator.new()
 var log_events := false
+var audible := true   # off for the game behind the menu
 
 var phase: Phase = Phase.INTRO
 var phase_time := 0.0
@@ -99,6 +103,7 @@ const PITCH_PERFECT_AT := 0.6      # seconds of holding for the tightest ring
 const PITCH_PERFECT_WINDOW := 0.05
 const PITCH_FALLOFF := 0.4         # seconds off the sweet spot until it's no faster than a control pitch
 const PITCH_AUTO_RELEASE := 1.3
+const PITCH_READY_AT := 0.4         # seconds into PRE_PITCH before the pitcher may throw
 ## Swing charge works the same way: hold A and let go (that's the swing) when
 ## the ring closing on your swing ring is smallest. A tap is a slap swing.
 ## Contact vs power is decided by when A goes down: pressed after the pitch
@@ -134,7 +139,7 @@ const SWING_REACH := 0.21
 const SWING_WINDOW := 0.11        # seconds either side of perfect, before Contact and swing type
 const CALL_DELAY := 0.035         # the pitch is called this long after it reaches the plate...
 const CALL_DELAY_MAX := 0.06      # ...or up to this, while a late swing could still catch it
-const AIR_CARRY := 0.17          # extra exit speed for any ball in the air, so flies reach the deep grass
+const AIR_CARRY := 0.0           # extra exit speed for any ball in the air; only a big park needs it (0.17 at 78/91 m)
 const CARRY := 0.04              # more on top for a perfect one
 const SWEET_SPOT_FRAC := 0.2       # sweet spot radius as a fraction of the reach
 ## Bunting: hold B and the swing reticle goes away; the bat itself is the aim,
@@ -196,6 +201,7 @@ var tip_to := Vector3.ZERO
 var controlled: Fielder
 var holder: Fielder
 var pulled_by: Fielder   # a pull-catch fielder drawing the ball in this play
+var pull_wait: Array[Fielder] = []   # pull-catch fielders the ball was hit right next to: no pull until it has left their range
 var throw_target := -1
 var throw_receiver: Fielder
 var pending_throw := -1        # base the holder is winding up to throw to
@@ -244,6 +250,19 @@ func _ready() -> void:
 func _log(s: String) -> void:
 	if log_events:
 		print("[%s%d %d-%d %do] %s" % ["T" if state.top else "B", state.inning, state.score[0], state.score[1], state.outs, s])
+
+
+## Play a sound (see Sfx). `at` is where in the park it comes from, in this
+## node's own space like ball.position; leave it out for sounds that should be
+## as clear from any camera. Silent in the game behind the menu.
+func sound(name: StringName, volume_db := 0.0, pitch_scale := 1.0, at := Vector3.INF, bus := Sfx.SFX) -> void:
+	if audible:
+		Sfx.play(self, name, volume_db, pitch_scale, bus, to_global(at) if at.is_finite() else at)
+
+
+## Start a repeating sound; null in the game behind the menu.
+func sound_loop(name: StringName, volume_db := 0.0, bus := Sfx.SFX) -> AudioStreamPlayer:
+	return Sfx.loop(self, name, volume_db, bus) if audible else null
 
 
 # ---------------------------------------------------------------- helpers
@@ -436,7 +455,12 @@ func _disc(radius: float, c: Color) -> MeshInstance3D:
 
 
 func bunt_reach() -> float:
-	return BUNT_REACH * batter_char().bunt_mult() * float(bat_mood.contact)
+	return _bat_reach(BUNT_REACH * batter_char().bunt_mult() * float(bat_mood.contact))
+
+
+func _bat_reach(reach: float) -> float:
+	var pw := power_of(batter_char())
+	return pw.modify_bat_reach(reach) if pw else reach
 
 
 ## How far from the reticle's center the ball can be and still be hit,
@@ -445,7 +469,7 @@ func swing_reach() -> float:
 	var c := batter_char()
 	if bunting:
 		return bunt_reach()
-	var reach := SWING_REACH * c.contact_mult() * float(bat_mood.contact)
+	var reach := _bat_reach(SWING_REACH * c.contact_mult() * float(bat_mood.contact))
 	if swing_charged or charging:
 		reach *= 0.82
 	if star_armed:
@@ -510,6 +534,8 @@ func _spawn_runner(idx: int, base: int) -> Runner:
 	add_child(r)
 	var team := teams[bat_team()]
 	var pos := base_pos(base) if base > 0 else (batter_fig.position if batter_fig else Vector3(-BATTER_X, 0, 0))
+	if base == 0:   # a grown batter stands further off, but his run to first is the same
+		pos.x = clampf(pos.x, -BATTER_X, BATTER_X)
 	r.power = power_of(team.lineup[idx])
 	r.setup(team.lineup[idx], idx, base, team, pos)
 	runners.append(r)
@@ -647,16 +673,19 @@ func _setup_batter() -> void:
 	batter_fig = PlayerFigure.new()
 	add_child(batter_fig)
 	batter_fig.build(team.primary, team.secondary, c.skin_color, true, false, c.model_scale, c.model_id, c.bat_id)
+	var pw := power_of(c)
+	if pw:
+		pw.dress(batter_fig)
+		pw.on_batter_ready(self)
 	# switch hitters take the box opposite the pitcher's throwing arm
 	c.face_pitcher(teams[fld_team()].player_at("P"))
-	var z := c.strike_zone()
+	var z := c.strike_zone() * (pw.body_size() if pw else 1.0)
 	var grow := (z.y - z.x) * ZONE_HEIGHT_GROW * 0.5
 	z = Vector2(z.x - grow, z.y + grow)
 	zone_min = Vector2(-ZONE_HALF_W, z.x)
 	zone_max = Vector2(ZONE_HALF_W, z.y)
 	_rebuild_zone_marker()
 	var side := 1.0 if c.bats_left else -1.0
-	camera.frame_zone(z.x, z.y, side)
 	batter_fig.position = Vector3(BATTER_X * side, 0, 0.0)
 	batter_fig.face(Vector3(-side, 0, 0))
 	# lefties stand in the other box with a mirrored body so the swing faces the pitcher
@@ -664,8 +693,34 @@ func _setup_batter() -> void:
 		batter_fig.mirror()
 	batter_fig.play("bat_idle")
 	batter_anim = BatterAnimator.attach(batter_fig)
+	if pw:
+		batter_fig.position.x = side * _batter_stand(pw)
+	camera.frame_zone(z.x, z.y, side, absf(batter_fig.position.x))
 	contact_t = -1.0
 	ball_on_bat = false
+
+
+## How far from the middle of the plate the batter stands: a grown one backs
+## off so his swing still meets the ball over the plate.
+func _batter_stand(pw: Power) -> float:
+	if batter_anim == null:
+		return BATTER_X
+	return BATTER_X + batter_anim.plate_reach(pw.body_size(), pw.bat_stretch()) - batter_anim.plate_reach(1.0, 1.0)
+
+
+## A power made the batter bigger mid at-bat: show it happening. The strike
+## zone follows on the next pitch.
+func batter_grew() -> void:
+	var pw := power_of(batter_char())
+	batter_fig.swell(pw.body_size(), pw.bat_stretch(), GROW_TIME)
+	var tw := batter_fig.create_tween().set_parallel()
+	tw.tween_property(batter_fig, "body_shift", Vector3.ZERO, GROW_TIME * 0.5)
+	tw.tween_property(batter_fig, "position:x", signf(batter_fig.position.x) * _batter_stand(pw), GROW_TIME * 0.5)
+
+
+func _batter_takes_pitch() -> bool:
+	var pw := power_of(batter_char())
+	return pw != null and pw.takes_pitch()
 
 
 # ---------------------------------------------------------------- main loop
@@ -714,6 +769,11 @@ func _physics_process(dt: float) -> void:
 
 func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_batter_controls(dt, bat_in, false)
+	if phase != Phase.PRE_PITCH:
+		return   # the batter's power made him throw
+	var bat_pw := power_of(batter_char())
+	if bat_pw:
+		bat_pw.tick_at_bat(self)
 	# left/right walks the pitcher along the mound, up/down sets the height
 	# (slower while charging); up is always high
 	var mv := Vector2(fld_in.stick.x, -fld_in.stick.y) * MOUND_MOVE_SPEED * (0.5 if pitch_charging else 1.0) * dt
@@ -722,7 +782,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	_place_pitcher()
 	if fld_in.just(InputFrame.RB):
 		_use_power(pitcher().character)
-	if phase_time < 0.4:
+	if phase_time < PITCH_READY_AT:
 		return
 	# A and B charge the same way with the same ring, so the batter can't
 	# tell which is coming: tap = plain pitch (control / changeup), hold and
@@ -731,13 +791,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 		pitch_hold += dt
 		_update_charge_ring()
 		if fld_in.let_go(pitch_button) or not fld_in.is_held(pitch_button) or pitch_hold >= PITCH_AUTO_RELEASE:
-			pitch_charging = false
-			charge_ring.visible = false
-			var tap := pitch_hold < PITCH_TAP_MAX
-			if pitch_button == InputFrame.A:
-				_start_windup("control" if tap else "fastball", 0.0 if tap else pitch_quality(pitch_hold))
-			else:
-				_start_windup("changeup", 0.0 if tap else pitch_quality(pitch_hold))
+			_let_go_pitch()
 		return
 	var kind := ""
 	if fld_in.just(InputFrame.A) or fld_in.just(InputFrame.B):
@@ -752,6 +806,28 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
 	if kind != "":
 		_start_windup(kind)
+
+
+## Throws what's being charged, as far as it has got.
+func _let_go_pitch() -> void:
+	pitch_charging = false
+	charge_ring.visible = false
+	var tap := pitch_hold < PITCH_TAP_MAX
+	if pitch_button == InputFrame.A:
+		_start_windup("control" if tap else "fastball", 0.0 if tap else pitch_quality(pitch_hold))
+	else:
+		_start_windup("changeup", 0.0 if tap else pitch_quality(pitch_hold))
+
+
+## The pitcher throws right now, ready or not (Goose's honk).
+func force_pitch() -> void:
+	if phase != Phase.PRE_PITCH:
+		return
+	_log("forced to pitch")
+	if pitch_charging:
+		_let_go_pitch()
+	else:
+		_start_windup("control")
 
 
 func _place_pitcher() -> void:
@@ -782,6 +858,11 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 		cursor = cursor.clamp(Vector2(-BUNT_AIM_X, zone_min.y - BUNT_AIM_LOW), Vector2(BUNT_AIM_X, zone_max.y + BUNT_AIM_HIGH))
 	if bat_in.just(InputFrame.RB):
 		_use_power(batter_char())
+	if _batter_takes_pitch():
+		charging = false
+		charge_hold = 0.0
+		bunting = false
+		return
 	if not in_flight and bat_in.just(InputFrame.Y):
 		if star_armed:
 			star_armed = false
@@ -963,6 +1044,7 @@ func _update_charge_ring() -> void:
 
 
 func _start_windup(kind: String, quality := 0.0) -> void:
+	hud.sub_label.text = ""
 	var p := pitcher()
 	# a charged fastball tires the arm faster
 	var cost := 2 if kind == "fastball" and quality > 0.7 else 1
@@ -1030,6 +1112,7 @@ func _pitch_position(t: float) -> Vector3:
 	var p := pitch_start.lerp(target, s)
 	if s < 1.0:
 		p.y += float(pitch.arc) * 4.0 * s * (1.0 - s)
+		p.x += float(pitch.get("bow", 0.0)) * 4.0 * s * (1.0 - s)
 		if float(pitch.wobble_amp) > 0.0:
 			p.x += sin(s * TAU * float(pitch.wobble_freq)) * float(pitch.wobble_amp) * sin(PI * s)
 	# a pitch steered into the dirt skips off it instead of going through
@@ -1049,6 +1132,8 @@ func _tick_flight(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 	ball.position = _pitch_position(minf(pitch_t, dur + 0.12))
 	ball.spin_pitch(pitch.kind, break_vel, float(pitch.wobble_amp) > 0.0)
 	_drive_batter_anim()
+	if _batter_takes_pitch():
+		power_of(batter_char()).pull_pitch(self)
 	if not arrived and pitch_t >= dur:
 		arrived = true
 		var cross := pitch_crossing()
@@ -1064,7 +1149,15 @@ func _resolve_pitch() -> void:
 	var strike_zone := in_zone(pitch_heading())   # hopping up into the zone off the dirt is no strike
 	_log("PLATE x=%.2f y=%.2f zone=%s aim=%.2f,%.2f" % [b2.x, b2.y, "in" if strike_zone else "out", aim.x, aim.y])
 	var c := batter_char()
+	var pw := power_of(c)
+	var flipped := pw != null and pw.flips_call()
+	if pw:
+		pw.on_pitch_over()
 	var dist := cursor.distance_to(b2)
+	if _batter_takes_pitch():
+		power_of(c).on_pitch_taken(self)
+		_strike("ATE THE PITCH")
+		return
 	if swing_time < 0.0 and bunting:
 		if dist <= bunt_reach():
 			_contact_bunt(b2)
@@ -1090,12 +1183,16 @@ func _resolve_pitch() -> void:
 				batter_anim.missed()
 			_strike("SWING AND A MISS")
 		return
+	# a pitch in the dirt is marked down where it hit, not at the top of its hop
+	var mark := Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS)))
+	if flipped:
+		CallReview.start(self, strike_zone, mark)
+		return
 	if strike_zone:
 		_strike("STRIKE")
 	else:
 		_ball()
-	# a pitch in the dirt is marked down where it hit, not at the top of its hop
-	_show_call(Vector2(b2.x, minf(b2.y, maxf(pitch_heading().y, Ball.RADIUS))), strike_zone)
+	_show_call(mark, strike_zone)
 
 
 ## After a taken pitch the zone comes back with a dot where the ball crossed
@@ -1128,9 +1225,8 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 	# (and still has the power swing's smaller reach and window)
 	speed *= lerpf(c.slap_power_mult(), c.charge_power_mult() * 1.12, swing_power) if swing_charged else c.slap_power_mult()
 	speed *= float(bat_mood.power)
-	# carry: anything in the air jumps off the bat more (well-struck a bit more
-	# again), so fly balls reach the deep grass of the big park and the
-	# outfielders can play back (grounders are untouched)
+	# carry: well-struck balls in the air jump off the bat a bit more, and
+	# AIR_CARRY adds to all of them in a big park (grounders are untouched)
 	speed *= 1.0 + (AIR_CARRY + CARRY * q) * smoothstep(10.0, 24.0, launch)
 	var hit := {"speed": speed, "launch": launch, "spray": spray, "quality": q}
 	if star:
@@ -1252,6 +1348,7 @@ func _strike(reason: String) -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (%s)" % reason)
+		_tell_pitcher_strikeout()
 		_batter_done()
 	else:
 		hud.flash("STRIKE", Color(1, 0.6, 0.4), 0.9)
@@ -1280,6 +1377,9 @@ func _ball() -> void:
 
 
 func _batter_done() -> void:
+	var pw := power_of(batter_char())
+	if pw:
+		pw.on_at_bat_over(self)
 	state.advance_batter(teams[bat_team()].lineup.size())
 	state.reset_count()
 
@@ -1291,6 +1391,22 @@ func _pause_result(wait: float, keep_ball := false) -> void:
 	_set_phase(Phase.PITCH_RESULT)
 
 
+func _tell_pitcher_strikeout() -> void:
+	var pw := power_of(pitcher().character)
+	if pw:
+		pw.on_strikeout(pitcher(), self)
+
+
+## The batter reached base on a ball in play.
+func _tell_pitcher_hit() -> void:
+	if not clean_hit:
+		return
+	_log("hit off " + pitcher().character.display_name)
+	var pw := power_of(pitcher().character)
+	if pw:
+		pw.on_hit_allowed(pitcher(), self)
+
+
 func _score_runs(n: int) -> void:
 	state.score[bat_team()] += n
 	_update_scoreboard()
@@ -1299,7 +1415,7 @@ func _score_runs(n: int) -> void:
 func _use_power(c: CharacterData) -> void:
 	var pw := power_of(c)
 	if pw and pw.is_active_power():
-		if pw.activate(self):
+		if pw.activate(self) and not pw.is_secret():
 			hud.flash(pw.display_name() + "!", Color(0.9, 0.6, 1.0), 1.0)
 	else:
 		hud.flash("%s has no power yet" % c.display_name, Color(0.8, 0.8, 0.8), 0.8)
@@ -1311,12 +1427,17 @@ func _begin_play() -> void:
 	_set_phase(Phase.IN_PLAY)
 	_show_markers(false)
 	fly_out = false
+	clean_hit = true
 	throw_bases.clear()
 	hold_go = false
 	run_to_base = -1
 	fair_locked = false
 	ball_touched = false
 	pulled_by = null
+	pull_wait.clear()
+	for f in fielders:
+		if _in_pull_range(f):
+			pull_wait.append(f)
 	ball.allow_exit = true
 	runs_this_play = 0
 	idle_time = 0.0
@@ -1333,6 +1454,8 @@ func _begin_play() -> void:
 	br.is_batter = true
 	br.forced = true
 	br.heading = 1
+	if br.power:
+		br.power.on_batter_runs(br, self)
 	var chain := true
 	for b in [1, 2, 3]:
 		var r := _runner_starting_at(b)
@@ -1418,6 +1541,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				_foul_ball()
 				return
 	elif holder:
+		holder.carry_time += dt
 		ball.position = holder.hand_pos()
 	# 2. fielders
 	_refresh_path()
@@ -1672,6 +1796,7 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 		return true
 	# the ball squirts off the glove; it can't be a fly out any more
 	ball_touched = true
+	clean_hit = false
 	var away := Vector3(ball.vel.x, 0, ball.vel.z) * -0.15
 	ball.vel = away + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.5, 3.0), rng.randf_range(-2.0, 2.0))
 	f.no_catch_time = 0.45
@@ -1681,16 +1806,18 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 
 
 ## Pull catches (CharacterData.pull_catch_range): a ball passing near him is
-## drawn into his hand instead of needing to reach the glove radius.
+## drawn into his hand instead of needing to reach the glove radius. It has to
+## come to him: a catcher doesn't pull in a hit on its way off the bat.
 func _pull_toward(f: Fielder, reach: float) -> bool:
-	var range := f.character.pull_catch_range
-	if range <= 0.0:
+	if not _in_pull_range(f):
+		pull_wait.erase(f)
 		return false
-	if ball_touched and throw_receiver != f:
+	if ball_touched:
+		if throw_receiver != f:
+			return false
+	elif f in pull_wait:
 		return false
-	var d := _flat_dist(ball.position, f.position)
-	# reaches up for flies as well as out for grounders
-	if d < reach or d > range or ball.position.y - f.position.y > f.character.catch_height(CATCH_HEIGHT) + range * 0.6:
+	if _flat_dist(ball.position, f.position) < reach:
 		return false
 	if pulled_by != f:
 		pulled_by = f
@@ -1699,6 +1826,13 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
 	return true
+
+
+func _in_pull_range(f: Fielder) -> bool:
+	var range := f.character.pull_catch_range
+	# reaches up for flies as well as out for grounders
+	return range > 0.0 and _flat_dist(ball.position, f.position) <= range \
+			and ball.position.y - f.position.y <= f.character.catch_height(CATCH_HEIGHT) + range * 0.6
 
 
 func _on_catch(f: Fielder) -> void:
@@ -1716,6 +1850,7 @@ func _on_catch(f: Fielder) -> void:
 	run_to_base = -1
 	transfer_time = 0.3 if ball.has_bounced else 0.4  # glove-to-hand before a throw
 	transfer_time = maxf(transfer_time, f.recover_left())   # after a dive he has to get up first
+	f.carry_time = -transfer_time
 	f.anim.on_catch(ball.position, transfer_time, f.last_speed > 2.0)
 	pulled_by = null
 	if f.power:
@@ -1800,6 +1935,8 @@ func _runner_hit(hit_r: Runner) -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if not r.live() else "SAFE", 0 if not r.live() else 1])
+			if r.live():
+				_tell_pitcher_hit()
 	_batter_done()
 	_finish_play(1.6)
 
@@ -1851,6 +1988,8 @@ func _ball_out_of_play() -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", mini(throw_bases.get(r, r.base_from) + 2, 4)])
+			if throw_bases.get(r, r.base_from) >= 1:
+				_tell_pitcher_hit()
 	_batter_done()
 	hud.flash("BALL OUT OF PLAY", Color(1, 0.9, 0.5), 1.6)
 	hud.sub_label.text = "Two bases for every runner"
@@ -1898,13 +2037,34 @@ func out_margin(r: Runner) -> float:
 	var bp := base_pos(b)
 	var runner_t := _flat_dist(r.position, bp) / maxf(r.current_speed(), 0.1)
 	var carry := maxf(0.0, _flat_dist(holder.position, bp) - BASE_TOUCH)
-	var ball_t := carry / holder.run_speed()
+	var run_t := _carry_time_to(b)
+	var ball_t := run_t
 	if carry > THROW_MIN_DIST - BASE_TOUCH and not _should_run_it(b):
 		var cover := _cover_man(b, holder)
 		var flight := _flat_dist(holder.position, bp) / _throw_speed(holder, cover)
 		var cover_t := maxf(0.0, _flat_dist(cover.position, bp) - BASE_TOUCH) / cover.run_speed()
 		ball_t = maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t)
+		if holder.carry_speed() > holder.speed:
+			ball_t = minf(ball_t, run_t)
 	return runner_t - ball_t
+
+
+## Seconds the ball holder needs to run the ball to base b himself.
+func _carry_time_to(b: int) -> float:
+	var d := maxf(0.0, _flat_dist(holder.position, base_pos(b)) - BASE_TOUCH)
+	return d / holder.run_speed() if holder.carry_speed() <= holder.speed else maxf(transfer_time, 0.0) + d / holder.carry_speed()
+
+
+## Should the CPU run it to base b instead of throwing? Only for someone faster
+## with the ball than without (Sterling): when he's about as quick as his own
+## throw, which can also miss.
+func better_to_carry(b: int) -> bool:
+	if holder == null or holder.carry_speed() <= holder.speed:
+		return false
+	var cover := _cover_man(b, holder)
+	var flight := _flat_dist(holder.position, base_pos(b)) / _throw_speed(holder, cover)
+	var cover_t := maxf(0.0, _flat_dist(cover.position, base_pos(b)) - BASE_TOUCH) / cover.run_speed()
+	return _carry_time_to(b) < maxf(maxf(transfer_time, FielderAnim.THROW_WIND) + flight, cover_t) + CARRY_EDGE
 
 
 ## Where the CPU sends the ball: the furthest-along runner it can still get,
@@ -1938,7 +2098,7 @@ func _cover_man(b: int, skip: Fielder = null) -> Fielder:
 	for f in fielders:
 		if f == skip:
 			continue
-		var t := maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.run_speed()
+		var t := _carry_time_to(b) if f == holder else maxf(0.0, _flat_dist(f.position, bp) - BASE_TOUCH) / f.run_speed()
 		if t < best_t:
 			best_t = t
 			best = f
@@ -2003,6 +2163,8 @@ func _launch_throw(b: int) -> void:
 	if rng.randf() < holder.character.error_chance(long_throw * 0.7) * 0.6 * float(mood.error):
 		miss = rng.randf_range(2.5, 4.5)
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
+		if b == 1:
+			clean_hit = false
 	var miss_dir := rng.randf() * TAU
 	to += Vector3(cos(miss_dir) * miss, rng.randf_range(-0.3, 0.6) * minf(miss, 1.0), sin(miss_dir) * miss)
 	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
@@ -2049,7 +2211,7 @@ func _move_runner(r: Runner, dt: float) -> void:
 		r.figure.face(to)
 		if r.heading >= 2 and r.heading != r.base_from and to.length() < SLIDE_DIST and _close_play_at(r.heading):
 			r.figure.slide()
-		r.figure.locomotion(spd, "idle", "sprint")
+		r.figure.locomotion(spd, "idle", r.run_clip())
 
 
 ## Is the ball coming to (or already near) base b? Runners slide into close plays.
@@ -2068,6 +2230,7 @@ func _check_outs() -> void:
 			if not r.live():
 				continue
 			if r.forced and r.start_base + 1 == b and r.base_from < b:
+				holder.anim.serve()
 				_make_out(r, "FORCE OUT!", true)
 				if phase != Phase.IN_PLAY:
 					return
@@ -2091,6 +2254,8 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 	r.out = true
 	r.visible = false
 	state.outs += 1
+	if by_force:
+		clean_hit = false
 	for o in runners:
 		if o != r and o.start_base > r.start_base:
 			o.forced = false
@@ -2109,6 +2274,8 @@ func _end_play(nullify_runs: bool) -> void:
 	for r in runners:
 		if r.is_batter:
 			_log("AB_RESULT %s base=%d" % ["OUT" if r.out else "SAFE", r.base_from])
+			if r.base_from >= 1:
+				_tell_pitcher_hit()
 	if nullify_runs and runs_this_play > 0:
 		_score_runs(-runs_this_play)
 		_log("runs wiped by third-out force")
@@ -2149,7 +2316,9 @@ func _home_run() -> void:
 			r.visible = false
 	last_play_hr = true
 	var bonus := stage.home_run_bonus(ball)
-	runs += bonus
+	var pw := power_of(batter_char())
+	var extra := pw.home_run_bonus(self) if pw else 0
+	runs += bonus + extra
 	_score_runs(runs)
 	state.bases = [-1, -1, -1]
 	_batter_done()
@@ -2160,8 +2329,12 @@ func _home_run() -> void:
 	else:
 		hud.flash("HOME RUN!!", Color(1, 0.85, 0.15), 3.0)
 		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
+	if extra > 0:
+		hud.sub_label.text = "%d runs (+%d %s)" % [runs, bonus + extra, pw.display_name().to_lower()]
 	_log("HOME RUN, %d runs" % runs)
 	_log("AB_RESULT HR base=4")
+	clean_hit = true   # over the fence is a hit whatever a glove did to it
+	_tell_pitcher_hit()
 	_finish_play(3.0)
 
 
@@ -2183,6 +2356,7 @@ func _ground_rule_double() -> void:
 	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
 	_log("ground rule double")
 	_log("AB_RESULT SAFE base=2")
+	_tell_pitcher_hit()
 	_finish_play(2.0)
 
 
@@ -2201,6 +2375,7 @@ func _foul_ball() -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (foul bunt)")
+		_tell_pitcher_strikeout()
 		_batter_done()
 		_pause_result(1.4)
 		return
@@ -2323,7 +2498,7 @@ func _update_visuals() -> void:
 	var reach := swing_reach() if phase != Phase.INTRO else SWING_REACH
 	cursor_ring.scale = Vector3.ONE * reach
 	# no circle on a bunt; the first tick of a pitch waits to see if B is still held
-	cursor_ring.visible = _reticle_on and not bunting and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
+	cursor_ring.visible = _reticle_on and not bunting and not _batter_takes_pitch() and not (phase == Phase.PRE_PITCH and phase_time <= 0.0)
 	_update_swing_charge_ring(holding and phase in [Phase.PRE_PITCH, Phase.WINDUP, Phase.PITCH_FLIGHT], reach)
 	aim_ring.position = Vector3(aim.x, aim.y, 0.0)
 	if phase == Phase.IN_PLAY:

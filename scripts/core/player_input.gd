@@ -65,6 +65,11 @@ func describe() -> String:
 	return "Keyboard"
 
 
+func nudge() -> void:
+	if joypad_id() >= 0:
+		Input.start_joy_vibration(joypad_id(), 0.4, 0.0, 0.15)
+
+
 func poll(_match) -> InputFrame:
 	var f := InputFrame.new()
 	var held := 0

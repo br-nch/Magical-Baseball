@@ -6,7 +6,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, where the sides draft their teams. Options has innings and park, saved between sessions.
+- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, where the sides draft their teams. Options has innings, park and volume, saved between sessions.
 - How to Play: every button for batting, pitching, fielding and running, read from `Hud.CONTROLS`. **A** starts a practice game against the CPU, **B** goes back.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
@@ -20,7 +20,7 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | B | hold to bunt | tap: changeup. Hold: the same shrinking ring as A; let go when it's smallest for a slower changeup that fades more (the batter can't tell A from B by the ring) | throw to first | all runners back |
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
-| RB | power (hook only for now) | power | power | |
+| RB | power (if the character has one; Grok's works before the throw) | power | power | |
 | LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
@@ -59,7 +59,8 @@ Every character is one file in `data/characters/<id>.tres` (open it in the Godot
   - Arm: Arm (throw speed)
   - Pitching: Velocity (every pitch, the fastball most), Control (how much a pitch bends in flight), Stamina. These three also show as their own stars on the select screen's pitching page. Changeup is a hidden pitch quirk players discover.
 - Profile (the select screen's info page): bats Right / Left / Switch (switch hitters take the side opposite the pitcher's arm), throws, hit height (ground ball / line drive / fly ball), hit direction (pull / straightaway / opposite field) and spread (tight / normal / spray).
-- Abilities: star swing, special pitch and `powers` (a list, only the first is used so far; see `AbilityDB`). A power is a script extending `Power` (`scripts/abilities/power.gd`, which lists every hook: batting, pitching, running, fielding). The match keeps one per character for the whole game (`MatchController.power_of`), so a power can remember things in plain variables.
+- Abilities: star swing, special pitch and `powers` (a list, only the first is used so far; see `AbilityDB`). A power is a script extending `Power` (`scripts/abilities/power.gd`, which lists every hook: batting, pitching, running, fielding). The match keeps one per character for the whole game (`MatchController.power_of`), so a power can remember things in plain variables. Pierrot's (`scripts/abilities/heartbreak.gd`) shows on his body through `scripts/gameplay/sad_mood.gd`.
+  - Home Run's donut (`scripts/abilities/donut.gd`): RB before the pitch and he eats a donut (no star). For the rest of that at-bat a homer scores one extra run, but on any other hit he strolls to first at about half speed; from first on he runs normally. The frosting on his face shows it's on. If the pitcher starts his windup mid-donut he bolts the rest, so eating never delays the game. Animation: `scripts/gameplay/donut_snack.gd` on top of the `eat_donut` and `stroll` clips in `motion_clips.gd`; rules checked by `tests/donut_power_test.gd`.
 
 Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
 
@@ -67,9 +68,15 @@ Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Sp
 
 Grok, the robot, has a ball launcher for a right forearm and one real hand. Her file sets `barehanded` (no glove: the left hand catches) and her model hangs `bat_socket` off the left hand, so she swings one-handed. One-handed batters bat from the side of that hand, so she and Wilbur are lefties. The launcher is one rigid barrel from the elbow, and `ModelDB.LAUNCHER_REACH` puts a held ball in its mouth, straight on from the elbow through the wrist (`PlayerFigure.hold_world()`), so throws and pitches leave from there. `MotionClips.for_model()` swaps in her own pitching-machine deliveries (feed the hopper, level the barrel, fire, recoil) and a one-handed bunt.
 
+Grok's power, **Overturned call** (`scripts/abilities/overturned_call.gd`): RB while batting, any time before the ball leaves the pitcher's hand, on as many pitches as she likes. If she takes that pitch the call is turned round: a strike counts as a ball, but a ball counts as a strike. Swinging or bunting wastes it for that pitch. It's secret (`Power.is_secret()`): nothing shows on screen, only the batter's own controller buzzes. Instead of the call, `CallReview` (`scripts/gameplay/call_review.gd`) cuts to her while somebody asks "grok is this true?" (`scripts/ui/fact_check_card.gd`, and `GrokScreen` for her face). The CPU uses it now and then, more often with three balls or two strikes. `tests/overturned_call_test.gd` checks the rules.
+
 **Relationships** are pairs of character ids in `data/relationships.json`, under `friends` or `enemies` (list a pair once, it goes both ways; anyone unlisted is neutral). A friend on base makes the batter better (bigger swing ring and timing window, harder hits), an enemy on base makes them worse, and an enemy on the mound is a bonus of its own. Runners count as one mood: whichever kind there are more of. In the field, throws to a friend are faster and straighter, throws to an enemy slower and wilder. The numbers are the tables at the top of `scripts/data/relationships.gd`; `--log` prints the batter's mood. `tests/relationship_test.gd` checks the file and the effects.
 
-The roster is exactly eighteen, two teams of nine, so a full draft uses everybody. Goose, Sterling and Blobber play with ordinary stats for now: Sterling's platter run and Blobber's eating and growing aren't built yet. Blobber's bat is part of his model (`ModelDB.BODY_BATS`), so he never holds or tosses one.
+The roster is exactly eighteen, two teams of nine, so a full draft uses everybody. Goose can honk at bat (`HonkPower`, RB): once the pitcher has had three seconds to throw, a honk makes him throw at once, whatever he was charging as far as it had got, or a plain control pitch if he wasn't. Sterling runs three times as fast once the ball is on his platter (`PlatterRun`), but has one of the worst arms in the game.
+
+Blobber eats pitches (`PitchEater`): RB at bat, before the pitch (press again to change his mind) or while it is in the air, and he swallows it wherever it goes. It always counts as a strike, so with two strikes he is out, but he grows each time and stays that size all game, at the plate, on the bases and in the field. His strike zone grows with him and his bat grows faster. Bigger also means he covers a bit more in the field; his running speed never changes. The numbers are at the top of `scripts/abilities/pitch_eater.gd`. The balls he has eaten float in his belly. His bat is part of his model (`ModelDB.BODY_BATS`), so he never holds or tosses one.
+
+Sonnet's power is Ridiculous Speed (`scripts/abilities/ridiculous_speed.gd`): 2.5 times the speed any stat allows, first base in about a second. The bases are all upside. In the field Sonnet runs like on ice: the stick only pushes, so getting going, stopping and turning take room, and dives and jumps carry the momentum along. `BOOST` and `SKID_TIME` at the top of the file set how fast and how slippery. The CPU is late off the mark with Sonnet and brakes too late (`SKID_REACTION`, `SKID_BRAKE` in `bot_input.gd`), so it runs past balls. `tests/sonnet_speed_test.gd` checks it.
 
 **Character select** (Versus CPU and Two Players): the grid is two rows (nine columns, more with smaller tiles past eighteen characters); each side picks nine, and a picked character is gone for the other side. Stick moves, A picks, B undoes (or goes back), Y shows pitching stars, X shows more info (hit profile, friends, enemies, and abilities: star swing, special pitch, powers), START fills the rest at random. Pick order is the starting batting order. Once both sides have nine, the **lineups** screen opens: each team on a drawn diamond with the batting order beside it, with positions dealt at random (START right away plays that). Stick jumps between players on the field and rows of the order; A picks one up, A on another swaps them (on the field: positions, on the order: batting slots). Y re-deals the positions at random, START is ready (B to change). The screen deliberately shows no "best position" hints; anyone can play anywhere and pitchers bat (no DH). There is no automatic optimal placement. The CPU's manager (`RosterFactory.cpu_positions`) keeps the best of three random deals: a bit better than random, nowhere near optimal.
 
@@ -82,6 +89,16 @@ The strike zone box only shows before the pitch: it disappears the moment the pi
 Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to the hollow under the kneecap, 17 inches wide), measured per body model by the art pipeline in `assets/models/strike_zones.json`. The zone is as wide as the plate on the field (0.6 m, scaled up like the ball), not the real 17 inches, and its height is the rulebook height stretched by a quarter. For batters with a raised zone (Stilts, the Entity, Butterfingers, Barge) an unaimed pitch only follows the zone about two thirds of the way up (`RAISED_ZONE_FOLLOW`), so the pitcher has to aim up; full stick up always reaches the top of the zone. The batting camera is a catcher cam: low, from about where the catcher's eyes are, so the zone faces it nearly square on (the catcher is hidden in that view only), nudged to the batter's side of the plate, and re-frames for each batter; it cuts to the field the moment the ball is hit. While a pitch is in the air the ball gets a dark rim so it reads against the field. Games that skip character select (the practice game, `--p2cpu`, `--2p`, `--bots`) deal both teams at random from the same eighteen.
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
+
+## Sound
+
+Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav`, or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
+
+- In a match: `sound(&"powers/honk", volume_db, pitch, at, bus)` on `MatchController` (all but the name optional; `at` is a spot in the park, leave it out for a sound that is equally clear from every camera), and `sound_loop(name, volume_db, bus)` for one that repeats. Both keep quiet in the game behind the menu, pause with the game and stop when it ends.
+- In menus: `Sfx.ui(name)`.
+- Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
+- The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
+- `tests/sound_test.gd` checks the setup.
 
 ## Layout
 
@@ -104,7 +121,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `scripts/gameplay/pose_mirror.gd` - left-handed batters play the right-handed clips mirrored at the bone level; the model itself is never flipped, so lettering and faces read the right way round. One-handed batters (Grok, Wilbur) keep the bat in the same hand instead of trading arms (`tests/one_hand_test.gd`).
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).
 
-World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 48 m (lines) to 58 m (center).
+World space: 1 unit = 1 m, home plate at the origin, center field toward -Z, first base on +X. Base paths 20 m, mound 13.5 m, fences 40 m (left line), 50 m (right line) and 58 m (center).
 
 ## Online plan
 

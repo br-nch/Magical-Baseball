@@ -29,7 +29,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 
 
 static func default_settings() -> Dictionary:
-	return {"innings": 3, "park": "sandlot"}
+	return {"innings": 3, "park": "sandlot", "sound": 8, "crowd": 8}
 
 
 static func load_settings() -> Dictionary:

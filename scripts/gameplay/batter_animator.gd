@@ -134,7 +134,7 @@ func _calibrate() -> void:
 		var xz := box.get_center()
 		_sweet_local = fig.bat_node.transform * Vector3(xz.x, lerpf(lo, hi, SWEET_FRAC), xz.z)
 		_tip_local = fig.bat_node.transform * Vector3(xz.x, hi, xz.z)
-	var club := ModelDB.body_bat_length(fig.model_id)
+	var club := ModelDB.body_bat_length(fig.model_id) * fig.bat_stretch()
 	if club > 0.0:   # the bat is part of the body, so there is no mesh to measure
 		_sweet_local = Vector3(0, club * SWEET_FRAC, 0)
 		_tip_local = Vector3(0, club, 0)
@@ -182,6 +182,16 @@ func _measure() -> Dictionary:
 			"pivot": sk.get_bone_global_pose(_spine).origin}
 
 
+## Metres from his feet to the sweet spot at contact, along the ground toward
+## the plate, if his body were `size` and a bat that's part of it `club` longer.
+func plate_reach(size: float, club: float) -> float:
+	var sweet: Vector3 = _swing_ref.sweet
+	var own := ModelDB.body_bat_length(fig.model_id)
+	if own > 0.0:
+		sweet = (_swing_ref.hands as Vector3) + (_swing_ref.basis as Basis).y * own * club * SWEET_FRAC
+	return sweet.dot(_fwd) * fig.model.scale.x / fig.body_size() * size
+
+
 func _use_ref(r: Dictionary) -> void:
 	_hands = r.hands
 	_bat_basis = r.basis
@@ -208,6 +218,13 @@ func _start_blend() -> void:
 	_blend_t = 0.0
 
 
+## Called into action partway through a clip of his own (Home Run's donut):
+## ease out of it instead of jumping.
+func _leave_other_clip() -> void:
+	if mode == Mode.STANCE and fig.current != "bat_idle":
+		_start_blend()
+
+
 ## Batting stance, idling. A light lean toward the reticle reads as "tracking".
 func stance() -> void:
 	mode = Mode.STANCE
@@ -225,6 +242,7 @@ func stance() -> void:
 func start_charge() -> void:
 	if mode == Mode.SWING:
 		return
+	_leave_other_clip()
 	mode = Mode.CHARGE
 	fig.current = "swing"
 	fig.anim.speed_scale = 1.0
@@ -278,6 +296,7 @@ func swing(time_to_contact: float, kind: String, power := 0.0) -> void:
 		_tt = maxf(time_to_contact, 0.03)
 		return
 	_use_ref(_swing_ref)
+	_leave_other_clip()
 	_coil0 = charge if mode == Mode.CHARGE else 0.0
 	var from_bunt := mode == Mode.BUNT
 	mode = Mode.SWING
