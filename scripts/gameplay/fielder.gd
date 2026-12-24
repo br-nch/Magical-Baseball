@@ -44,6 +44,8 @@ func setup(c: CharacterData, pos: String, spot: Vector3, team: TeamData) -> void
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, c.fields_with_bat, not (c.fields_with_bat or c.barehanded), c.model_scale, c.model_id, c.bat_id)
+	if power:
+		power.dress(figure)
 	if c.never_seen_moving:
 		gimmick = NeverSeenMoving.new(self, figure)
 		add_child(gimmick)
@@ -63,6 +65,7 @@ func reset_position() -> void:
 	dive_t = -1.0
 	jump_t = -1.0
 	air = 0.0
+	last_speed = 0.0
 	if power:
 		power.on_fielder_reset(self)
 	if anim:
@@ -105,6 +108,7 @@ func dive(dir: Vector3) -> void:
 		return
 	dir.y = 0.0
 	dive_dir = dir.normalized() if dir.length() > 0.1 else figure.global_transform.basis.z.normalized()
+	dive_move.launch(self)
 	dive_t = 0.0
 	anim.start_dive(dive_dir)
 
@@ -114,6 +118,8 @@ func jump(dir: Vector3) -> void:
 		return
 	dir.y = 0.0
 	jump_vel = dir.limit_length(1.0) * speed_toward(dir) * 0.7
+	if power:
+		jump_vel = power.steer(jump_vel, self, 1.0 / 60.0)
 	jump_t = 0.0
 	figure.locomotion(0.0)
 

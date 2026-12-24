@@ -155,6 +155,13 @@ func _rules() -> void:
 		_tick()
 	_check("a runner close behind isn't sent past him", _runner(0).live() and _runner(1).live())
 
+	_play([1], {1: [1, 2, 0.7], 0: [0, 1, 0.9]})
+	_runner(0).speed = 25.0   # as quick as Sonnet, and well back
+	_tick(InputFrame.RB)
+	for i in 50:
+		_tick()
+	_check("nor is a very fast one from further back", _runner(0).live() and _runner(1).live())
+
 	# every spot a runner can be caught at: he never lands on a bag
 	m.hud.visible = false   # no need to film each one
 	var worst := INF

@@ -10,6 +10,7 @@ var _look := Vector3(0, 1, -15)
 var zone_center := 0.53
 var zone_height := 0.5
 var _cut := false
+var batter_stand := 1.0    # how far from the middle of the plate he stands: grown batters are further off
 var batter_side := -1.0   # x side of the plate the batter stands on (-1 righty, +1 lefty)
 
 ## Catcher-cam batting view: from about where the catcher's eyes are, a little
@@ -20,6 +21,9 @@ const CAM_BACK := 3.4
 const CAM_EYE := 0.4
 const CAM_SLOT := 0.2
 const CAM_FOV := 46.0
+## A huge batter stands far off the plate: back up this much per metre so at
+## least half of him stays in the picture.
+const CAM_FIT := 1.4
 ## The catcher is drawn on this layer and left out of the batting view only.
 const LAYER_CATCHER := 8
 var mound_dist := 13.5     # from the stage: the pitcher and overview shots scale with the field
@@ -33,7 +37,8 @@ func _ready() -> void:
 
 
 ## Re-aim the batting camera for this batter's strike zone (feet-relative metres).
-func frame_zone(bottom: float, top: float, side := -1.0) -> void:
+func frame_zone(bottom: float, top: float, side := -1.0, stand := 1.0) -> void:
+	batter_stand = stand
 	zone_center = (bottom + top) * 0.5
 	zone_height = top - bottom
 	batter_side = side
@@ -60,7 +65,7 @@ func _process(dt: float) -> void:
 	var want_fov := 58.0
 	match mode:
 		Mode.PITCH:
-			want_pos = Vector3(batter_side * CAM_SLOT, zone_center + CAM_EYE + maxf(0.0, zone_height - 0.5) * 0.3, CAM_BACK + maxf(0.0, zone_center - 0.55) * 0.8)
+			want_pos = Vector3(batter_side * CAM_SLOT, zone_center + CAM_EYE + maxf(0.0, zone_height - 0.5) * 0.3, maxf(CAM_BACK + maxf(0.0, zone_center - 0.55) * 0.8, batter_stand * CAM_FIT))
 			var look_z := mound_dist * 0.89
 			want_look = Vector3(batter_side * CAM_SLOT * 0.3, zone_center + 0.1, -look_z)   # nearly level: zone just below the middle, pitcher above
 			want_fov = CAM_FOV

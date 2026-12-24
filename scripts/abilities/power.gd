@@ -27,7 +27,73 @@ func activate(_match) -> bool:
 	return false
 
 
+## How likely the CPU is to press the power button before this pitch (0..1).
+func cpu_chance(_match) -> float:
+	return 0.0
+
+
+## A new body for him was just built (batting, fielding or running): make it
+## look the part.
+func dress(_fig: PlayerFigure) -> void:
+	pass
+
+
 # ---- batting and pitching
+
+## He's in the box, waiting for the next pitch.
+func on_batter_ready(_match) -> void:
+	pass
+
+
+## He put it in play and is on his way: r is him as a runner.
+func on_batter_runs(_r: Runner, _match) -> void:
+	pass
+
+
+## His at-bat is finished, however it went (after any runs are counted).
+func on_at_bat_over(_match) -> void:
+	pass
+
+
+## Extra runs when he hits a home run.
+func home_run_bonus(_match) -> int:
+	return 0
+
+
+## How big he is next to his normal self. His strike zone follows.
+func body_size() -> float:
+	return 1.0
+
+
+## Extra length of a bat that is part of his body, on top of body_size().
+func bat_stretch() -> float:
+	return 1.0
+
+
+## How far from the aim the bat still makes contact (swings and bunts).
+func modify_bat_reach(reach: float) -> float:
+	return reach
+
+
+## True while he means to deal with this pitch himself: no swing, no bunt. Then
+## pull_pitch() runs every tick after the ball has moved, and on_pitch_taken()
+## when it arrives. It counts as a strike.
+func takes_pitch() -> bool:
+	return false
+
+
+func pull_pitch(_match) -> void:
+	pass
+
+
+func on_pitch_taken(_match) -> void:
+	pass
+
+
+## The CPU at bat has read the pitch: should it press RB now?
+func cpu_uses_at_bat(_match, _would_take: bool, _looks_strike: bool, _rng: RandomNumberGenerator) -> bool:
+	return false
+
 
 ## Every tick he's at bat while the pitcher still has the ball.
 func tick_at_bat(_match) -> void:
@@ -38,7 +104,20 @@ func modify_hit(_hit: Dictionary) -> void:
 	pass
 
 
+## `pitch` is one from PitchTypes.make. It can also be given a `bow`: metres
+## it swings out sideways mid-flight before coming back to where it was going.
 func modify_pitch(_pitch: Dictionary) -> void:
+	pass
+
+
+## He was pitching and the batter got a hit off him: no error, nobody forced
+## out instead. Called once the play is over.
+func on_hit_allowed(_pitcher: Fielder, _match) -> void:
+	pass
+
+
+## He was pitching and struck the batter out.
+func on_strikeout(_pitcher: Fielder, _match) -> void:
 	pass
 
 
@@ -46,6 +125,11 @@ func modify_pitch(_pitch: Dictionary) -> void:
 
 func modify_run_speed(speed: float, _runner: Runner) -> float:
 	return speed
+
+
+## The clip his body plays while he runs.
+func run_clip(_runner: Runner) -> String:
+	return "sprint"
 
 
 # ---- fielding
@@ -70,6 +154,12 @@ func carry_speed(f: Fielder) -> float:
 ## tick, and what's returned is how he really moves (skidding, wide turns...).
 func steer(want: Vector3, _f: Fielder, _dt: float) -> Vector3:
 	return want
+
+
+## Seconds he takes to reach full speed, or to stop from it, when steer() makes
+## him skid (0 = he doesn't). The CPU handles skidders worse than the rest.
+func skid_time() -> float:
+	return 0.0
 
 
 ## His own version of the dive (see DiveMove), or null for the ordinary one.
@@ -99,6 +189,12 @@ func on_catch(_f: Fielder, _match) -> void:
 
 func modify_throw_speed(speed: float, _f: Fielder) -> float:
 	return speed
+
+
+## True if the power button does something while he holds a fielded ball: the
+## button strip shows it then.
+func used_with_ball() -> bool:
+	return false
 
 
 ## The CPU is holding a fielded ball with him and may act. Steer with

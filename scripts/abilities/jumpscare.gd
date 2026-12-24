@@ -15,7 +15,7 @@ extends Power
 const NEAR_BASE := 2.7
 const GAP := 1.4               # m behind the runner: just out of tagging reach
 const STARTLE := 0.9           # s the runner is frozen once play resumes
-const PILE_UP := 8.0           # m: runners this close behind him freeze too, or they'd run past him and be out
+const PILE_UP := 1.5           # m: runners who would get this close to him while he's frozen freeze too, or they'd run past him and be out
 const CPU_SURE_OUT := 0.3     # s: the CPU saves the star if a throw beats some runner by this much
 
 var prey: Runner               # who he last appeared behind (the CPU chases him)
@@ -26,6 +26,10 @@ func display_name() -> String:
 
 
 func is_active_power() -> bool:
+	return true
+
+
+func used_with_ball() -> bool:
 	return true
 
 
@@ -84,7 +88,7 @@ func _appear_behind(r: Runner, m) -> void:
 	prey = r
 	r.startle(STARTLE)
 	for o: Runner in m.runners:
-		if o != r and o.live() and m._path_progress(o) < m._path_progress(r) and m._flat_dist(o.position, r.position) < PILE_UP:
+		if o != r and o.live() and m._path_progress(o) < m._path_progress(r) and m._flat_dist(o.position, r.position) < o.current_speed() * STARTLE + PILE_UP:
 			o.startle(STARTLE)
 	m._log("jumpscare: %s appears behind the runner from %d" % [f.pos_name, r.start_base])
 
