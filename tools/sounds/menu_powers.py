@@ -280,6 +280,16 @@ def bonus():
     return room(place((0, drawer * 0.5), (0.05, ching(1980) * 0.6), (0.14, ching(2640) * 0.8)), 0.2)
 
 
+def wand_pull():
+    """Tratchuar's wand draws the ball in."""
+    d = 0.5
+    t = times(d)
+    f = glide(d, [(0, 420), (d, 1250)]) * (1 + 0.02 * np.sin(2 * np.pi * 11 * t))
+    hum = (np.sin(osc(f)) + 0.5 * np.sin(osc(f * 1.5)) + 0.25 * np.sin(osc(f * 2.01))) * glide(d, [(0, 0), (0.12, 0.7), (0.4, 1), (d, 0)])
+    dust = [(0.05 * i, bell(hz(n), 0.35, 0.35)) for i, n in enumerate(['A5', 'C#6', 'E6', 'G#6', 'A6', 'C#7', 'E7'])]
+    return room(place((0, hum * 0.5), *dust), 0.25)
+
+
 def _chip(f, d, loud=1.0):
     ph = osc(np.full(int(RATE * d), float(f)))
     return loud * sum(np.sin(k * ph) / k for k in (1, 3, 5, 7)) * env(d, 0.002, 0.012)
@@ -317,7 +327,7 @@ POWERS = {
     'star_ready': -20, 'star_off': -23,
     'zoom': -16, 'skid': -21, 'platter': -18, 'lick': -18, 'not_hungry': -19, 'gulp': -14,
     'sob': -18, 'cheer_up': -17, 'bite_1': -18, 'bite_2': -18, 'last_bite': -16, 'swallow': -17,
-    'stroll': -21, 'bonus': -16, 'ask': -17, 'think': -22, 'verdict': -15,
+    'stroll': -21, 'bonus': -16, 'wand_pull': -19, 'ask': -17, 'think': -22, 'verdict': -15,
 }
 
 

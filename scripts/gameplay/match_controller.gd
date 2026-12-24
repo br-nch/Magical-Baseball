@@ -1894,6 +1894,7 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	if pulled_by != f:
 		pulled_by = f
 		f.figure.play(f.character.catch_anim, 0.0)
+		sound(&"powers/wand_pull", 0.0, 1.0, f.position)
 		_log("%s pulls the ball in" % f.pos_name)
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())

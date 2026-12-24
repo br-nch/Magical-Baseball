@@ -21,11 +21,11 @@ var fails := 0
 func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	var bat_ids: Array[StringName] = [&"grok", &"blobber", &"home_run", &"sonnet", &"goose"]
-	var fld_ids: Array[StringName] = [&"pierrot", &"sterling"]
+	var fld_ids: Array[StringName] = [&"pierrot", &"sterling", &"tratchuar"]
 	bat_ids.append_array(RosterFactory.random_ids(rng, 4, bat_ids + fld_ids))
-	fld_ids.append_array(RosterFactory.random_ids(rng, 7, bat_ids + fld_ids))
+	fld_ids.append_array(RosterFactory.random_ids(rng, 6, bat_ids + fld_ids))
 	var spots := {}
-	var order := ["P", "SS", "C", "1B", "2B", "3B", "LF", "CF", "RF"]
+	var order := ["P", "SS", "2B", "1B", "C", "3B", "LF", "CF", "RF"]
 	for i in 9:
 		spots[order[i]] = i
 	var away := RosterFactory.team_from_ids("Away", "AWY", Color.RED, Color.WHITE, bat_ids)
@@ -93,6 +93,16 @@ func _run() -> void:
 	_check("Sonnet takes off once", m.heard.count(&"powers/zoom") == 1, str(m.heard))
 	_check("the platter rings once", m.heard.count(&"powers/platter") == 1, str(m.heard))
 	m.heard.clear()
+
+	# Tratchuar pulling one in
+	_up(4)
+	_hit()
+	var t: Fielder = m.fielder_by_pos["2B"]
+	m.pull_wait.clear()
+	m.ball.position = t.position + Vector3(2.5, 0.5, 0)
+	m._pull_toward(t, 1.0)
+	m._pull_toward(t, 1.0)
+	_heard("Tratchuar's wand hums once as it draws the ball in", [&"powers/wand_pull"])
 
 	# Sonnet turning round in the field
 	var p := RidiculousSpeed.new()
