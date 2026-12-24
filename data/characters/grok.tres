@@ -26,6 +26,7 @@ bats = 1
 trajectory = 1
 hit_direction = 1
 spread = 0
+powers = Array[StringName]([&"overturned_call"])
 skin_color = Color(0.84, 0.8, 0.7, 1)
 model_id = "grok"
 model_scale = 1.08

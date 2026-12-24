@@ -6,8 +6,8 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 ## Run it
 
 - Double-click `play.cmd` (uses Godot at `D:\Tools\Godot`), or `edit.cmd` to open the editor.
-- Main menu: stick / WASD to move, **A / Enter** to pick. Versus CPU and Two Players (both open character select, a one-by-one draft: player 1 picks, then player 2 or the CPU, and so on; a picked character is gone for the other side), Tutorial, Draft (listed, not open yet), Options (innings, park; saved between sessions), Quit.
-- Tutorial: one card with every control. **A** starts a practice game against the CPU, **B** goes back to the menu.
+- Main menu: stick / WASD to move, **A / Enter** to pick. 1 Player (against the CPU) and 2 Players both open character select, where the sides draft their teams. Options has innings, park and volume, saved between sessions.
+- How to Play: every button for batting, pitching, fielding and running, read from `Hud.CONTROLS`. **A** starts a practice game against the CPU, **B** goes back.
 - Command-line options go after `--`, for example `play.cmd -- --p2cpu --innings=6`.
   See the top of `scripts/main.gd` for all of them (`--bots`, `--log`, `--shots=DIR`, ...).
 
@@ -20,8 +20,8 @@ This is the first gameplay prototype: plain players, one park, 3 innings, local 
 | B | hold to bunt | tap: changeup. Hold: the same shrinking ring as A; let go when it's smallest for a slower changeup that fades more (the batter can't tell A from B by the ring) | throw to first | all runners back |
 | X | | | throw to third | all runners go one base; hold: they keep going base to base until you let go |
 | Y | arm star swing (uses a star) | special pitch (uses a star) | throw to second | |
-| RB | power | power | power | |
-| LT | | | dive the way the stick points (low balls only; he's down for a moment after) | |
+| RB | power (if the character has one; Grok's works before the throw) | power | power | |
+| LT | | | dive the way the stick points (low balls only; he's down for a moment after). Gremlin shoots his tongue out instead: longer and quicker than a dive but narrow, and he can't move until it's back | |
 | RT | | | jump (nearly a metre more reach overhead) | |
 
 START (or Esc) pauses: resume, or quit to the main menu. A controller stays with its player; if one drops out mid-game the game pauses until you plug it back in or resume (on the keyboard, or a spare controller).
@@ -32,6 +32,7 @@ How pitching works: there is no aiming reticle. Before the pitch the stick sets 
 
 How hitting works: the timing of your swing sets where the ball goes (early pulls, late goes the other way, very early or late goes foul). Contact right on the rim of the dashed circle is sometimes only a nick, a foul tip: if the catcher holds it, it's a strike and can be strike three; if he drops it, it's a plain foul.
 The swing reticle has a filled dot in the middle, the sweet spot of the bat, and a dashed circle around it showing everywhere the bat can make contact. A ball on the dot is full-quality contact; quality falls off toward the dashed edge, and outside it you miss. The dashed circle grows with Contact, shrinks while charging, and grows with a star swing. It goes away while you hold B to bunt.
+Tratchuar's reticle is his wand instead of a circle: a star, about as much area as the circle he'd have, plus a thin handle back toward his hands. The star works like any bat (full quality in the small star in the middle, falling off to its edge). A ball off the handle is always hit weakly, and a bunt off the handle rolls foul. The shape comes from `bat_shape` in the character file (`scripts/gameplay/bat_shape.gd`); `tests/bat_shape_test.gd` checks it.
 Where the ball is on the reticle sets the launch: reticle above the ball hits grounders, below it lifts flies.
 Bunting: hold B and the batter squares around (bat level across the plate, legs bending as the stick moves the bat up and down); let go before the ball arrives to pull the bat back and take the pitch. There is no circle on a bunt: the stick moves the bat itself, and you aim with its fat end. The reach around it is a bit bigger than a swing's since there's no timing, and where the ball meets the bat places the bunt: right on the fat end is a soft roller that dies near the plate, left or right of it pushes it down the third or first base line (the outer edge rolls foul, and a foul bunt with two strikes is strike three), bat below the ball pops it up, bat above the ball chops it hard into the dirt. Good bunters (Bunting stat) get a bigger reach, deader bunts and less scatter. Once the pitcher commits, the third baseman charges in on a batter showing bunt, so showing it early and pulling back to swing is a real option.
 Contact or power is decided by when you press A. Pressing after the pitcher lets go is a contact swing, right on the press, with a slightly more forgiving timing window. Holding A from before the throw is a power swing: a ring closes onto the reticle as it charges (full, and gold, after 0.9 s) and letting go swings, so time the let-go to the ball. Starting the hold up to 0.2 s after the throw still counts. A part-charged power swing is only partly harder, and power swings have a smaller reach and timing window. Letting go before the throw cancels.
@@ -61,12 +62,15 @@ Every character is one file in `data/characters/<id>.tres` (open it in the Godot
 - Profile (the select screen's info page): bats Right / Left / Switch (switch hitters take the side opposite the pitcher's arm), throws, hit height (ground ball / line drive / fly ball), hit direction (pull / straightaway / opposite field) and spread (tight / normal / spray).
 - Abilities: star swing, special pitch and `powers` (a list, only the first is used so far; see `AbilityDB`). A power is a script extending `Power` (`scripts/abilities/power.gd`, which lists every hook: batting, pitching, running, fielding). The match keeps one per character for the whole game (`MatchController.power_of`), so a power can remember things in plain variables. Pierrot's (`scripts/abilities/heartbreak.gd`) shows on his body through `scripts/gameplay/sad_mood.gd`.
   - Home Run's donut (`scripts/abilities/donut.gd`): RB before the pitch and he eats a donut (no star). For the rest of that at-bat a homer scores one extra run, but on any other hit he strolls to first at about half speed; from first on he runs normally. The frosting on his face shows it's on. If the pitcher starts his windup mid-donut he bolts the rest, so eating never delays the game. Animation: `scripts/gameplay/donut_snack.gd` on top of the `eat_donut` and `stroll` clips in `motion_clips.gd`; rules checked by `tests/donut_power_test.gd`.
+  - Long Legs (Stilts, `long_legs`): catches higher and wider than anyone, but nothing below 0.9 m, so grounders and throws in the dirt go between his stilts. The dive button tips him over like a tree (`TimberMove`), the only way he stops a ball on the ground; he is slow to get up. Teammates fetch balls he can't pick up. `tests/long_legs_test.gd` checks it, and `tests/power_report.gd` plays CPU games with a power on and off to see what it's worth in the field.
 
 Pictures: the select screen shows a headshot rendered live from each character's 3D model (`scripts/ui/portraits.gd`; `headshot_frame` in the file adjusts the framing for odd body shapes). Small icons next to names use `assets/icons/<id>.png` when it exists, otherwise the headshot (`Portraits.icon(c)`).
 
 Spirit models listed in `ModelDB.SPECTRAL` (Dead Ball Dooley, the Ghost) get `Spectral` (`scripts/gameplay/spectral.gd`): a newsreel flicker on their glow and clips stepped at 14 poses a second (swings stay smooth, they are driven frame by frame).
 
 Grok, the robot, has a ball launcher for a right forearm and one real hand. Her file sets `barehanded` (no glove: the left hand catches) and her model hangs `bat_socket` off the left hand, so she swings one-handed. One-handed batters bat from the side of that hand, so she and Wilbur are lefties. The launcher is one rigid barrel from the elbow, and `ModelDB.LAUNCHER_REACH` puts a held ball in its mouth, straight on from the elbow through the wrist (`PlayerFigure.hold_world()`), so throws and pitches leave from there. `MotionClips.for_model()` swaps in her own pitching-machine deliveries (feed the hopper, level the barrel, fire, recoil) and a one-handed bunt.
+
+Grok's power, **Overturned call** (`scripts/abilities/overturned_call.gd`): RB while batting, any time before the ball leaves the pitcher's hand, on as many pitches as she likes. If she takes that pitch the call is turned round: a strike counts as a ball, but a ball counts as a strike. Swinging or bunting wastes it for that pitch. It's secret (`Power.is_secret()`): nothing shows on screen, only the batter's own controller buzzes. Instead of the call, `CallReview` (`scripts/gameplay/call_review.gd`) cuts to her while somebody asks "grok is this true?" (`scripts/ui/fact_check_card.gd`, and `GrokScreen` for her face). The CPU uses it now and then, more often with three balls or two strikes. `tests/overturned_call_test.gd` checks the rules.
 
 **Relationships** are pairs of character ids in `data/relationships.json`, under `friends` or `enemies` (list a pair once, it goes both ways; anyone unlisted is neutral). A friend on base makes the batter better (bigger swing ring and timing window, harder hits), an enemy on base makes them worse, and an enemy on the mound is a bonus of its own. Runners count as one mood: whichever kind there are more of. In the field, throws to a friend are faster and straighter, throws to an enemy slower and wilder. The numbers are the tables at the top of `scripts/data/relationships.gd`; `--log` prints the batter's mood. `tests/relationship_test.gd` checks the file and the effects.
 
@@ -88,13 +92,26 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 
 `tests/batted_ball_report.ps1` summarises hit rates by grounder / liner / fly ball from `--log` runs, for tuning fielder range.
 
+## Sound
+
+Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav` (or `.ogg` for long ones), or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
+
+- In a match: `sound(&"powers/honk", volume_db, pitch, at, bus)` on `MatchController` (all but the name optional; `at` is a spot in the park, leave it out for a sound that is equally clear from every camera), and `sound_loop(name, volume_db, bus)` for one that repeats. Both keep quiet in the game behind the menu, pause with the game and stop when it ends.
+- In menus: `Sfx.ui(name)`.
+- Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
+- The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
+- Bat on ball is `BatSounds` (`scripts/audio/bat_sounds.gd`): good contact snaps, louder and fuller with speed; mishits are hollow off the end of the bat (or early), a dull buzz off the hands (or late), a thin slap over or under the ball. Bunts and foul tips have their own, Blobber splats and Tratchuar's wand chimes. The cutoffs are at the top of the file. `tests/bat_sound_test.gd` checks them.
+- `tests/sound_test.gd` checks the setup.
+- The crowd is `Crowd` (`scripts/audio/crowd.gd`): a murmur that gets restless with the count, the runners and the score, and a table of what they do when something happens. New moment in a match: `crowd.react(&"cheer", team)`, where `team` is who it was good for (they lean towards the home side). The files are built by `tools/sounds/crowd.py` from public domain recordings in `tools/sounds/crowd_sources/` plus made-up voices. `tests/crowd_test.gd` checks the reactions.
+
 ## Layout
 
-- `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode (the draft) is an entry there plus a case in `Main._launch()`.
-- `scripts/ui/main_menu.gd`, `scripts/ui/menu_style.gd` - the menu and the shared look for menus and cards.
-- `scripts/modes/tutorial.gd` - the tutorial's controls card.
+- `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode is an entry there plus a case in `Main._launch()`.
+- `scripts/ui/main_menu.gd` - the main menu and options.
+- `scripts/ui/menu_art.gd` - the look of the menus: felt pennants and banners (`shaders/felt.gdshader`), varsity lettering, jersey-script title, button pictures. Fonts are Molle, Graduate and Zilla Slab (`assets/fonts/`, all OFL). `menu_style.gd` is the older, darker look, still used by the HUD, character select and Stat Lab. Keep menu text short: no descriptions under rows.
+- `scripts/modes/tutorial.gd` - the How to Play card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
-- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.
+- `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. What the dive button does is in `dive_move.gd`, and Gremlin's version in `tongue_move.gd`. `tests/fielding_drill.gd` films scripted drills of each.
 - `scripts/gameplay/dive_move.gd` - what the dive button does (speed, reach, time on the ground, pose). A character with a move of their own instead gets a subclass returned from `DiveMove.for_character()`.
 - `scripts/core/` - `GameState` (serialisable rules state), `InputFrame` / `InputSource` (local pad, CPU bot; a network source slots in here), `BotInput`.
 - `scripts/data/` - `CharacterData` (stats, ratings, profile, ability ids), `CharacterDB` (loads `data/characters/`), `TeamData`, `RosterFactory` (teams from picks).
@@ -103,7 +120,7 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 - `tests/character_test.gd` - checks the character files and team building: `godot --headless -s tests/character_test.gd`.
 - `tools/icons/export.py` - redraws the 24x24 pixel icons in `assets/icons/` (one per character id, heads only). Edit the pixel art in `tools/icons/draw.py`, then run `python tools/icons/export.py`; it refuses art that would poke out of the round plates on the fielding screen and lists characters with no icon.
 - `scripts/abilities/` - `AbilityDB` (star swings, special pitches, powers by id), `Power` base class.
-- `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the default: model and collision data from the field pipeline) and `ClassicPark` (`--stage=classic`). New parks subclass `Stage`.
+- `scripts/stages/` - `Stage` base (bases, fence, fair/foul), `SandlotPark` (the only park in the menu, where it's called "Classic": model and collision data from the field pipeline) and `ClassicPark` (the plain starter park, `--stage=starter` only). New parks subclass `Stage`.
 - `scripts/gameplay/batter_animator.gd` - batting animation on top of the clips: the swing goes where you aimed (stride, shoulder tilt and wrists), the clip's contact frame is moved to when the ball arrives so the bat's sweet spot is on the ball, early contact is out in front and late is deep, plus the power-swing coil, squared bunt, star/power swing trail, over-swing on big misses and the bat toss after a hit. Measures each body and bat once, so new characters need nothing extra. `tests/swing_lab.gd` replays scripted pitches at every body for checking it frame by frame (see the top of the file).
 - `scripts/gameplay/pose_mirror.gd` - left-handed batters play the right-handed clips mirrored at the bone level; the model itself is never flipped, so lettering and faces read the right way round. One-handed batters (Grok, Wilbur) keep the bat in the same hand instead of trading arms (`tests/one_hand_test.gd`).
 - `assets/models/` - player, bat, glove and ball from the art pipeline (`magical-baseball-art`).

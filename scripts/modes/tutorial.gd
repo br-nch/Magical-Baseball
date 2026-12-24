@@ -1,40 +1,24 @@
 ﻿class_name Tutorial
 extends CanvasLayer
-## Tutorial: one card with every control, over the game running in the park.
+## How to Play: one card with every button, over the game running in the park.
 ## A starts a practice game against the CPU, B goes back to the menu.
 
 signal play
 signal back
 
+## The four boxes: title, Hud.CONTROLS role, rows the in-game strip leaves
+## out, and the one thing you wouldn't guess. Buttons come from Hud.CONTROLS,
+## so a new binding there shows up here by itself.
 const SECTIONS := [
-	["PITCHING", [
-		["STICK", "Before: walk the mound, stand tall (high) or crouch (low)"],
-		["A", "Tap for a control pitch"],
-		["A", "Hold, let go when the ring is smallest: fastball"],
-		["B", "Tap: changeup. Hold, let go on smallest ring: nastier one"],
-		["Y", "Special pitch (uses a star)"],
-		["STICK", "After the release: bend the pitch"]]],
-	["BATTING", [
-		["STICK", "Put the dot (sweet spot) on the ball. Dashed circle = can hit"],
-		["A", "Once it's thrown: swing. Early pulls, late goes opposite"],
-		["A", "Hold before the throw, let go to swing: power swing"],
-		["B", "Hold to bunt"],
-		["Y", "Arm a star swing (three a game)"]]],
-	["FIELDING", [
-		["STICK", "Run"],
-		["LT", "Dive the way you're running"],
-		["RT", "Jump"],
-		["B", "Throw to first"],
-		["Y", "Throw to second"],
-		["X", "Throw to third"],
-		["A", "Throw home"]]],
-	["RUNNING", [
-		["X", "All runners go. Hold: they keep going base to base"],
-		["B", "All runners back"]]],
-	["ANY TIME", [
-		["START", "Pause, or quit to the menu"],
-		["RB", "Power"],
-		["F1", "Stat Lab"]]],
+	["Batting", "batting", [["S", "Aim"]], "Charge before the throw, let go to swing."],
+	["Pitching", "pitching", [], "Let go when the ring is smallest. Then steer!"],
+	["Fielding", "fielding", [], ""],
+	["Running", "running", [], ""],
+]
+## Keyboard stand-ins, shown for a player with no controller (see PlayerInput).
+const KEYS := [
+	[["S", "WASD"], ["A", "J"], ["B", "K"], ["X", "U"], ["Y", "I"], ["RB", "O"], ["LT", "E"], ["RT", "Space"], ["START", "Enter"]],
+	[["S", "Arrows"], ["A", "Num 1"], ["B", "Num 2"], ["X", "Num 4"], ["Y", "Num 5"], ["RB", "Num 6"], ["LT", "Num 7"], ["RT", "Num 0"], ["START", "Num Enter"]],
 ]
 
 var _pads: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
@@ -60,43 +44,42 @@ func _physics_process(_dt: float) -> void:
 
 
 class View extends Control:
+	const BOX := Vector2(560, 220)
+	const GAP := 20.0
+
+	func _init() -> void:
+		material = MenuArt.felt()
+
 	func _draw() -> void:
 		var S := size
-		draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, 0.35))
-		var w := 1040.0
-		var h := 650.0
-		var p := Vector2((S.x - w) * 0.5, (S.y - h) * 0.5)
-		MenuStyle.slab(self, p, Vector2(w, h), MenuStyle.PANEL, 24)
-		MenuStyle.slab(self, p + Vector2(0, h - 6), Vector2(w, 6), MenuStyle.GOLD, 0.3)
-		var x0 := p.x + 52
-		MenuStyle.text(self, Vector2(x0, p.y + 46), "TUTORIAL", 14, MenuStyle.GOLD, MenuStyle.font(0.35, 4))
-		MenuStyle.text(self, Vector2(x0, p.y + 92), "CONTROLS", 40, MenuStyle.CHALK, MenuStyle.font(0.7, 2))
-		# two columns: pitching + batting left, the rest right
-		var cols := [[0, 1], [2, 3, 4]]
-		for c in 2:
-			var x := x0 + c * 500.0
-			var y := p.y + 140.0
-			for si in cols[c]:
-				var sec: Array = Tutorial.SECTIONS[si]
-				MenuStyle.text(self, Vector2(x, y), sec[0], 13, MenuStyle.GOLD, MenuStyle.font(0.35, 4))
-				y += 26.0
-				for row in sec[1]:
-					_key(Vector2(x, y), row[0])
-					MenuStyle.text(self, Vector2(x + 70, y + 5), row[1], 15, MenuStyle.CHALK, MenuStyle.font(0.1))
-					y += 27.0
-				y += 14.0
-		MenuStyle.text(self, Vector2(x0, p.y + h - 70), "Keyboard: P1 = WASD + J K U I O, E dive, Space jump, Enter.   P2 = arrows + numpad 1 2 4 5 6, 7 dive, 0 jump, numpad Enter.", 14, MenuStyle.DIM, MenuStyle.font(0.1))
-		var bx := MenuStyle.button(self, Vector2(x0 + 11, p.y + h - 34), "A", "PRACTICE GAME")
-		MenuStyle.button(self, Vector2(bx + 11, p.y + h - 34), "B", "MAIN MENU")
+		draw_rect(Rect2(Vector2.ZERO, S), Color(MenuArt.INK, 0.6))
+		var o := Vector2((S.x - BOX.x * 2 - GAP) * 0.5, 92)
+		MenuArt.word(self, Vector2(o.x + 6, 66), "How to Play", 44, MenuArt.CREAM, MenuArt.VARSITY, 14, MenuArt.MAROON)
+		for i in Tutorial.SECTIONS.size():
+			_box(i, o + Vector2((i % 2) * (BOX.x + GAP), (i / 2) * (BOX.y + GAP)))
+		var y := o.y + BOX.y * 2 + GAP + 38
+		for p in 2:
+			if PlayerInput.seats[p] == -1:
+				_keys(p, Vector2(o.x + 6, y))
+				y += 34
+		var x := MenuArt.hint(self, Vector2(o.x + 6, S.y - 28), "A", "Practice", 24, 1.4)
+		x = MenuArt.hint(self, Vector2(x, S.y - 28), "B", "Back", 24, 1.4)
+		MenuArt.hint(self, Vector2(x, S.y - 28), "START", "Pause", 24, 1.2)
 
-	## Key glyph in a fixed 60 px column, centred.
-	func _key(pos: Vector2, k: String) -> void:
-		var f := MenuStyle.font(0.5)
-		var tw := MenuStyle.text_width(k, 13, f)
-		if k.length() == 1:
-			MenuStyle.button(self, pos + Vector2(26, 0), k, "")
-		else:
-			var bw := tw + 14
-			var bx := pos.x + 26 - bw * 0.5
-			MenuStyle.slab(self, Vector2(bx, pos.y - 11), Vector2(bw, 22), MenuStyle.CHALK, 5)
-			draw_string(f, Vector2(bx + 9, pos.y + 5), k, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MenuStyle.INK)
+	## One role: its buttons in three columns, and the tip under them.
+	func _box(which: int, at: Vector2) -> void:
+		var sec: Array = Tutorial.SECTIONS[which]
+		MenuArt.banner(self, Rect2(at, BOX), MenuArt.FELTS[which])
+		MenuArt.word(self, at + Vector2(40, 46), sec[0], 26, MenuArt.CREAM, MenuArt.VARSITY)
+		var items: Array = sec[2] + Hud.CONTROLS[sec[1]]
+		for i in items.size():
+			var p := at + Vector2(40 + (i % 3) * 168, 84 + (i / 3) * 46)
+			MenuArt.hint(self, p, items[i][0], items[i][1], 22, 1.4)
+		if sec[3] != "":
+			MenuArt.word(self, at + Vector2(40, BOX.y - 24), sec[3], 19, MenuArt.CREAM)
+
+	func _keys(p: int, at: Vector2) -> void:
+		MenuArt.word(self, at + Vector2(0, 7), "P%d" % (p + 1), 20, MenuArt.GOLD)
+		var x := at.x + 44
+		for k in Tutorial.KEYS[p]:
+			x = MenuArt.hint(self, Vector2(x, at.y), k[0], k[1], 18, 1.0)

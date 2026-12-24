@@ -33,13 +33,15 @@ static func special_pitch(id: StringName) -> Dictionary:
 
 
 ## Powers named in character files but not built yet (no warning for these).
-const PLANNED_POWERS := [&"tongue_grab"]
+const PLANNED_POWERS: Array[StringName] = []
 
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
+	&"tongue_grab": ["TONGUE GRAB", "The dive button shoots his tongue out instead. Aim it with the stick."],
+	&"long_legs": ["LONG LEGS", "Catches balls nobody else can reach, but can't bend: grounders roll between his stilts."],
 	&"pitch_eater": ["CHOMP", "RB at bat: eats the pitch and grows for the rest of the game. Always a strike."],
 	&"ridiculous_speed": ["RIDICULOUS SPEED", "Stupidly fast. Good luck stopping in the field."],
-	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
+	&"overturned_call": ["OVERTURNED", "Use it before the pitch, then take it: a strike becomes a ball, but a ball becomes a strike."],
 	&"donut": ["DONUT", "RB before a pitch: he eats a donut. A homer in that at-bat scores an extra run, but on any other hit he strolls to first."],
 	&"honk": ["HONK", "At bat: if the pitcher dawdles, honk to make him throw right now."],
 	&"platter_run": ["PLATTER RUN", "Sprints with the ball on his platter. Don't make him throw it."],
@@ -66,6 +68,12 @@ static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
+		&"tongue_grab":
+			return TongueGrab.new()
+		&"long_legs":
+			return LongLegs.new()
+		&"overturned_call":
+			return OverturnedCall.new()
 		&"donut":
 			return DonutPower.new()
 		&"pitch_eater":

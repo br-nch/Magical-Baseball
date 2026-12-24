@@ -27,6 +27,11 @@ func activate(_match) -> bool:
 	return false
 
 
+## True to say nothing on screen when it's used, so the other side can't tell.
+func is_secret() -> bool:
+	return false
+
+
 ## How likely the CPU is to press the power button before this pitch (0..1).
 func cpu_chance(_match) -> float:
 	return 0.0
@@ -39,6 +44,17 @@ func dress(_fig: PlayerFigure) -> void:
 
 
 # ---- batting and pitching
+
+## The batter's: true if the call on this pitch gets turned round should he
+## take it (a strike counts as a ball, a ball as a strike).
+func flips_call() -> bool:
+	return false
+
+
+## The batter's: the pitch has reached the plate, swung at or not.
+func on_pitch_over() -> void:
+	pass
+
 
 ## He's in the box, waiting for the next pitch.
 func on_batter_ready(_match) -> void:
@@ -180,6 +196,12 @@ func modify_catch_height(height: float, _f: Fielder) -> float:
 ## height above his feet. Covers hits and throws alike.
 func can_catch(_up: float, _f: Fielder) -> bool:
 	return true
+
+
+## A live ball is going by at a height can_catch() turned down (called every
+## tick, wherever the ball is).
+func on_cant_catch(_f: Fielder, _match) -> void:
+	pass
 
 
 ## He has just caught or picked up the ball.

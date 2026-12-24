@@ -29,5 +29,3 @@ powers = Array[StringName]([&"tongue_grab"])
 model_id = "gremlin"
 headshot_frame = Vector2(0.55, 0.42)
 natural_positions = Array[String](["2B", "LF", "RF"])
-catch_anim = "tongue"
-pull_catch_range = 2.6

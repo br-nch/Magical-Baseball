@@ -11,8 +11,8 @@ extends RefCounted
 ##  - fields_with_bat (Tratchuar): no glove. He points the wand at the ball,
 ##    the ball is pulled to a spot just in front of him and floats there,
 ##    and his throws leave from that spot with a flick of the wand.
-##  - gremlin: a ball over his head is caught with the tongue (the model's
-##    `tongue` clip), then dropped into the glove.
+##  - gremlin: his dive button is his tongue (TongueMove). A ball on it is
+##    reeled in to his mouth, where his bare hand takes it.
 ##  - barehanded (Grok): no glove either; the left hand catches, and the
 ##    ball rides and leaves from the mouth of his launcher (hold_world()).
 ##  - Sterling: out of the glove the ball goes onto his silver platter and
@@ -32,7 +32,7 @@ const DIVE_DOWN := 0.35
 const DIVE_UP := 0.4
 const DIVE_TIME := DIVE_FALL + DIVE_DOWN + DIVE_UP
 const TAG_TIME := 0.38
-const TONGUE_OUT := 0.3       # s into the `tongue` clip when it's fully out
+const TONGUE_REEL := 0.2      # s for the tongue to bring a ball in
 
 var f: Fielder
 var fig: PlayerFigure
@@ -51,7 +51,7 @@ var tag_t := -1.0
 var tag_point := Vector3.ZERO
 var throw_t := -1.0
 var throw_dir := Vector3.ZERO
-var tongue_t := -1.0
+var tongue: TongueRig         # only for a character whose dive is a TongueMove
 var bob := 0.0
 ## Set by the match: the pitcher before he comes set, ball shown in his bare
 ## hand down by his hip (the clip tucks it into the glove, out of sight).
@@ -62,6 +62,10 @@ var _show_w := 0.0
 func _init(fielder: Fielder) -> void:
 	f = fielder
 	fig = fielder.figure
+	if f.dive_move is TongueMove and fig.skeleton:
+		tongue = TongueRig.new()
+		tongue.name = "TongueRig"
+		fig.skeleton.add_child(tongue)
 
 
 func reset() -> void:
@@ -71,7 +75,8 @@ func reset() -> void:
 	dive_t = -1.0
 	tag_t = -1.0
 	throw_t = -1.0
-	tongue_t = -1.0
+	if tongue:
+		tongue.out = false
 	fig.show_platter(false)
 	fig.body_shift = Vector3.ZERO
 	fig.body_tilt = Vector2.ZERO
@@ -82,10 +87,6 @@ func reset() -> void:
 
 func magic() -> bool:
 	return f.character.fields_with_bat
-
-
-func is_gremlin() -> bool:
-	return f.character.model_id == "gremlin"
 
 
 ## Where a held ball is drawn right now (and where a throw leaves from).
@@ -112,7 +113,7 @@ func ball_anchor() -> Vector3:
 		Hold.MAGIC:
 			return _float_spot()
 		Hold.TONGUE:
-			return _tongue_tip()
+			return tongue.tip
 	# not holding: where a pull-catch draws the ball to
 	if magic():
 		return _float_spot()
@@ -131,12 +132,17 @@ func _float_spot() -> Vector3:
 	return f.position + Vector3.UP * (p.shoulder * 0.92 + sin(bob * 3.0) * 0.04) + fwd * 0.42 * p.hip / 0.58 + side * 0.18
 
 
-func _tongue_tip() -> Vector3:
-	var sk := fig.skeleton
-	var i := sk.find_bone("tongue_tip") if sk else -1
-	if i < 0:
-		return fig.glove_world()
-	return sk.global_transform * fig.bone_pose(i).origin
+## Out while he's shooting it, then in again with the ball if it got one.
+func _tick_tongue(dt: float, ball: Ball) -> void:
+	var mouth := TongueRig.mouth_world(fig)
+	if hold == Hold.TONGUE:
+		tongue.out = true
+		tongue.tip = catch_from.lerp(mouth, clampf(hold_t / TONGUE_REEL, 0.0, 1.0))
+	elif f.diving() and not f.has_ball:
+		tongue.out = true
+		tongue.tip = (f.dive_move as TongueMove).tip(f, f.dive_t, mouth, ball, dt)
+	else:
+		tongue.out = false
 
 
 # ------------------------------------------------------------------ events
@@ -152,8 +158,9 @@ func on_catch(ball_pos: Vector3, transfer: float, moving_fast: bool) -> void:
 		if fig.current != f.character.catch_anim:
 			fig.play(f.character.catch_anim, 0.15)
 		return
-	if tongue_t >= 0.0 and tongue_t < TONGUE_OUT + 0.35 and fig.global_position.distance_to(ball_pos) > fig.proportions().shoulder:
+	if tongue and f.diving():
 		hold = Hold.TONGUE
+		tongue.tip = ball_pos
 		return
 	hold = Hold.GLOVE
 	# a catch on the run keeps the legs running; standing still, play the clip
@@ -170,7 +177,7 @@ func start_throw(to: Vector3) -> float:
 		hold = Hold.THROWING
 	fig.show_platter(false)
 	if dive_t >= 0.0:
-		dive_t = maxf(dive_t, DIVE_FALL + DIVE_DOWN)   # scramble up
+		dive_t = maxf(dive_t, _dive_len() - _dive_up())   # scramble up
 	fig.face(throw_dir)
 	fig.play("throw", THROW_CLIP_RELEASE - THROW_WIND)
 	return THROW_WIND
@@ -241,10 +248,8 @@ func tick(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r: float
 		hold_t += dt
 		if hold == Hold.NONE:
 			give_ball()
-		elif hold == Hold.TONGUE and hold_t > 0.28:
-			hold = Hold.GLOVE
-			catch_from = _tongue_tip()
-			hold_t = 0.0
+		elif hold == Hold.TONGUE and hold_t >= TONGUE_REEL:
+			hold = Hold.HAND
 		elif hold == Hold.GLOVE and hold_t >= GLOVE_TIME:
 			hold = Hold.TRANSFER
 		elif hold == Hold.TRANSFER and hold_t >= transfer_len:
@@ -255,10 +260,8 @@ func tick(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r: float
 				fig.show_platter(true)
 	elif hold != Hold.NONE and throw_t < 0.0:
 		hold = Hold.NONE
-	if tongue_t >= 0.0:
-		tongue_t += dt
-		if tongue_t > 1.07:
-			tongue_t = -1.0
+	if tongue:
+		_tick_tongue(dt, ball)
 	_tick_arms(dt, ball, has_ball, may_catch, catch_r, catch_h)
 	_tick_body(dt)
 
@@ -283,7 +286,10 @@ func _tick_arms(dt: float, ball: Ball, has_ball: bool, may_catch: bool, catch_r:
 		fig.ik.hand_target = f.position + Vector3.UP * hip * 1.15 - side * hip * 0.55 + fwd * hip * 0.25
 		fig.ik.hand_w = _show_w
 		return
-	if hold in [Hold.GLOVE, Hold.TRANSFER, Hold.TONGUE]:
+	if hold == Hold.TONGUE or (tongue and f.diving() and not has_ball):
+		_tick_tongue_pose(dt)
+		return
+	if hold in [Hold.GLOVE, Hold.TRANSFER]:
 		_tick_transfer(dt)
 		return
 	if not has_ball and f.busy() and not magic() and fig.ik:
@@ -314,7 +320,7 @@ func _tick_stretch(ball: Ball) -> void:
 	var w := 1.0
 	if f.diving():
 		target = f.dive_move.glove_target(f)
-		w = 1.0 - smoothstep(f.dive_move.total_time - DIVE_UP, f.dive_move.total_time, f.dive_t)
+		w = 1.0 - smoothstep(f.dive_move.total_time - f.dive_move.get_up, f.dive_move.total_time, f.dive_t)
 	else:
 		target = f.position + Vector3.UP * (p.shoulder + p.arm * 0.95) + fwd * p.arm * 0.2 \
 				+ fig.global_transform.basis.x.normalized() * p.arm * 0.45   # beside the head, on the glove side
@@ -335,6 +341,33 @@ func _tick_stretch(ball: Ball) -> void:
 		fig.ik.crouch = p.hip * 0.25 * (sin(land * PI) if land > 0.0 else maxf(0.0, 1.0 - f.jump_t / 0.12))
 
 
+## Tongue out: feet planted, face thrust forward, arms flung back. With a ball
+## on it, the throwing hand comes up to his mouth to take it.
+func _tick_tongue_pose(dt: float) -> void:
+	var p := fig.proportions()
+	var fwd := fig.global_transform.basis.z.normalized()
+	var side := fig.global_transform.basis.x.normalized()   # +X is his left
+	var back: Vector3 = f.position + Vector3.UP * p.shoulder * 0.8 - fwd * p.arm * 0.7
+	var w := clampf(TongueMove.length(f.dive_t) / TongueMove.LENGTH, 0.0, 1.0)
+	var k := clampf(dt * 25.0, 0.0, 1.0)
+	fig.body_shift = Vector3.ZERO
+	fig.ik.twist = 0.0
+	fig.ik.lean_dir = fwd
+	fig.ik.hand_target = back - side * p.arm * 0.6
+	if hold == Hold.TONGUE:
+		w = 1.0 - clampf(hold_t / TONGUE_REEL, 0.0, 1.0)
+		fig.ik.hand_target = TongueRig.mouth_world(fig) + fwd * 0.08
+		fig.ik.hand_w = lerpf(fig.ik.hand_w, 1.0, k)
+	else:
+		fig.ik.hand_w = lerpf(fig.ik.hand_w, w, k)
+	fig.ik.glove_target = back + side * p.arm * 0.6
+	fig.ik.glove_face = fwd
+	fig.ik.glove_fingers = Vector3.UP
+	fig.ik.glove_w = lerpf(fig.ik.glove_w, w, k)
+	fig.ik.crouch = lerpf(fig.ik.crouch, w * p.hip * 0.3, k)
+	fig.ik.lean = lerpf(fig.ik.lean, w * 0.3, k)
+
+
 ## Watch the ball in: find where the rules will let him catch it (the first
 ## point of its path inside his catch radius) and get the glove there in time.
 func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
@@ -347,7 +380,7 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 	pts.append_array(Array(path))
 	for i in pts.size():
 		var p: Vector3 = pts[i]
-		if p.y - f.position.y > catch_h + 0.3:
+		if p.y - f.position.y > catch_h + 0.3 or not f.can_catch(p.y - f.position.y):
 			continue
 		var d := Vector2(p.x, p.z).distance_to(here)
 		if d < best_d:
@@ -371,16 +404,12 @@ func _track(dt: float, ball: Ball, catch_r: float, catch_h: float) -> void:
 		# square up to the ball (keeps the glove side toward it a touch)
 		fig.face(to.rotated(Vector3.UP, -0.25))
 	var prop := fig.proportions()
-	# Gremlin: a ball over his head gets the tongue
-	if is_gremlin() and reach_point.y - f.position.y > prop.shoulder + prop.arm * 0.8 and tongue_t < 0.0 and t <= TONGUE_OUT + 0.03:
-		tongue_t = TONGUE_OUT - t
-		fig.play("tongue", tongue_t)
 	if magic():
 		_point_wand(reach_point, reach_w)
 		return
 	# out of reach and low with no time left: lay out for it
 	# (judged on how close the ball will pass him, not where the glove first touches it)
-	if auto_dive and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
+	if auto_dive and f.dive_move.auto and dive_t < 0.0 and want > 0.7 and t < 0.24 and best_d > prop.arm * 0.9 + prop.hip * 0.3 \
 			and best_d < catch_r + 0.5 and reach_point.y - f.position.y < prop.shoulder:
 		dive_t = 0.0
 		dive_dir = to.normalized()
@@ -417,7 +446,7 @@ func _tick_transfer(dt: float) -> void:
 	if dive_t >= 0.0:
 		chest = fig.glove_world()   # lying down: glove stays where it is
 	var k := clampf(hold_t / 0.24, 0.0, 1.0)
-	if hold == Hold.GLOVE or hold == Hold.TONGUE:
+	if hold == Hold.GLOVE:
 		# glove sticks where it caught, easing in toward the body
 		var start := reach_point if reach_w > 0.1 else chest
 		FieldingPose.aim(fig, start.lerp(chest, k * k), 1.0)
@@ -460,6 +489,14 @@ func _tick_tag(dt: float) -> void:
 	fig.ik.glove_fingers = to.normalized() if to.length() > 0.01 else fig.global_transform.basis.z
 
 
+func _dive_len() -> float:
+	return f.dive_move.total_time
+
+
+func _dive_up() -> float:
+	return f.dive_move.get_up
+
+
 ## Dives move the whole body: launch, lie there a beat, get up.
 func _tick_body(dt: float) -> void:
 	if dive_t < 0.0:
@@ -473,16 +510,18 @@ func _tick_body(dt: float) -> void:
 	# a button dive has moved his feet already
 	var reach: float = 0.0 if f.diving() else minf(dive_len - p.arm * 0.6, p.hip * 1.4)
 	var lie := 0.0
-	if dive_t < DIVE_FALL:
-		lie = smoothstep(0.0, 1.0, dive_t / DIVE_FALL)
-	elif dive_t < DIVE_FALL + DIVE_DOWN:
+	var fall := f.dive_move.fall
+	var up_at := _dive_len() - _dive_up()
+	if dive_t < fall:
+		lie = f.dive_move.fall_curve(dive_t / fall)
+	elif dive_t < up_at:
 		lie = 1.0
-	elif dive_t < DIVE_FALL + DIVE_DOWN + DIVE_UP:
-		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - DIVE_FALL - DIVE_DOWN) / DIVE_UP)
+	elif dive_t < _dive_len():
+		lie = 1.0 - smoothstep(0.0, 1.0, (dive_t - up_at) / _dive_up())
 	else:
 		dive_t = -1.0
 		lie = 0.0
 	fig.face(dive_dir)
-	fig.body_tilt = Vector2(0.0, lie * 1.35)
-	var arc: float = sin(clampf(dive_t / DIVE_FALL, 0.0, 1.0) * PI) * p.hip * 0.35 if dive_t < DIVE_FALL else 0.0
+	fig.body_tilt = Vector2(0.0, lie * f.dive_move.tilt)
+	var arc: float = sin(clampf(dive_t / fall, 0.0, 1.0) * PI) * p.hip * f.dive_move.hop if dive_t < fall else 0.0
 	fig.body_shift = dive_dir * reach * lie + Vector3.UP * (arc + minf(p.hip * 0.18, 0.12) * lie)
