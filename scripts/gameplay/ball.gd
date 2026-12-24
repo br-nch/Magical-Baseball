@@ -4,6 +4,11 @@ extends Node3D
 ## engine) so the same inputs always give the same flight, which keeps a
 ## future online mode in sync and lets us predict where it will land.
 
+## It hit something: "ground", "fence", or what Stage.touched says for the
+## scenery. `speed` is how hard (m/s into it). For sounds: the rules read the
+## events step() returns.
+signal hit(what: StringName, speed: float)
+
 enum State { HELD, PITCHED, LIVE }
 
 const RADIUS := 0.12
@@ -163,6 +168,7 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 			var n := stage.ground_normal(position.x, position.z)
 			var vn := vel.dot(n)
 			if vn < 0.0:
+				hit.emit(&"ground", -vn)
 				if -vn < 2.2:
 					on_ground = true
 					vel -= n * vn
@@ -180,6 +186,7 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 		else:
 			var n := stage.fence_normal_at(position)
 			var vh := Vector2(vel.x, vel.z)
+			hit.emit(&"fence", absf(vh.dot(n)))
 			vh = vh - 2.0 * vh.dot(n) * n
 			vh *= WALL_REBOUND
 			vel.x = vh.x
@@ -191,11 +198,15 @@ func step(dt: float, stage_: Stage) -> Array[String]:
 			has_bounced = true  # off the wall is a live ball, never a fly out
 			ev.append("wall")
 	# in-play obstacles (flagpole, donut, ...)
+	var before := vel
 	if stage.collide_obstacles(self):
+		hit.emit(stage.touched, (vel - before).length() * 0.6)
 		has_bounced = true
 		ev.append("wall")
 	# everything else in the park: stands, hedges, cars, houses, trees ...
+	before = vel
 	if stage.collide_scenery(self, prev):
+		hit.emit(stage.touched, (vel - before).length() * 0.6)
 		has_bounced = true
 		ev.append("wall")
 	# parks without real scenery stop the ball at the backstop and far foul ground
