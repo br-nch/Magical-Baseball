@@ -158,6 +158,7 @@ func _drive_flip(pressed: int) -> void:
 	if pressed & InputFrame.B:
 		_finished = true
 		set_physics_process(false)
+		Sfx.ui(&"ui/back")
 		back.emit()
 	elif pressed & (InputFrame.A | InputFrame.START):
 		_flip.hurry()
@@ -199,6 +200,7 @@ func _take(s: Picker, id: StringName, spot: String) -> void:
 	s.placing = null
 	s.picks.append(id)
 	s.spots[spot] = id
+	Sfx.ui(&"ui/pick")
 	_order.append(s.index)
 
 
@@ -223,6 +225,7 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 			s.stick_time -= REPEAT_RATE
 			fire = true
 	if fire:
+		Sfx.ui(&"ui/move")
 		if s.placing:
 			_move_spot(s, dir)
 		else:
@@ -238,11 +241,14 @@ func _drive(s: Picker, f: InputFrame, dt: float) -> void:
 			return
 	if f.just(InputFrame.Y):
 		s.view = "stars" if s.view == "pitching" else "pitching"
+		Sfx.ui(&"ui/page")
 	if f.just(InputFrame.X):
 		s.view = "stars" if s.view == "info" else "info"
+		Sfx.ui(&"ui/page")
 	if f.just(InputFrame.START) and not s.ready():
 		s.placing = null
 		s.auto = not s.auto
+		Sfx.ui(&"ui/change")
 
 
 func _move_cursor(s: Picker, dir: Vector2i) -> void:
@@ -280,8 +286,10 @@ func _pick(s: Picker) -> void:
 	var c := roster[s.cursor]
 	if on_turn() != s or is_taken(c.id):
 		s.deny_t = 0.4
+		Sfx.ui(&"ui/deny")
 		return
 	s.placing = c
+	Sfx.ui(&"ui/lift")
 	if s.spots.has(s.spot):
 		s.spot = s.open_spots()[0]
 
@@ -293,21 +301,26 @@ func _pick(s: Picker) -> void:
 func _undo(s: Picker) -> void:
 	if s.placing:
 		s.placing = null
+		Sfx.ui(&"ui/back")
 		return
 	if s.auto:
 		s.auto = false
+		Sfx.ui(&"ui/change")
 		return
 	if _order.is_empty() or (vs_cpu and s.picks.is_empty()):
 		_finished = true
+		Sfx.ui(&"ui/back")
 		back.emit()
 		return
 	while vs_cpu and _order[-1] != s.index:
 		_drop_last(sides[_order.pop_back()])
 	if _order[-1] != s.index:
 		s.deny_t = 0.4
+		Sfx.ui(&"ui/deny")
 		return
 	_drop_last(s)
 	_order.pop_back()
+	Sfx.ui(&"ui/unpick")
 	_auto_t = 0.0
 
 

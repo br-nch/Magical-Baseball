@@ -8,6 +8,7 @@ extends Power
 const EXTRA_RUNS := 1
 const STROLL_SPEED := 0.55   # share of his own running speed on the way to first
 const CPU_CHANCE := 0.35     # at the start of an at-bat
+const BONUS_SOUND_AT := 0.9  # s after the ball goes out
 
 var fed := false             # he's had his donut this at-bat
 
@@ -44,6 +45,7 @@ func dress(fig: PlayerFigure) -> void:
 func on_batter_runs(_r: Runner, m) -> void:
 	if fed:
 		m.hud.sub_label.text = "%s thinks it's gone" % owner_character.display_name
+		m.sound(&"powers/stroll")
 
 
 func on_at_bat_over(_m) -> void:
@@ -52,6 +54,11 @@ func on_at_bat_over(_m) -> void:
 
 func home_run_bonus(_m) -> int:
 	return EXTRA_RUNS if fed else 0
+
+
+## Once the noise of the homer has had its moment.
+func on_home_run_bonus(m) -> void:
+	m.create_tween().tween_callback(m.sound.bind(&"powers/bonus")).set_delay(BONUS_SOUND_AT)
 
 
 func _strolling(r: Runner) -> bool:

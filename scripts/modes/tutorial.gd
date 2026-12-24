@@ -40,6 +40,7 @@ func _physics_process(_dt: float) -> void:
 	if (pressed & (InputFrame.A | InputFrame.START)) != 0:
 		play.emit()
 	elif (pressed & InputFrame.B) != 0:
+		Sfx.ui(&"ui/back")
 		back.emit()
 
 

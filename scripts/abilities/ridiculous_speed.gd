@@ -6,9 +6,18 @@ extends Power
 
 const BOOST := 2.5        # times his running speed, bases and field alike
 const SKID_TIME := 0.6    # s from standing to flat out, and back to a stop
+const ZOOM_AT := 0.5      # share of his top speed at which you hear him take off
+const SKID_FROM := 5.0    # m/s: slower than this his shoes don't squeal
+const SKID_EVERY := 0.6   # s between squeals
 
 var _vel := Vector3.ZERO         # his momentum while a player steers him
 var _heading_for := Vector3.INF  # where the last step should have left him
+# for the sounds: the body he was in last tick, where, how fast, and what's been heard
+var _body: Node3D
+var _was_at := Vector3.ZERO
+var _was_going := 0.0
+var _zoomed := false
+var _skid_wait := 0.0
 
 
 ## The dive bends his momentum instead of replacing it.
@@ -71,3 +80,33 @@ func steer(want: Vector3, f: Fielder, dt: float) -> Vector3:
 	_vel = v.move_toward(want, f.run_speed() / SKID_TIME * dt)
 	_heading_for = f.position + _vel * dt
 	return _vel
+
+
+## Off he goes: a zoom each time he takes off, and squealing shoes when he
+## turns or brakes on the slide.
+func on_play_tick(body: Node3D, m, dt: float) -> void:
+	var step := body.position - _was_at
+	step.y = 0.0
+	var fresh := body != _body or step.length() > 2.0   # put somewhere new for this play
+	_body = body
+	_was_at = body.position
+	if fresh:
+		_was_going = 0.0
+		_zoomed = false
+		return
+	var going := step.length() / dt
+	var top: float = body.run_speed() if body is Fielder else body.current_speed()
+	if not _zoomed and going > top * ZOOM_AT:
+		_zoomed = true
+		m.sound(&"powers/zoom", 0.0, 1.0, body.position)
+	elif going < top * 0.1:
+		_zoomed = false
+	_skid_wait = maxf(0.0, _skid_wait - dt)
+	if body is Fielder and going > SKID_FROM and _skid_wait == 0.0 and not body.busy():
+		var facing: Vector3 = body.figure.global_transform.basis.z.normalized()
+		var sideways := step.normalized().dot(facing) < 0.3
+		var braking := (_was_going - going) / dt > top / SKID_TIME * 0.5
+		if sideways or braking:
+			_skid_wait = SKID_EVERY
+			m.sound(&"powers/skid", 0.0, randf_range(0.93, 1.07), body.position)
+	_was_going = going

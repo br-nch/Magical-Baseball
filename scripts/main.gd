@@ -142,6 +142,8 @@ func _start_game(mode: String, away: TeamData = null, home: TeamData = null) -> 
 		_:
 			sources = [p_inputs[0], p_inputs[1]]
 	mode_now = mode
+	if mode in ["cpu", "2p"]:
+		Sfx.ui(&"ui/start")
 	match_node = MatchController.new()
 	match_node.audible = mode != "attract"
 	match_node.log_events = opts.has("log")
@@ -184,6 +186,7 @@ func _on_restart(mode: String) -> void:
 	if mode == "attract":
 		_start_game("attract")
 		return
+	Sfx.ui(&"ui/select")
 	_show_menu()
 
 
@@ -195,6 +198,7 @@ func _pause(note := "") -> void:
 		pause_menu.note = note
 		return
 	pause_menu = PauseMenu.new(note)
+	Sfx.ui(&"ui/pause")
 	add_child(pause_menu)
 	pause_menu.resumed.connect(_resume)
 	pause_menu.quit_to_menu.connect(func() -> void:
@@ -204,6 +208,7 @@ func _pause(note := "") -> void:
 
 
 func _resume() -> void:
+	Sfx.ui(&"ui/resume")
 	_close_pause()
 	_use_spare_pads(mode_now)
 	for p in p_inputs:

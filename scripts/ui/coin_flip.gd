@@ -25,6 +25,8 @@ var winner := 0
 var names: Array[String] = ["PLAYER 1", "PLAYER 2"]
 var _t := 0.0
 var _done := false
+var _tossed := false     # heard going up
+var _landed := false     # and coming down
 var _logos: Array[Texture2D] = []
 
 
@@ -48,6 +50,12 @@ func hurry() -> void:
 
 func _physics_process(dt: float) -> void:
 	_t += dt
+	if not _tossed and _t >= RISE:
+		_tossed = true
+		Sfx.ui(&"ui/coin_toss")
+	if not _landed and _t >= LANDS:
+		_landed = true
+		Sfx.ui(&"ui/coin_land")
 	if not _done and _t >= LANDS + HOLD:
 		_done = true
 		finished.emit(winner)

@@ -104,6 +104,7 @@ func _drive(s: Board, f: InputFrame, dt: float) -> void:
 	if s.locked:
 		if f.just(InputFrame.B):
 			s.locked = false
+			Sfx.ui(&"ui/back")
 		return
 	var dir := Vector2i.ZERO
 	if f.stick.length() > 0.55:
@@ -124,19 +125,27 @@ func _drive(s: Board, f: InputFrame, dt: float) -> void:
 		var next := _neighbour(s, Vector2(dir).normalized())
 		if next != "":
 			s.cursor = next
+			Sfx.ui(&"ui/move")
 	if f.just(InputFrame.A):
 		if s.held == "":
 			s.held = s.cursor
+			Sfx.ui(&"ui/lift")
 		else:
 			_drop(s)
+			Sfx.ui(&"ui/drop")
 	elif f.just(InputFrame.B):
+		if s.held != "":
+			Sfx.ui(&"ui/back")
 		s.held = ""
 	elif f.just(InputFrame.Y):
 		s.team.positions = RosterFactory.random_positions(s.team.lineup.size())
 		s.held = ""
+		Sfx.ui(&"ui/shuffle")
 	elif f.just(InputFrame.START):
 		s.held = ""
 		s.locked = true
+		if not sides[1 - s.index].locked:   # otherwise the game starts, with its own sound
+			Sfx.ui(&"ui/ready")
 
 
 ## Swap the held player with the one at the cursor: positions on the field,

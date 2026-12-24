@@ -98,11 +98,13 @@ func _physics_process(dt: float) -> void:
 	if fire:
 		if absi(dir) == 1:
 			sel = wrapi(sel + dir, 0, rows().size())
+			Sfx.ui(&"ui/move")
 		elif page == "options":
 			_change(rows()[sel].id, signi(dir))
 	if (pressed & (InputFrame.A | InputFrame.START)) != 0:
 		_activate()
 	elif (pressed & InputFrame.B) != 0 and page == "options":
+		Sfx.ui(&"ui/back")
 		GameModes.save_settings(settings)
 		open_page("main")
 	_view.queue_redraw()
@@ -112,13 +114,16 @@ func _activate() -> void:
 	var row: Dictionary = rows()[sel]
 	match row.id:
 		"options":
+			Sfx.ui(&"ui/select")
 			open_page("options")
 		"back":
+			Sfx.ui(&"ui/back")
 			GameModes.save_settings(settings)
 			open_page("main")
 		"innings", "park", "sound", "crowd":
 			_change(row.id, 1)
 		_:
+			Sfx.ui(&"ui/select")
 			chosen.emit(row.id)
 
 
@@ -132,6 +137,8 @@ func _change(id: String, step: int) -> void:
 		"sound", "crowd":
 			settings[id] = wrapi(int(settings[id]) + step, 0, Sfx.FULL_VOLUME + 1)
 			Sfx.apply_volumes(settings)
+	if has_choices(id):
+		Sfx.ui(&"ui/change")   # after the volume, so you hear the new one
 
 
 class View extends Control:

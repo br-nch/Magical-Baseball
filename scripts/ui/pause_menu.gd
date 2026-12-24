@@ -46,6 +46,7 @@ func _physics_process(_dt: float) -> void:
 		_stick_dir = dir
 		if dir != 0:
 			sel = wrapi(sel + dir, 0, ROWS.size())
+			Sfx.ui(&"ui/move")
 			_view.queue_redraw()
 	if (pressed & (InputFrame.START | InputFrame.B)) != 0:
 		resumed.emit()
@@ -53,6 +54,7 @@ func _physics_process(_dt: float) -> void:
 		if sel == 0:
 			resumed.emit()
 		else:
+			Sfx.ui(&"ui/back")
 			quit_to_menu.emit()
 
 

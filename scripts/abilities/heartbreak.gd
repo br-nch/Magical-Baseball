@@ -29,18 +29,20 @@ func modify_pitch(pitch: Dictionary) -> void:
 	_side = -_side
 
 
-func on_hit_allowed(pitcher: Fielder, _match) -> void:
+func on_hit_allowed(pitcher: Fielder, m) -> void:
 	sadness = mini(sadness + 1, MAX_SADNESS)
 	SadMood.of(pitcher.figure).amount = mood()
 	pitcher.figure.play("slump")
+	m.sound(&"powers/sob", 0.0, 1.0 - 0.05 * (sadness - 1))   # lower the sadder he is
 
 
-func on_strikeout(pitcher: Fielder, _match) -> void:
+func on_strikeout(pitcher: Fielder, m) -> void:
 	if sadness == 0:
 		return
 	sadness = 0
 	SadMood.of(pitcher.figure).amount = 0.0
 	pitcher.figure.play("celebrate")
+	m.sound(&"powers/cheer_up")
 
 
 ## A new pitch, or a new figure for a new inning: he's as sad as he was.

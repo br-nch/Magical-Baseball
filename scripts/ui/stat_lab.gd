@@ -30,11 +30,14 @@ func _input(event: InputEvent) -> void:
 
 func open() -> void:
 	is_open = true
+	Sfx.ui(&"ui/page")
 	match_node.set_physics_process(false)
 	_build()
 
 
 func close() -> void:
+	if is_open:
+		Sfx.ui(&"ui/page", 0.0, 0.8)
 	is_open = false
 	if panel:
 		panel.queue_free()

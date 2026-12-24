@@ -49,10 +49,12 @@ func activate(m) -> bool:
 		if m.phase != MatchController.Phase.PITCH_FLIGHT:
 			hungry = false
 			m.hud.flash("NOT HUNGRY", Color(0.8, 0.8, 0.8), 0.8)
+			m.sound(&"powers/not_hungry")
 		return false
 	if m.arrived:
 		return false
 	hungry = true
+	m.sound(&"powers/lick")
 	return true
 
 
@@ -79,6 +81,7 @@ func on_pitch_taken(m) -> void:
 	m._log("%s eats the pitch: %d eaten, size %.1f" % [owner_character.display_name, meals, body_size()])
 	m.batter_fig.add_meal(meals - 1)
 	m.batter_grew()
+	m.sound(&"powers/gulp", 0.0, 1.0 / sqrt(body_size()))   # a bigger belly sounds deeper
 
 
 func dress(fig: PlayerFigure) -> void:

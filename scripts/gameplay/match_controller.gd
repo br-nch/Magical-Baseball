@@ -854,6 +854,7 @@ func _tick_pre_pitch(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			kind = "special"
 		else:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
+			sound(&"ui/deny")
 	if kind != "":
 		_start_windup(kind)
 
@@ -916,11 +917,14 @@ func _batter_controls(dt: float, bat_in: InputFrame, in_flight: bool) -> void:
 	if not in_flight and bat_in.just(InputFrame.Y):
 		if star_armed:
 			star_armed = false
+			sound(&"powers/star_off")
 		elif state.stars[bat_team()] > 0:
 			star_armed = true
 			hud.flash(AbilityDB.star_swing_name(batter_char().star_swing_id) + " READY", Color(1, 0.9, 0.3), 1.0)
+			sound(&"powers/star_ready")
 		else:
 			hud.flash("NO STARS LEFT", Color(1, 0.6, 0.6), 0.8)
+			sound(&"ui/deny")
 	# Press A once the ball is in the air: contact swing, right away.
 	# Hold A from before the release: power swing, which goes on the let-go
 	# (time it to the ball). Letting go before the release cancels. Starting the
@@ -1506,6 +1510,7 @@ func _use_power(c: CharacterData) -> void:
 			hud.flash(pw.display_name() + "!", Color(0.9, 0.6, 1.0), 1.0)
 	else:
 		hud.flash("%s has no power yet" % c.display_name, Color(0.8, 0.8, 0.8), 0.8)
+		sound(&"ui/deny")
 
 
 # ---------------------------------------------------------------- ball in play
@@ -1664,6 +1669,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			f.move_to(_ai_target(f), dt)
 		f.position = stage.clamp_in_play(f.position)
 		f.position.y = stage.stand_height(f.position.x, f.position.z) + f.air
+		if f.power:
+			f.power.on_play_tick(f, self, dt)
 	# 3. catches
 	if holder == null and ball.state == Ball.State.LIVE:
 		for f in fielders:
@@ -1724,6 +1731,8 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 			_move_runner(r, dt)
 			if phase != Phase.IN_PLAY:
 				return
+			if r.power:
+				r.power.on_play_tick(r, self, dt)
 	_check_passing()
 	if phase != Phase.IN_PLAY:
 		return
@@ -1925,6 +1934,7 @@ func _pull_toward(f: Fielder, reach: float) -> bool:
 	if pulled_by != f:
 		pulled_by = f
 		f.figure.play(f.character.catch_anim, 0.0)
+		sound(&"powers/wand_pull", 0.0, 1.0, f.position)
 		_log("%s pulls the ball in" % f.pos_name)
 	var to := f.hand_pos() - ball.position
 	ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
@@ -2454,6 +2464,7 @@ func _home_run() -> void:
 		hud.sub_label.text = "%d run%s" % [runs, "" if runs == 1 else "s"]
 	if extra > 0:
 		hud.sub_label.text = "%d runs (+%d %s)" % [runs, bonus + extra, pw.display_name().to_lower()]
+		pw.on_home_run_bonus(self)
 	_log("HOME RUN, %d runs" % runs)
 	crowd.react(&"roar", bat_team())
 	_log("AB_RESULT HR base=4")
