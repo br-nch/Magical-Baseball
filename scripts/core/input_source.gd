@@ -14,6 +14,11 @@ func describe() -> String:
 	return "None"
 
 
+## A short private buzz for this player only (controllers).
+func nudge() -> void:
+	pass
+
+
 func finish(f: InputFrame, held: int) -> InputFrame:
 	f.held = held
 	f.pressed = held & ~_prev

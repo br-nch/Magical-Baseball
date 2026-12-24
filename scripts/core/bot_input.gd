@@ -228,6 +228,9 @@ func _decide(m) -> void:
 	var seen: Vector2 = heading + Vector2(rng.randfn(0.0, BAT_READ_ERR), rng.randfn(0.0, BAT_READ_ERR))
 	seen.x += float(m.pitch.get("bow", 0.0)) * BOW_READ_ERR
 	var looks_strike: bool = m.in_zone(seen)
+	var pw: Power = m.power_of(m.batter_char())
+	if pw and pw.flips_call():
+		looks_strike = not looks_strike   # go by what it will be called
 	var strikes: int = m.state.strikes
 	var balls: int = m.state.balls
 	var p_swing := SWING_IN_ZONE if looks_strike else SWING_OUT_ZONE
