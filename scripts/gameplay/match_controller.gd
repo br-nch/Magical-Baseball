@@ -1241,6 +1241,9 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 		pw.modify_hit(hit)
 	_log("contact q=%.2f speed=%.1f launch=%.0f spray=%.0f" % [q, hit.speed, hit.launch, hit.spray])
 	play_was_bunt = false
+	# where on the bat: out toward the end or in by the hands (a swing that's
+	# early catches it out there, a late one is jammed), and over or under it
+	BatSounds.swing(self, Vector2((b2.x - cursor.x) * hand / reach - 0.5 * err / window, -dy / reach), q, hit.speed)
 	_launch_hit(hit)
 
 
@@ -1248,6 +1251,7 @@ func _contact_swing(b2: Vector2, err: float, window: float, dist: float, reach: 
 ## If he holds it, it's a strike like a swing and miss, so it can be strike
 ## three. If he doesn't, it's a plain foul ball.
 func _foul_tip() -> void:
+	BatSounds.tip(self)
 	if batter_anim:
 		batter_anim.contact()
 	var catcher := fielder_by_pos["C"] as Fielder
@@ -1290,6 +1294,7 @@ func _contact_bunt(b2: Vector2) -> void:
 		hud.flash("CHOPPED IT", Color(1, 0.8, 0.5), 0.8)
 	_log("bunt %s off=%.2f,%.2f speed=%.1f launch=%.0f spray=%.0f" % [hit.kind, (b2.x - cursor.x) / bunt_reach(), (b2.y - cursor.y) / bunt_reach(), hit.speed, hit.launch, hit.spray])
 	play_was_bunt = true
+	BatSounds.bunt(self, hit.kind)
 	_launch_hit(hit)
 
 
