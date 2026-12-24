@@ -315,6 +315,38 @@ def between():
     return room(place((0, wood(640, 0.1, 0.6)), (0.075, wood(500, 0.12, 0.6)), (0.17, slide)), 0.12)
 
 
+def _slurp(d, f0, f1, seed):
+    """Something wet pulled in, wobbling faster and faster."""
+    f = glide(d, [(0, f0), (d, f1)])
+    wet = 0.6 + 0.4 * np.sin(osc(glide(d, [(0, 22), (d, 48)])))
+    x = swept_noise(d, f, 380, seed) + 0.35 * np.sin(osc(f * 0.6))
+    return x * wet * glide(d, [(0, 0), (d * 0.2, 0.8), (d * 0.8, 1), (d, 0)])
+
+
+def tongue():
+    """Gremlin's tongue shoots out: a stretchy thwip."""
+    d = 0.2
+    f = glide(d, [(0, 260), (0.13, 1150), (d, 900)]) * (1 + 0.05 * np.sin(2 * np.pi * 38 * times(d)))
+    band_ = sum(np.sin(k * osc(f)) / k for k in (1, 2, 3)) * env(d, 0.004, 0.08)
+    air = swept_noise(d, glide(d, [(0, 900), (0.13, 4200), (d, 2500)]), 900, 51) * env(d, 0.01, 0.1)
+    pop = np.sin(osc(glide(0.05, [(0, 900), (0.05, 250)]))) * env(0.05, 0.001, 0.02, 0.015)
+    return place((0, pop * 0.9), (0.005, band_ * 0.4 + air * 0.6))
+
+
+def tongue_catch():
+    """The ball sticks to it, and in it comes."""
+    d = 0.09
+    splat = band(rng(52).standard_normal(int(RATE * d)), 300, 2600) * env(d, 0.0005, 0.04, 0.016)
+    smack = np.sin(osc(glide(0.06, [(0, 1000), (0.06, 380)]))) * env(0.06, 0.001, 0.02, 0.018)
+    return place((0, splat * 0.9), (0, np.sin(osc(glide(d, [(0, 330), (d, 120)]))) * env(d, 0.001, 0.04, 0.03)),
+                 (0.07, _slurp(0.2, 700, 2100, 53) * 0.8), (0.28, smack * 0.9))
+
+
+def tongue_miss():
+    """Nothing on it: he reels it back in."""
+    return place((0, _slurp(0.28, 1500, 600, 54)), (0.28, np.sin(osc(glide(0.07, [(0, 420), (0.07, 190)]))) * env(0.07, 0.002, 0.03, 0.03) * 0.8))
+
+
 def _chip(f, d, loud=1.0):
     ph = osc(np.full(int(RATE * d), float(f)))
     return loud * sum(np.sin(k * ph) / k for k in (1, 3, 5, 7)) * env(d, 0.002, 0.012)
@@ -352,7 +384,8 @@ POWERS = {
     'star_ready': -20, 'star_off': -23,
     'zoom': -16, 'skid': -21, 'platter': -18, 'lick': -18, 'not_hungry': -19, 'gulp': -14,
     'sob': -18, 'cheer_up': -17, 'bite_1': -18, 'bite_2': -18, 'last_bite': -16, 'swallow': -17,
-    'stroll': -21, 'bonus': -16, 'wand_pull': -19, 'timber': -15, 'between': -18, 'ask': -17, 'think': -22, 'verdict': -15,
+    'stroll': -21, 'bonus': -16, 'wand_pull': -19, 'tongue': -17, 'tongue_catch': -16, 'tongue_miss': -21,
+    'timber': -15, 'between': -18, 'ask': -17, 'think': -22, 'verdict': -15,
 }
 
 

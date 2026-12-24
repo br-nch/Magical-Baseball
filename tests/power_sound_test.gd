@@ -21,11 +21,11 @@ var fails := 0
 func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	var bat_ids: Array[StringName] = [&"grok", &"blobber", &"home_run", &"sonnet", &"goose"]
-	var fld_ids: Array[StringName] = [&"pierrot", &"sterling", &"tratchuar", &"stilts"]
+	var fld_ids: Array[StringName] = [&"pierrot", &"sterling", &"tratchuar", &"stilts", &"gremlin"]
 	bat_ids.append_array(RosterFactory.random_ids(rng, 4, bat_ids + fld_ids))
-	fld_ids.append_array(RosterFactory.random_ids(rng, 5, bat_ids + fld_ids))
+	fld_ids.append_array(RosterFactory.random_ids(rng, 4, bat_ids + fld_ids))
 	var spots := {}
-	var order := ["P", "SS", "2B", "1B", "C", "3B", "LF", "CF", "RF"]
+	var order := ["P", "SS", "2B", "1B", "3B", "C", "LF", "CF", "RF"]
 	for i in 9:
 		spots[order[i]] = i
 	var away := RosterFactory.team_from_ids("Away", "AWY", Color.RED, Color.WHITE, bat_ids)
@@ -118,6 +118,21 @@ func _run() -> void:
 		tall.tick_move(DT)
 		tall.power.on_play_tick(tall, m, DT)
 	_heard("timber, once a fall", [&"powers/timber"])
+
+	# Gremlin: once for nothing, once with the ball on it
+	_up(4)
+	_hit()
+	var g: Fielder = m.fielder_by_pos["3B"]
+	for miss in [true, false]:
+		g.dive(Vector3.RIGHT)
+		for i in 60:
+			g.tick_move(DT)
+			g.power.on_play_tick(g, m, DT)
+			if i == 10 and not miss:
+				m.ball.has_bounced = true
+				m.ball_touched = true
+				m._on_catch(g)
+	_heard("his tongue out, back empty, then out and a catch", [&"powers/tongue", &"powers/tongue_miss", &"powers/tongue", &"powers/tongue_catch"])
 
 	# Sonnet turning round in the field
 	var p := RidiculousSpeed.new()
