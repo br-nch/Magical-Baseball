@@ -135,6 +135,13 @@ static func ink_on(felt_color: Color) -> Color:
 	return INK if felt_color.get_luminance() > 0.45 else CREAM
 
 
+## A team's colour as felt dark enough for cream and gold lettering.
+static func deep(color: Color) -> Color:
+	while color.get_luminance() > 0.38:
+		color = color.darkened(0.08)
+	return color
+
+
 ## A square felt banner with a cream binding down the left and a stitched edge.
 static func banner(ci: CanvasItem, r: Rect2, color: Color) -> void:
 	ci.draw_rect(Rect2(r.position + Vector2(4, 7), r.size), SHADOW)

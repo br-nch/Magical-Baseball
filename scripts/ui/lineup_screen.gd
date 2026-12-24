@@ -222,7 +222,7 @@ class View extends Control:
 
 	func _draw_side(s: LineupScreen.Board, pos: Vector2, sz: Vector2) -> void:
 		var accent: Color = s.team.primary.lightened(0.35)
-		MenuArt.banner(self, Rect2(pos, sz), s.team.primary)
+		MenuArt.banner(self, Rect2(pos, sz), MenuArt.deep(s.team.primary))
 		var who := "CPU" if s.cpu else "P%d" % (s.index + 1)
 		MenuArt.word(self, pos + Vector2(36, 40), who, 22, MenuArt.GOLD, MenuArt.VARSITY)
 		MenuArt.word(self, pos + Vector2(48 + MenuArt.width(who, 22, MenuArt.VARSITY), 40), s.team.team_name, 22, MenuArt.CREAM, MenuArt.VARSITY)
