@@ -28,7 +28,7 @@ func _run() -> void:
 	m.sound(&"powers/honk")
 	m.sound(&"powers/honk", -3.0, 1.1, Vector3(5, 1, -20))
 	_check("a real one isn't", Sfx.last_played == &"powers/honk")
-	var flat := m.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer)
+	var flat := m.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer and n.bus == Sfx.SFX)   # not the crowd
 	var placed := m.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D)
 	_check("one flat, one in the park", flat.size() == 1 and placed.size() == 1)
 	_check("placed where asked", placed.size() == 1 and placed[0].global_position.is_equal_approx(m.to_global(Vector3(5, 1, -20))))
