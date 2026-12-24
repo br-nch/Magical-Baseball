@@ -6,6 +6,7 @@ uniform sampler2D picture : source_color, filter_linear, repeat_disable;
 uniform float clock = 0.0;   // seconds since the cut
 uniform float snow = 1.0;    // 1 = nothing but static
 uniform float tear = 0.3;    // how badly the picture is torn sideways
+uniform float dark = 0.0;    // 1 = the picture has died: black but for a trace of grain
 uniform float clear = 0.0;   // 1 = the static has broken up completely
 
 const float LINES = 240.0;
@@ -26,7 +27,7 @@ void fragment() {
 	float slip = (hash(vec2(band, tick)) - 0.5) * step(0.72, hash(vec2(band, tick + 9.0)));
 	float wobble = sin(UV.y * 40.0 + clock * 30.0) * 0.002;
 	vec2 uv = vec2(UV.x + slip * 0.12 * tear + wobble, UV.y);
-	float split = 0.004 + 0.010 * tear;
+	float split = 0.005 + 0.003 * tear;
 	vec3 film = vec3(texture(picture, uv + vec2(split, 0.0)).r, texture(picture, uv).g, texture(picture, uv - vec2(split, 0.0)).b);
 
 	// grain in short horizontal dashes, like a dead channel
@@ -40,6 +41,7 @@ void fragment() {
 
 	vec3 col = mix(film, noise, snow);
 	col *= 0.86 + 0.14 * sin(UV.y * LINES * 6.28318);
+	col = mix(col, vec3(0.03) * grain, dark);
 	vec2 c = UV - 0.5;
 	col *= 1.0 - dot(c, c) * 0.9;
 

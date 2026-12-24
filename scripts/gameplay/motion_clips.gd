@@ -447,15 +447,17 @@ static func loom() -> Array:
 	return [[0, still], [9, still], [22, P({head = Vector3(0, 6, 26), chest = Vector3(0, 10, 0)}, still)]]
 
 
-## Up against the glass: both hands reaching past the camera, head twitching.
+## Up against the glass: arms reaching past the camera on both sides, the head
+## thrashing from side to side the whole time.
 static func lunge() -> Array:
-	var a := P({off = Vector3(0, -0.10, -0.06), chest = Vector3(0, 22, 0), head = Vector3(0, -12, 20),
+	var a := P({off = Vector3(0, -0.10, -0.06), chest = Vector3(0, 22, 0), head = Vector3(0, -12, 0),
 			handL = Vector3(0.34, -0.62, 1.16), handR = Vector3(-0.34, -0.62, 1.16), fistL = Vector3(0.2, -0.3, 1), fistR = Vector3(-0.2, -0.3, 1),
 			elbowL = Vector3(1, 0.2, -0.2), elbowR = Vector3(-1, 0.2, -0.2)})
 	var keys := [[0, a]]
-	var tilts := [-16.0, 14.0, 4.0, -22.0, -18.0, 10.0]
-	for i in tilts.size():
-		keys.append([4 + i * 3, P({head = Vector3(tilts[i] * 0.3, -12, tilts[i])}, a)])
+	for i in 16:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		var much := 0.6 + 0.4 * absf(sin(i * 1.7))
+		keys.append([2 + i * 2, P({head = Vector3(9 * s * much, -12 + 5 * sin(i * 2.9), 19 * s * much), chest = Vector3(4 * s, 22, 5 * s)}, a)])
 	return keys
 
 

@@ -1,8 +1,9 @@
 class_name JumpscareCut
 extends CanvasLayer
 ## The Entity's jumpscare on screen: the picture cuts to TV static, he stands
-## far off in it, is suddenly closer, closer, then lunges at the glass; static
-## again, and it clears on the play with him already behind the runner.
+## far off in it, is suddenly closer, closer. The picture dies: black, dead
+## quiet. Then he's in your face, mouth torn open, screaming and thrashing.
+## Static again, and it clears on the play with him already behind the runner.
 ##
 ## The whole match is switched off meanwhile (players, ball, camera and CPU
 ## alike), so nobody loses time to it. Pausing the game pauses this too.
@@ -12,13 +13,20 @@ extends CanvasLayer
 
 const STALK_AT: Array[float] = [0.3, 0.47, 0.62]   # s: each time he's suddenly nearer
 const STALK_DIST: Array[float] = [6.5, 4.2, 2.7]   # m from the camera
-const LUNGE_AT := 0.78
-const LUNGE_TIME := 0.13
-const SNOW_AT := 1.3           # static swallows him again
-const CLEAR_AT := 1.45         # and starts to break up over the play
-const END_AT := 1.7
-const FACE_DIST := 0.46        # m: how close his face gets
+const DARK_AT := 0.8           # the picture and the sound cut out
+const LUNGE_AT := 1.1          # and he's there, with the scream
+const LUNGE_TIME := 0.09
+const SNOW_AT := 1.95          # static swallows him again
+const CLEAR_AT := 2.05         # and starts to break up over the play
+const END_AT := 2.3
+const FACE_DIST := 0.40        # m: how close his face gets
+const SWALLOW_DIST := 0.29     # by the end you're nearly in his mouth
+const STATIC_DB := -4.0
+const SCREAM_DB := 0.0
 const EYES_UP := 0.33          # m from the base of his skull to between the eyes and the mouth
+const FACE_BELOW := -0.07      # m: the camera looks this far under his eyes, the jaw hangs so low
+const MOUTH_BELOW := -0.13     # and sinks to here, into his mouth
+const FLESH := Color(0.80, 0.80, 0.77)
 const HEIGHT := 360            # px: an old tape, not a crisp render
 
 var t := 0.0
@@ -29,6 +37,9 @@ var _vp: SubViewport
 var _cam: Camera3D
 var _lamp: OmniLight3D
 var _fig: PlayerFigure
+var _face: JumpscareFace
+var _hiss: AudioStreamPlayer
+var _screamed := false
 var _rect: ColorRect
 var _mat: ShaderMaterial
 
@@ -52,6 +63,8 @@ func _ready() -> void:
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rect.material = _mat
 	add_child(_rect)
+	if _match.audible:
+		_hiss = Sfx.loop(self, &"powers/static", STATIC_DB)
 	_show(0.0)
 
 
@@ -103,10 +116,24 @@ func _finish() -> void:
 func _show(now: float) -> void:
 	_mat.set_shader_parameter("clock", now)
 	_mat.set_shader_parameter("snow", _snow(now))
-	_mat.set_shader_parameter("tear", 1.0 if now >= LUNGE_AT else 0.35)
+	_mat.set_shader_parameter("tear", 0.7 if now >= LUNGE_AT else 0.35)
+	_mat.set_shader_parameter("dark", 1.0 if now >= DARK_AT and now < LUNGE_AT else 0.0)
 	_mat.set_shader_parameter("clear", smoothstep(CLEAR_AT, END_AT, now))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if now < CLEAR_AT else SubViewport.UPDATE_DISABLED
 	_frame(now)
+	_hear(now)
+
+
+## The static drops out with the picture, the scream comes with the face and
+## is cut off by the static coming back.
+func _hear(now: float) -> void:
+	if _hiss == null:
+		return
+	_hiss.stream_paused = now >= DARK_AT and now < SNOW_AT
+	_hiss.volume_db = STATIC_DB - 30.0 * smoothstep(CLEAR_AT, END_AT, now)
+	if now >= LUNGE_AT and not _screamed:
+		_screamed = true
+		Sfx.play(self, &"powers/scream", SCREAM_DB)
 
 
 ## How much of the picture is static: all of it, then thinner each time he is
@@ -115,7 +142,7 @@ func _snow(now: float) -> float:
 	if now < STALK_AT[0] or now >= SNOW_AT:
 		return 1.0
 	if now >= LUNGE_AT:
-		return maxf(0.12, lerpf(0.12, 1.0, smoothstep(SNOW_AT - 0.1, SNOW_AT, now)))
+		return lerpf(0.06, 1.0, smoothstep(SNOW_AT - 0.06, SNOW_AT, now))
 	var since := now
 	for a in STALK_AT:
 		if now >= a:
@@ -135,20 +162,24 @@ func _frame(now: float) -> void:
 		_cam.look_at(Vector3(0.0, head.y - 0.25, 0.0))
 		_cam.rotation.z = [0.0, 0.05, -0.08][i]
 		return
-	if _fig.current != "lunge":
+	if _face == null:
+		_face = JumpscareFace.new(_fig.skeleton, FLESH)
+		_fig.skeleton.add_child(_face)
 		_fig.play("lunge")
-	var k := clampf((now - LUNGE_AT) / LUNGE_TIME, 0.0, 1.0)
-	var rush := 1.0 - pow(1.0 - k, 3.0)
-	# still creeping in, and shaking hard at first
-	var held := maxf(0.0, now - LUNGE_AT - LUNGE_TIME)
-	var dist := lerpf(STALK_DIST[-1], FACE_DIST, rush) - held * 0.18
-	var shake := 0.035 * exp(-held * 5.0) + 0.006
-	var jolt := Vector3(sin(now * 97.0), sin(now * 121.0 + 1.0), 0.0) * shake * rush
-	_cam.fov = lerpf(40.0, 62.0, rush)
-	_lamp.light_energy = lerpf(STALK_DIST[-1] * 2.5, 1.3, rush)
-	_cam.position = head + Vector3(0.0, -0.05, dist) + jolt
-	_cam.look_at(head + jolt * 0.6)
-	_cam.rotation.z += sin(now * 71.0) * shake * 1.5
+	var held := now - LUNGE_AT
+	var rush := 1.0 - pow(1.0 - clampf(held / LUNGE_TIME, 0.0, 1.0), 2.0)
+	var in_close := smoothstep(0.48, SNOW_AT - LUNGE_AT, held)
+	# the jaw snaps open and keeps quivering, wider towards the end
+	_face.open = clampf(rush * (0.72 + 0.10 * sin(now * 83.0)) + in_close * 0.2, 0.0, 1.0)
+	var dist := lerpf(STALK_DIST[-1] * 0.5, lerpf(FACE_DIST, SWALLOW_DIST, in_close), rush)
+	# it never lets up: he thrashes at the glass from one side to the other
+	var jolt := Vector3(sin(now * 97.0) + 0.6 * sin(now * 53.0), sin(now * 121.0 + 1.0), 0.0) * 0.016 * rush
+	var aim := head + Vector3(0.0, lerpf(FACE_BELOW, MOUTH_BELOW, in_close), 0.0)
+	_cam.fov = lerpf(50.0, 74.0, rush)
+	_lamp.light_energy = lerpf(2.4, 1.2, rush)
+	_cam.position = aim + Vector3(0.0, -0.03, dist) + jolt
+	_cam.look_at(aim + jolt * 0.4)
+	_cam.rotation.z += sin(now * 71.0) * 0.07 * rush
 
 
 ## Middle of his face, wherever the pose has put it.

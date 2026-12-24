@@ -240,6 +240,10 @@ func _watch_cut() -> bool:
 	cut_ticks += 1
 	if cut_ticks == 60:
 		_check("nothing moves during the cut", _runner(0).position == frozen_at)
+	if cut_ticks == int(JumpscareCut.LUNGE_AT / DT) - 6:
+		_check("quiet before the lunge", Sfx.last_played != &"powers/scream")
+	if cut_ticks == int(JumpscareCut.LUNGE_AT / DT) + 6:
+		_check("then the scream", Sfx.last_played == &"powers/scream")
 	if cut_ticks < int(JumpscareCut.END_AT / DT) + 12:
 		return false
 	_check("play goes on after it", m.process_mode == Node.PROCESS_MODE_INHERIT and _runner(0).position != frozen_at)

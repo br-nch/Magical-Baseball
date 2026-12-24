@@ -49,6 +49,7 @@ func activate(m) -> bool:
 	# the attract game behind the menus has no HUD: no full-screen scares there
 	if m.hud.visible:
 		m.add_child(JumpscareCut.new(m, owner_character))
+	m.crowd.react(&"gasp")   # heard once play resumes
 	return true
 
 
