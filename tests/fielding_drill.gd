@@ -13,6 +13,10 @@ const DRILLS := {
 	"stilts": [&"stilts", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
 	"stilts_fly": [&"stilts", Vector3(-3, 0, -33), Vector3(0, 1.0, 0), Vector3(0.0, 13.0, -11.0), true, 1.0],
 	"gremlin": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 1.0, 0), Vector3(-8.0, 4.2, -17.0), false, 1.0],
+	# a number at the end: the dive button, that many seconds in, straight at the ball's line
+	"tongue_gb": [&"gremlin", Vector3(-4, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, -1.0, 1.1],
+	"tongue_liner": [&"gremlin", Vector3(-8.5, 0, -20), Vector3(0, 1.0, 0), Vector3(-15.0, 2.6, -24.0), false, 1.0, 0.58],
+	"tongue_miss": [&"gremlin", Vector3(-4, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, -1.0, 0.7],
 	"gremlin_gb": [&"gremlin", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
 	"wizard": [&"tratchuar", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-10.0, -1.0, -16.0), false, 1.0],
 	"entity": [&"entity", Vector3(-8, 0, -18), Vector3(0, 0.8, 0), Vector3(-8.0, -1.0, -17.0), false, 1.0],
@@ -76,6 +80,7 @@ func _next() -> void:
 	var d: Array = DRILLS[names[cur]]
 	f = Fielder.new()
 	root.add_child(f)
+	f.power = AbilityDB.create_power(CharacterDB.get_character(d[0]).power_id)
 	f.setup(CharacterDB.instance(d[0]), "SS", d[1], team)
 	f.face_point(d[2])
 	ball.launch(d[2], d[3])
@@ -106,8 +111,14 @@ func _physics_process(dt: float) -> bool:
 		catch_r = maxf(catch_r, f.character.pull_catch_range)
 	if holder == null and ball.state == Ball.State.LIVE:
 		ball.step(dt, stage)
+		if d.size() > 6 and t >= d[6] and t - dt < d[6]:
+			var line := Vector3(ball.vel.x, 0, ball.vel.z).normalized()
+			var past: Vector3 = d[2] + line * (f.position - d[2]).dot(line)
+			f.dive(past - f.position)
 		# chase: run to where the ball comes down (fly) or cut it off (grounder)
-		if d[4]:
+		if f.busy():
+			f.tick_move(dt)
+		elif d[4]:
 			var goal := ball.predict_landing()
 			if ball.on_ground or ball.position.y < 2.0:
 				# cut it off: the nearest point on its line
@@ -126,14 +137,20 @@ func _physics_process(dt: float) -> bool:
 			ball.vel = to.normalized() * maxf(14.0, ball.vel.length())
 			if f.figure.current != f.character.catch_anim:
 				f.figure.play(f.character.catch_anim)
-		if flat < real_r and ball.position.y - f.position.y < f.character.catch_height(1.95):
+		if f.busy():
+			flat = Vector2(ball.position.x, ball.position.z).distance_to(Vector2(f.catch_center(ball.position).x, f.catch_center(ball.position).z))
+			real_r = f.catch_radius(1.1, ball.vel.length()) if f.going_for_it() else 0.0
+		if flat < real_r and ball.position.y - f.position.y < f.catch_height(1.95):
 			holder = f
 			f.has_ball = true
 			transfer = 0.3 if ball.has_bounced else 0.4
 			f.anim.on_catch(ball.position, transfer, f.last_speed > 2.0)
 			ball.hold()
 	elif holder:
-		f.move_to(f.position, dt)
+		if f.busy():
+			f.tick_move(dt)
+		else:
+			f.move_to(f.position, dt)
 		transfer -= dt
 		if runner and not threw:
 			# tag the runner sliding in
@@ -179,7 +196,7 @@ func _process(_dt: float) -> bool:
 		return false
 	tick += 1
 	var d: Array = DRILLS[names[cur]]
-	var sc := 1.8 if f.character.model_id == "stilts" else 1.0
+	var sc := 1.8 if f.character.model_id == "stilts" or d.size() > 6 else 1.0
 	var c := f.position + Vector3.UP * 0.7 * sc
 	var away := Vector3(-f.position.x, 0, -f.position.z).normalized()
 	var side := away.cross(Vector3.UP) * float(d[5])
