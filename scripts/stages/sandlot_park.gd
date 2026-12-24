@@ -40,7 +40,6 @@ const NO_COLLISION_NODES := ["left_wall", "base", "home_plate", "rubber"]
 
 func _init() -> void:
 	stage_name = "Sandlot"
-	fence_is = &"tin"
 
 
 func build() -> void:
@@ -145,6 +144,11 @@ func _environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
+
+
+## The tall wall in left is corrugated tin, the rest is planks.
+func fence_is_at(p: Vector3) -> StringName:
+	return &"tin" if fence_height_at(p) > fence_height + 0.01 else &"wood"
 
 
 func collide_obstacles(ball: Ball) -> bool:

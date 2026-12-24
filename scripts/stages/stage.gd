@@ -99,7 +99,11 @@ func _fence_ray(angle: float) -> Array:
 ## What the ball last bounced off in collide_obstacles() or collide_scenery():
 ## metal, wood, leaves or donut. Only for the sound of it.
 var touched := &"metal"
-var fence_is := &"wood"   # what the outfield wall is made of: wood or tin
+
+
+## What the outfield wall is made of at p: wood or tin.
+func fence_is_at(_p: Vector3) -> StringName:
+	return &"wood"
 
 
 ## Bounce a ball off in-play obstacles. Returns true on a hit.

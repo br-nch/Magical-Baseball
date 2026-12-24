@@ -162,7 +162,7 @@ def bounce_grass(k, rng):
 
 
 def fence_tin(k, rng):
-    """The sandlot's outfield wall is old corrugated tin: a clang that rattles."""
+    """The sandlot's tall wall in left is old corrugated tin: a clang that rattles."""
     base = [173.0, 196.0, 158.0][k]
     ratio = [1, 1.51, 2.13, 2.74, 3.46, 4.31, 5.23, 6.71, 8.4, 10.3, 12.9]
     modes = [(base * r * rng.uniform(0.98, 1.02), (1.0 if i else 0.7) / (1 + 0.28 * i), 0.95 / (1 + 0.24 * i))

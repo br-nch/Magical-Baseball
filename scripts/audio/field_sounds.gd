@@ -117,7 +117,7 @@ func _on_ball_hit(what: StringName, speed: float) -> void:
 		&"ground":
 			_play(_bounce_at(at), lerpf(-15.0, -1.0, sqrt(clampf(speed / 14.0, 0.0, 1.0))), at)
 		&"fence":
-			_play(&"fence_tin" if m.stage.fence_is == &"tin" else &"hit_wood", lerpf(-10.0, 2.0, hard), at)
+			_play(&"fence_tin" if m.stage.fence_is_at(at) == &"tin" else &"hit_wood", lerpf(-10.0, 2.0, hard), at)
 		_:
 			_play("hit_" + what, lerpf(-12.0, 0.0, hard), at)
 
@@ -141,7 +141,7 @@ func _physics_process(dt: float) -> void:
 		if _call.in <= 0.0:
 			var what: StringName = _call.what
 			_call = {}
-			m.sound("umpire/" + what, 0.0, 1.0, Vector3.INF, Sfx.VOICE)
+			m.sound("umpire/" + what, -2.0, 1.0, Vector3.INF, Sfx.VOICE)
 	if m.phase == MatchController.Phase.PITCH_FLIGHT:
 		_listen_for_dirt()
 	var live := m.phase == MatchController.Phase.IN_PLAY

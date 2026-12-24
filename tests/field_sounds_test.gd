@@ -107,10 +107,11 @@ func _run() -> void:
 	_check("a hop on the infield", _run_for(1.5).has("field/bounce_dirt"))
 	m.ball.launch(Vector3(0, 3, -38), Vector3(0, 0, -2))
 	_check("a hop in the outfield", _run_for(1.5).has("field/bounce_grass"))
-	var wall := m.stage.fence_distance(0.0)
 	m.ball.allow_exit = false
-	m.ball.launch(Vector3(0, 1, -wall + 3), Vector3(0, 2, -15))
-	_check("off the tin wall", _run_for(0.5).has("field/fence_tin"))
+	for w in [["left: tin", -0.6, "field/fence_tin"], ["center: planks", 0.05, "field/hit_wood"]]:
+		var out := Vector3(sin(w[1]), 0, -cos(w[1]))
+		m.ball.launch(out * (m.stage.fence_distance(w[1]) - 3.0) + Vector3.UP, out * 15.0 + Vector3.UP * 2.0)
+		_check("off the wall in " + w[0], _run_for(0.5).has(w[2]))
 	_run_for(3.0)
 	var still := _run_for(3.0)
 	_check("a ball lying still is quiet %s" % [still], still.is_empty())
