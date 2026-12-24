@@ -100,18 +100,26 @@ func _run() -> void:
 	_check(m.hud.center_label.text == "", "the ordinary call isn't shown")
 	_finish(r)
 	_check(m.state.balls == 2 and m.state.strikes == 1, "strike -> ball (%d-%d)" % [m.state.balls, m.state.strikes])
-	_check(not pw.flips_call() and pw.used, "used up")
+	_check(not pw.flips_call(), "only that pitch")
 	_check(m.camera.mode == BroadcastCamera.Mode.PITCH, "back to the plate")
 	_check(m.pitch_mark.visible, "the dot shows where it crossed")
 	for i in 90:
 		m._physics_process(DT)
 	_check(m.phase == MatchController.Phase.PRE_PITCH, "the game goes on")
 
-	# once a game, whoever is watching
+	# as often as she likes, but it has to be called for every pitch
+	_at_bat(0, 0, false)
+	_check(_pitch(true) == null and m.state.strikes == 1, "an ordinary strike when she doesn't call it")
+	for i in 3:
+		_at_bat(0, 0, false)
+		m._use_power(grok)
+		_check(pw.flips_call() and pad.nudges == 2 + i, "works again (%d)" % i)
+		_finish(_pitch(true))
+		_check(m.state.balls == 1 and m.state.strikes == 0, "and turns the call again (%d)" % i)
 	_at_bat(0, 0, false)
 	m._use_power(grok)
-	_check(not pw.flips_call(), "once a game")
-	_check(_pitch(true) == null and m.state.strikes == 1, "an ordinary strike after that")
+	m._begin_pitch()
+	_check(not pw.flips_call(), "a call that never got its pitch doesn't carry over")
 
 	# the backfire, and the counts that end the at-bat
 	_at_bat(0, 0)
@@ -136,7 +144,7 @@ func _run() -> void:
 		m._use_power(grok)
 		_check(_pitch(true, not bunt, bunt) == null and m.state.strikes == 1, "a miss is a strike (bunt %s)" % bunt)
 		pw = m.power_of(grok)
-		_check(pw.used and not pw.flips_call(), "and the power is gone")
+		_check(not pw.flips_call(), "and it is wasted")
 		_at_bat(0, 0, false)
 		_check(_pitch(true) == null, "the next pitch is called as usual")
 
@@ -149,12 +157,12 @@ func _run() -> void:
 	m._start_windup("control")
 	m._release_pitch()
 	m._use_power(grok)
-	_check(not m.power_of(grok).flips_call() and not m.power_of(grok).used, "not once it's in the air")
+	_check(not m.power_of(grok).flips_call(), "not once it's in the air")
 
 	# only while she's the one batting
 	_at_bat(0, 0)
 	m.state.batter_idx[0] = (m.teams[0].lineup.find(grok) + 1) % 9
 	m._begin_pitch()
 	m._use_power(grok)
-	_check(not m.power_of(grok).used, "not when somebody else bats")
+	_check(not m.power_of(grok).flips_call(), "not when somebody else bats")
 	_check(_pitch(true) == null, "other batters get ordinary calls")
