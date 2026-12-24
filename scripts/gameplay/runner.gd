@@ -30,6 +30,8 @@ func setup(c: CharacterData, idx: int, base: int, team: TeamData, pos: Vector3) 
 	figure = PlayerFigure.new()
 	add_child(figure)
 	figure.build(team.primary, team.secondary, c.skin_color, false, false, c.model_scale, c.model_id)
+	if power:
+		power.dress(figure)
 	figure.lean_into_turns = true
 	if c.never_seen_moving:
 		gimmick = NeverSeenMoving.new(self, figure)
