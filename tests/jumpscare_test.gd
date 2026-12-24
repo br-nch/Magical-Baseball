@@ -238,10 +238,10 @@ func _start_cut() -> void:
 
 func _watch_cut() -> bool:
 	cut_ticks += 1
-	if cut_ticks == 60:
+	if cut_ticks == int(JumpscareCut.CLEAR_AT / DT):
 		_check("nothing moves during the cut", _runner(0).position == frozen_at)
 	if cut_ticks == int(JumpscareCut.LUNGE_AT / DT) - 6:
-		_check("quiet before the lunge", Sfx.last_played != &"powers/scream")
+		_check("only static before he's there", Sfx.last_played != &"powers/scream")
 	if cut_ticks == int(JumpscareCut.LUNGE_AT / DT) + 6:
 		_check("then the scream", Sfx.last_played == &"powers/scream")
 	if cut_ticks < int(JumpscareCut.END_AT / DT) + 12:
