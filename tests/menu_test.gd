@@ -40,7 +40,13 @@ func _run() -> void:
 	await _tap(JOY_BUTTON_B)
 	_check("and B leaves it", main.menu != null)
 	await _tap(JOY_BUTTON_A)
-	_check("1 Player opens character select", main.select != null)
+	_check("1 Player opens the team screen", main.team_select != null)
+	await _tap(JOY_BUTTON_A)
+	for i in 300:   # the CPU picks its club, then character select opens
+		if main.select:
+			break
+		await physics_frame
+	_check("picking a team opens character select", main.select != null and main.team_select == null)
 	main._close_select()
 
 	# the START that ends a screen must not pause the game it starts

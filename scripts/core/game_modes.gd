@@ -12,14 +12,13 @@ const MENU := [
 	{"id": "quit", "title": "Quit"},
 ]
 
-## The two clubs, always the same two: away (player 1), home. The short name
-## is what the score bug and the park scoreboard show, and names the logo file
-## (assets/teams/<short>.png, drawn by tools/teams/draw.py). primary and
-## secondary color the uniforms (TeamPrimary / TeamSecondary materials).
-const TEAMS := [
-	{"name": "Larch County Surveyors", "short": "LCS", "primary": Color(0.12, 0.42, 0.43), "secondary": Color(0.78, 0.64, 0.29)},
-	{"name": "Eastvale Night Shift", "short": "ENS", "primary": Color(0.15, 0.18, 0.29), "secondary": Color(0.94, 0.71, 0.29)},
-]
+## The two clubs playing now: away (player 1), home. TeamSelect sets them from
+## Clubs; anything that skips it (quick starts, the first game behind the menu)
+## gets the first two. The short name is what the score bug and the park
+## scoreboard show, and names the logo file (assets/teams/<short>.png, drawn by
+## tools/teams). primary and secondary color the uniforms (TeamPrimary /
+## TeamSecondary materials).
+static var TEAMS: Array[Dictionary] = Clubs.matchup(Clubs.ALL[0], Clubs.ALL[1])
 
 ## The parks to choose from: id and the name players see. "Classic" is the
 ## sandlot field (SandlotPark).

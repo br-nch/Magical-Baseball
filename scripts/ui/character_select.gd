@@ -418,7 +418,7 @@ class View extends Control:
 	func _draw_side(s: CharacterSelect.Picker, r: Rect2) -> void:
 		var pos := r.position
 		var mine := sel.on_turn() == s
-		MenuArt.banner(self, r, s.team.primary)
+		MenuArt.banner(self, r, MenuArt.deep(s.team.primary))
 		if mine:
 			draw_rect(r.grow(2), MenuArt.GOLD, false, 4.0)
 		var who := "CPU" if s.cpu else "P%d" % (s.index + 1)

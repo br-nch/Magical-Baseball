@@ -5,6 +5,7 @@
 ##   --bots           CPU vs CPU, skip the menu
 ##   --p2cpu          you vs CPU, skip the menu and character select
 ##   --2p             two players, skip the menu and character select
+##   --teams=cpu|2p   straight to the team pick screen
 ##   --select=cpu|2p  straight to character select
 ##   --first=1|2      which player wins the coin flip (default: a fair coin)
 ##   --lineups=cpu|2p straight to the lineup screen with random teams
@@ -19,6 +20,7 @@
 var match_node: MatchController
 var menu: MainMenu
 var tutorial: Tutorial
+var team_select: TeamSelect
 var select: CharacterSelect
 var lineups: LineupScreen
 var p_inputs: Array[PlayerInput] = [PlayerInput.new(0), PlayerInput.new(1)]
@@ -50,6 +52,8 @@ func _ready() -> void:
 		_start_game("cpu")
 	elif opts.has("2p"):
 		_start_game("2p")
+	elif opts.has("teams"):
+		_show_teams(opts["teams"])
 	elif opts.has("select"):
 		_show_select(opts["select"])
 	elif opts.has("lineups"):
@@ -76,11 +80,33 @@ func _launch(id: String) -> void:
 	_fresh_inputs()
 	match id:
 		"cpu", "2p":
-			_show_select(id)
+			_show_teams(id)
 		"tutorial":
 			_start_tutorial()
 		"quit":
 			get_tree().quit()
+
+
+## Each side picks a club, then character select.
+func _show_teams(mode: String) -> void:
+	_close_menu()
+	if match_node == null:
+		_start_game("attract")
+	team_select = TeamSelect.new(mode == "cpu")
+	add_child(team_select)
+	team_select.done.connect(func(clubs: Array[Dictionary]) -> void:
+		_close_teams()
+		GameModes.TEAMS = clubs
+		_show_select(mode))
+	team_select.back.connect(func() -> void:
+		_close_teams()
+		_show_menu())
+
+
+func _close_teams() -> void:
+	if team_select:
+		team_select.queue_free()
+		team_select = null
 
 
 ## New inputs for a new game. A button still down from the screen before (the A
@@ -102,7 +128,7 @@ func _show_select(mode: String) -> void:
 		_show_lineups(mode, away, home))
 	select.back.connect(func() -> void:
 		_close_select()
-		_show_menu())
+		_show_teams(mode))
 
 
 ## Positions and batting order on the diamond, then the game.
