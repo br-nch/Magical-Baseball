@@ -123,6 +123,7 @@ const LAYER_AIM := 4
 const LAYER_CATCHER := BroadcastCamera.LAYER_CATCHER
 const ALL_LAYERS := 0xFFFFF
 var hud: Hud
+var crowd: Crowd
 var fielders: Array[Fielder] = []
 var fielder_by_pos := {}
 var runners: Array[Runner] = []
@@ -255,6 +256,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_teams(teams)
+	crowd = Crowd.new(self)
+	add_child(crowd)
 	_build_markers()
 	_start_half_inning()
 
@@ -556,6 +559,7 @@ func _start_half_inning() -> void:
 	_show_markers(false)
 	ball.visible = false
 	_set_phase(Phase.INTRO)
+	crowd.react(&"cheer" if state.inning == 1 and state.top else &"clap")
 	_log("half inning starts")
 
 
@@ -1405,6 +1409,7 @@ func _launch_hit(hit: Dictionary, off_handle := false) -> void:
 		from = to_local(batter_anim.sweet_spot_world())
 		from.z = minf(from.z, -0.05)
 	ball.launch(from, v)
+	crowd.ball_hit()
 	ball_on_bat = false
 	var land := ball.predict_landing()
 	_log("BATTED la=%.0f ev=%.1f land=%.1f hang=%.2f ang=%.0f" % [hit.launch, hit.speed, Vector2(land.x, land.z).length(), ball.time_to_landing(), rad_to_deg(atan2(land.x, -land.z))])
@@ -1419,11 +1424,14 @@ func _strike(reason: String) -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (%s)" % reason)
+		crowd.react(&"big_cheer", fld_team())
 		_tell_pitcher_strikeout()
 		_batter_done()
 	else:
 		hud.flash("STRIKE", Color(1, 0.6, 0.4), 0.9)
 		_log(reason)
+		if state.strikes == 2:
+			crowd.react(&"clap", fld_team())
 	_pause_result(1.1)
 
 
@@ -1432,6 +1440,7 @@ func _ball() -> void:
 	if state.balls >= 4:
 		hud.flash("WALK", Color(0.6, 0.9, 1.0), 1.2)
 		_log("walk")
+		crowd.react(&"clap" if -1 in state.bases else &"big_cheer", bat_team())
 		var batter: int = state.batter_idx[bat_team()]
 		if state.bases[0] != -1:
 			if state.bases[1] != -1:
@@ -1594,6 +1603,7 @@ func _tick_in_play(dt: float, bat_in: InputFrame, fld_in: InputFrame) -> void:
 				if stage.is_fair(ball.position):
 					fair_locked = true
 					hud.flash("OFF THE WALL!", Color(1, 0.9, 0.5), 1.0)
+					crowd.react(&"ooh")
 					_log("off the wall")
 				else:
 					_foul_ball()
@@ -1890,6 +1900,7 @@ func _rolls_error(f: Fielder, edge: float) -> bool:
 	ball.vel = away + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(1.5, 3.0), rng.randf_range(-2.0, 2.0))
 	f.no_catch_time = 0.45
 	hud.flash("ERROR!", Color(1, 0.45, 0.35), 0.9)
+	crowd.react(&"gasp")
 	_log("error: %s bobbles it (difficulty %.2f)" % [f.pos_name, diff])
 	return true
 
@@ -2005,6 +2016,7 @@ func _runner_hit(hit_r: Runner) -> void:
 	state.outs += 1
 	hud.flash("HIT BY THE BALL - OUT!", Color(1, 0.4, 0.4), 1.4)
 	_log("OUT: runner hit by batted ball")
+	crowd.react(&"gasp")
 	var nb := [-1, -1, -1]
 	if state.outs < 3:
 		for r in runners:
@@ -2084,6 +2096,7 @@ func _ball_out_of_play() -> void:
 	hud.flash("BALL OUT OF PLAY", Color(1, 0.9, 0.5), 1.6)
 	hud.sub_label.text = "Two bases for every runner"
 	_log("thrown ball out of play")
+	crowd.react(&"big_cheer" if runs > 0 else &"gasp", bat_team())
 	_finish_play(2.2)
 
 
@@ -2255,6 +2268,7 @@ func _launch_throw(b: int) -> void:
 		miss = rng.randf_range(2.5, 4.5)
 		wild = true
 		hud.flash("WILD THROW!", Color(1, 0.45, 0.35), 0.9)
+		crowd.react(&"gasp")
 		if b == 1:
 			clean_hit = false
 	var miss_dir := rng.randf() * TAU
@@ -2295,6 +2309,8 @@ func _move_runner(r: Runner, dt: float) -> void:
 			r.base_from = r.heading
 			if r.forced and r.base_from > r.start_base:
 				r.forced = false
+			if r.base_from > r.start_base:
+				crowd.runner_safe(r, r.base_from)
 			if r.base_from == 4:
 				r.scored = true
 				r.visible = false
@@ -2357,6 +2373,7 @@ func _make_out(r: Runner, msg: String, by_force: bool) -> void:
 			o.forced = false
 	hud.flash(msg, Color(1, 0.4, 0.4), 1.2)
 	_log("OUT: " + msg)
+	crowd.out_made(fly_out and r.is_batter and holder != null and holder.going_for_it())
 	if state.outs >= 3:
 		# no run counts when the third out is a force, the batter short of
 		# first, or his fly being caught (however far he had run by then)
@@ -2429,6 +2446,7 @@ func _home_run() -> void:
 		hud.sub_label.text = "%d runs (+%d %s)" % [runs, bonus + extra, pw.display_name().to_lower()]
 		pw.on_home_run_bonus(self)
 	_log("HOME RUN, %d runs" % runs)
+	crowd.react(&"roar", bat_team())
 	_log("AB_RESULT HR base=4")
 	clean_hit = true   # over the fence is a hit whatever a glove did to it
 	_tell_pitcher_hit()
@@ -2452,12 +2470,14 @@ func _ground_rule_double() -> void:
 	_batter_done()
 	hud.flash("GROUND RULE DOUBLE", Color(0.7, 1.0, 0.7), 2.0)
 	_log("ground rule double")
+	crowd.react(&"big_cheer", bat_team())
 	_log("AB_RESULT SAFE base=2")
 	_tell_pitcher_hit()
 	_finish_play(2.0)
 
 
 func _foul_ball() -> void:
+	crowd.foul()
 	if runs_this_play != 0:
 		_score_runs(-runs_this_play)
 	if infield_fly:
@@ -2472,6 +2492,7 @@ func _foul_ball() -> void:
 		state.outs += 1
 		hud.flash("OUT", Color(1, 0.4, 0.4), 1.2)
 		_log("strikeout (foul bunt)")
+		crowd.react(&"big_cheer", fld_team())
 		_tell_pitcher_strikeout()
 		_batter_done()
 		_pause_result(1.4)
@@ -2533,6 +2554,7 @@ func _game_over() -> void:
 	control_ring.visible = false
 	_set_phase(Phase.GAME_OVER)
 	_celebrate(w)
+	crowd.react(&"roar", w)
 	_log("GAME OVER %d-%d" % [state.score[0], state.score[1]])
 	game_finished.emit()
 
