@@ -290,6 +290,31 @@ def wand_pull():
     return room(place((0, hum * 0.5), *dust), 0.25)
 
 
+TIMBER_LANDS = 0.4   # s, TimberMove.fall
+
+
+def timber():
+    """Stilts tips over like a tree: a creak that quickens, then the crash."""
+    d = TIMBER_LANDS
+    r = rng(21)
+    parts, t, i = [], 0.0, 0
+    while t < d - 0.02:
+        parts.append((t, wood(r.uniform(330, 380) * (1 + 0.9 * t), 0.05, 0.5, 60 + i) * (0.25 + 0.5 * t)))
+        t += 0.034 - 0.055 * t
+        i += 1
+    boom = np.sin(osc(glide(0.3, [(0, 150), (0.06, 70), (0.3, 50)]))) * env(0.3, 0.001, 0.1, 0.09)
+    dirt = band(r.standard_normal(int(RATE * 0.3)), 200, 1600) * env(0.3, 0.001, 0.1, 0.06)
+    parts += [(d, boom * 1.3 + dirt * 0.4), (d, wood(290, 0.16, 0.8, 80) * 1.2), (d + 0.07, wood(410, 0.12, 0.6, 81) * 0.8), (d + 0.17, wood(350, 0.1, 0.4, 82) * 0.4)]
+    return room(place(*parts), 0.15)
+
+
+def between():
+    """The ball rattles through between his stilts, and he's left standing."""
+    d = 0.4
+    slide = np.sin(osc(glide(d, [(0, 1250), (d, 480)]))) * env(d, 0.02, 0.12) * 0.35
+    return room(place((0, wood(640, 0.1, 0.6)), (0.075, wood(500, 0.12, 0.6)), (0.17, slide)), 0.12)
+
+
 def _chip(f, d, loud=1.0):
     ph = osc(np.full(int(RATE * d), float(f)))
     return loud * sum(np.sin(k * ph) / k for k in (1, 3, 5, 7)) * env(d, 0.002, 0.012)
@@ -327,7 +352,7 @@ POWERS = {
     'star_ready': -20, 'star_off': -23,
     'zoom': -16, 'skid': -21, 'platter': -18, 'lick': -18, 'not_hungry': -19, 'gulp': -14,
     'sob': -18, 'cheer_up': -17, 'bite_1': -18, 'bite_2': -18, 'last_bite': -16, 'swallow': -17,
-    'stroll': -21, 'bonus': -16, 'wand_pull': -19, 'ask': -17, 'think': -22, 'verdict': -15,
+    'stroll': -21, 'bonus': -16, 'wand_pull': -19, 'timber': -15, 'between': -18, 'ask': -17, 'think': -22, 'verdict': -15,
 }
 
 

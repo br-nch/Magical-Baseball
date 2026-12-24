@@ -10,6 +10,7 @@ const EXTRA_HEIGHT := 0.95   # m on top of his Reach stat, up to where his glove
 const EXTRA_REACH := 1.35    # times his catch radius
 
 var _called := false   # already called it on this play
+var _falling := false
 
 
 func display_name() -> String:
@@ -41,4 +42,15 @@ func on_cant_catch(f: Fielder, m) -> void:
 		return
 	_called = true
 	m.hud.flash("BETWEEN THE STILTS!", Color(1, 0.75, 0.35), 0.9)
+	m.sound(&"powers/between", 0.0, 1.0, f.position)
 	m._log("ball goes between %s's stilts" % f.character.display_name)
+
+
+## Timber! The crash in the sound comes when he lands (TimberMove.fall).
+func on_play_tick(body: Node3D, m, _dt: float) -> void:
+	var f := body as Fielder
+	if f == null:
+		return
+	if f.diving() and not _falling:
+		m.sound(&"powers/timber", 0.0, 1.0, f.position)
+	_falling = f.diving()

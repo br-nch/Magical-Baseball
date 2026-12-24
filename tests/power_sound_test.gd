@@ -21,9 +21,9 @@ var fails := 0
 func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	var bat_ids: Array[StringName] = [&"grok", &"blobber", &"home_run", &"sonnet", &"goose"]
-	var fld_ids: Array[StringName] = [&"pierrot", &"sterling", &"tratchuar"]
+	var fld_ids: Array[StringName] = [&"pierrot", &"sterling", &"tratchuar", &"stilts"]
 	bat_ids.append_array(RosterFactory.random_ids(rng, 4, bat_ids + fld_ids))
-	fld_ids.append_array(RosterFactory.random_ids(rng, 6, bat_ids + fld_ids))
+	fld_ids.append_array(RosterFactory.random_ids(rng, 5, bat_ids + fld_ids))
 	var spots := {}
 	var order := ["P", "SS", "2B", "1B", "C", "3B", "LF", "CF", "RF"]
 	for i in 9:
@@ -103,6 +103,21 @@ func _run() -> void:
 	m._pull_toward(t, 1.0)
 	m._pull_toward(t, 1.0)
 	_heard("Tratchuar's wand hums once as it draws the ball in", [&"powers/wand_pull"])
+
+	# Stilts
+	_up(4)
+	_hit()
+	var tall: Fielder = m.fielder_by_pos["1B"]
+	m.ball.position = tall.position + Vector3(0, 0.1, 0)
+	m.ball.vel = Vector3(0, 0, 8)
+	tall.power.on_cant_catch(tall, m)
+	tall.power.on_cant_catch(tall, m)
+	_heard("one rattles between his stilts", [&"powers/between"])
+	tall.dive(Vector3.RIGHT)
+	for i in 60:
+		tall.tick_move(DT)
+		tall.power.on_play_tick(tall, m, DT)
+	_heard("timber, once a fall", [&"powers/timber"])
 
 	# Sonnet turning round in the field
 	var p := RidiculousSpeed.new()
