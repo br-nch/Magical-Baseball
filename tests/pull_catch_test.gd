@@ -26,7 +26,8 @@ func _run() -> void:
 	var wizard := CharacterDB.get_character(&"tratchuar")
 	var catcher: Fielder = m.fielder_by_pos["C"]
 	var short: Fielder = m.fielder_by_pos["SS"]
-	for f: Fielder in [catcher, short]:
+	# only the one being tested pulls: the real Tratchuar may be on this team too
+	for f: Fielder in m.fielders:
 		f.character = f.character.duplicate_for_team()
 		f.character.pull_catch_range = 0.0
 	catcher.character.pull_catch_range = wizard.pull_catch_range
@@ -38,8 +39,9 @@ func _run() -> void:
 		if await _pulls(catcher, {"speed": 12.0 + i % 5 * 4.0, "launch": -20.0 + i % 12 * 6.0, "spray": -40.0 + i % 9 * 10.0}, 30):
 			pulled += 1
 	_check("catcher leaves hits alone", pulled == 0, "%d of %d pulled" % [pulled, HITS])
-	await _pulls(catcher, {"speed": 13.0, "launch": 88.0, "spray": 180.0}, 240)
-	_check("catcher still gets a pop-up coming down by him", m.holder == catcher or m.fly_out)
+	# drawn in, or straight into his glove if he's already under it
+	var got := await _pulls(catcher, {"speed": 13.0, "launch": 88.0, "spray": 180.0}, 240)
+	_check("catcher still gets a pop-up coming down by him", got or m.holder == catcher)
 	await _field(catcher, short, wizard)
 
 
