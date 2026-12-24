@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://4ygn7jr6lwqo"
-path="res://.godot/imported/lilita_one.woff2-17753b9c641304e12c9fa9c5ef4f513e.fontdata"
+uid="uid://b1s0ukvpk2o1g"
+path="res://.godot/imported/graduate.woff2-47502ad83801e49b0fa75a6f45589ce6.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/lilita_one.woff2"
-dest_files=["res://.godot/imported/lilita_one.woff2-17753b9c641304e12c9fa9c5ef4f513e.fontdata"]
+source_file="res://assets/fonts/graduate.woff2"
+dest_files=["res://.godot/imported/graduate.woff2-47502ad83801e49b0fa75a6f45589ce6.fontdata"]
 
 [params]
 

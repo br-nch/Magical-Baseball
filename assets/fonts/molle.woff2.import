@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bo7e5dbf47wa0"
-path="res://.godot/imported/chango.woff2-251f03b2d4b1c7dc22744d8df9bef473.fontdata"
+uid="uid://bf7qydrttm2uk"
+path="res://.godot/imported/molle.woff2-c8a17eee53e7aabc3aafdbfddc2a556b.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/chango.woff2"
-dest_files=["res://.godot/imported/chango.woff2-251f03b2d4b1c7dc22744d8df9bef473.fontdata"]
+source_file="res://assets/fonts/molle.woff2"
+dest_files=["res://.godot/imported/molle.woff2-c8a17eee53e7aabc3aafdbfddc2a556b.fontdata"]
 
 [params]
 

@@ -47,13 +47,16 @@ class View extends Control:
 	const BOX := Vector2(560, 220)
 	const GAP := 20.0
 
+	func _init() -> void:
+		material = MenuArt.felt()
+
 	func _draw() -> void:
 		var S := size
 		draw_rect(Rect2(Vector2.ZERO, S), Color(MenuArt.INK, 0.6))
 		var o := Vector2((S.x - BOX.x * 2 - GAP) * 0.5, 92)
-		MenuArt.word(self, Vector2(o.x + 6, 66), "How to Play", 46, MenuArt.YELLOW, MenuArt.BIG, 18)
+		MenuArt.word(self, Vector2(o.x + 6, 66), "How to Play", 44, MenuArt.CREAM, MenuArt.VARSITY, 14, MenuArt.MAROON)
 		for i in Tutorial.SECTIONS.size():
-			_box(Tutorial.SECTIONS[i], o + Vector2((i % 2) * (BOX.x + GAP), (i / 2) * (BOX.y + GAP)))
+			_box(i, o + Vector2((i % 2) * (BOX.x + GAP), (i / 2) * (BOX.y + GAP)))
 		var y := o.y + BOX.y * 2 + GAP + 38
 		for p in 2:
 			if PlayerInput.seats[p] == -1:
@@ -64,18 +67,19 @@ class View extends Control:
 		MenuArt.hint(self, Vector2(x, S.y - 28), "START", "Pause", 24, 1.2)
 
 	## One role: its buttons in three columns, and the tip under them.
-	func _box(sec: Array, at: Vector2) -> void:
-		MenuArt.card(self, Rect2(at, BOX))
-		MenuArt.word(self, at + Vector2(26, 46), sec[0], 28, MenuArt.YELLOW, MenuArt.BIG)
+	func _box(which: int, at: Vector2) -> void:
+		var sec: Array = Tutorial.SECTIONS[which]
+		MenuArt.banner(self, Rect2(at, BOX), MenuArt.FELTS[which])
+		MenuArt.word(self, at + Vector2(40, 46), sec[0], 26, MenuArt.CREAM, MenuArt.VARSITY)
 		var items: Array = sec[2] + Hud.CONTROLS[sec[1]]
 		for i in items.size():
-			var p := at + Vector2(26 + (i % 3) * 172, 84 + (i / 3) * 46)
+			var p := at + Vector2(40 + (i % 3) * 168, 84 + (i / 3) * 46)
 			MenuArt.hint(self, p, items[i][0], items[i][1], 22, 1.4)
 		if sec[3] != "":
-			MenuArt.word(self, at + Vector2(26, BOX.y - 24), sec[3], 19, Color(0.8, 0.9, 1.0))
+			MenuArt.word(self, at + Vector2(40, BOX.y - 24), sec[3], 19, MenuArt.CREAM)
 
 	func _keys(p: int, at: Vector2) -> void:
-		MenuArt.word(self, at + Vector2(0, 7), "P%d" % (p + 1), 20, MenuArt.YELLOW)
+		MenuArt.word(self, at + Vector2(0, 7), "P%d" % (p + 1), 20, MenuArt.GOLD)
 		var x := at.x + 44
 		for k in Tutorial.KEYS[p]:
 			x = MenuArt.hint(self, Vector2(x, at.y), k[0], k[1], 18, 1.0)

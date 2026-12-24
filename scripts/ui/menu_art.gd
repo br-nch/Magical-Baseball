@@ -1,83 +1,143 @@
 class_name MenuArt
 extends RefCounted
-## The look of the menus: fat outlined lettering straight over the park, bright
-## flat colors, a baseball for a cursor. Keep words few: if a picture or the
-## row's own name says it, don't write it again.
+## The look of the menus: felt pennants and banners like the ones on a
+## ballpark wall, varsity lettering, and a jersey-script title. Keep words few:
+## if a picture or the row's own name says it, don't write it again.
+##
+## Give a menu's view felt() as its material for the woolly grain.
 
-const INK := Color(0.09, 0.13, 0.27)
-const WHITE := Color(1, 1, 1)
-const YELLOW := Color(1.0, 0.83, 0.18)
-const PINK := Color(1.0, 0.45, 0.62)
-const RED := Color(0.89, 0.24, 0.22)
-const BLUE := Color(0.16, 0.45, 0.82)
-const BLUE_DARK := Color(0.11, 0.33, 0.66)
+const INK := Color(0.10, 0.08, 0.10)
+const CREAM := Color(0.95, 0.92, 0.82)
+const GOLD := Color(0.93, 0.74, 0.31)
+const MAROON := Color(0.52, 0.13, 0.16)
+const NAVY := Color(0.13, 0.24, 0.39)
+const GREEN := Color(0.17, 0.38, 0.25)
+const RUST := Color(0.71, 0.39, 0.16)
+const PLUM := Color(0.31, 0.22, 0.40)
+const FELTS := [MAROON, NAVY, GREEN, RUST, PLUM]  # menu rows, top to bottom
+const TILTS := [-1.5, 0.6, -0.5, 1.0, -0.8]       # degrees; nobody hangs them straight
+const SHADOW := Color(0, 0, 0, 0.35)
 
-const BIG: Font = preload("res://assets/fonts/chango.woff2")        # titles and menu rows
-const SMALL: Font = preload("res://assets/fonts/lilita_one.woff2")  # everything else
+const SCRIPT: Font = preload("res://assets/fonts/molle.woff2")            # the title, "Paused"
+const SMALL: Font = preload("res://assets/fonts/zilla_slab_bold.woff2")   # everything else
+
+static var VARSITY: Font = _heavier(preload("res://assets/fonts/graduate.woff2"), 0.7)  # pennants and headings
+static var _felt: ShaderMaterial
+
+
+static func _heavier(base: Font, weight: float) -> Font:
+	var f := FontVariation.new()
+	f.base_font = base
+	f.variation_embolden = weight
+	f.spacing_glyph = 1
+	return f
+
+
+static func felt() -> ShaderMaterial:
+	if _felt == null:
+		_felt = ShaderMaterial.new()
+		_felt.shader = load("res://shaders/felt.gdshader")
+	return _felt
 
 
 static func width(s: String, size: int, f: Font = SMALL) -> float:
 	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-## Outlined lettering with a solid drop underneath. `pos` is the left end of
-## the baseline. outline 0 = plain text, for use on panels.
-static func word(ci: CanvasItem, pos: Vector2, s: String, size: int, color := WHITE, f: Font = SMALL, outline := 0) -> void:
+## Lettering with its left end on the baseline at `pos`; outline 0 = none.
+static func word(ci: CanvasItem, pos: Vector2, s: String, size: int, color := CREAM, f: Font = SMALL, outline := 0, edge := INK) -> void:
 	if outline > 0:
-		var drop := Vector2(0, size * 0.09)
-		ci.draw_string_outline(f, pos + drop, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, INK)
-		ci.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, INK)
+		ci.draw_string_outline(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, edge)
 	ci.draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
-## Lettering along a shallow arch, like the name across a jersey. `pos` is the
-## left end of the baseline, `rise` how far the middle lifts.
-static func arch(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, rise: float, outline: int) -> void:
-	var total := width(s, size, BIG)
-	# every outline first, so no letter's outline covers its neighbour
+## Cream jersey script on a maroon backing, running uphill, with the tail
+## swooping back underneath. `over` is a small word above its start.
+static func jersey(ci: CanvasItem, pos: Vector2, s: String, size: int, over := "") -> void:
+	var w := width(s, size, SCRIPT)
+	var u := size / 128.0
+	var tail := PackedVector2Array()
+	for i in 13:  # top edge out to the tip, then the bottom edge back
+		var t := i / 12.0
+		tail.append(Vector2(0.12 * w, 42 * u).bezier_interpolate(Vector2(0.4 * w, 18 * u), Vector2(0.75 * w, 14 * u), Vector2(1.06 * w, 6 * u), t))
+	tail.append(Vector2(1.0 * w, 26 * u))
+	for i in 13:
+		var t := i / 12.0
+		tail.append(Vector2(1.02 * w, 42 * u).bezier_interpolate(Vector2(0.75 * w, 36 * u), Vector2(0.4 * w, 40 * u), Vector2(0.12 * w, 44 * u), t))
 	for layer in 3:
-		var x := 0.0
-		for ch in s:
-			var w := width(ch, size, BIG)
-			var u := (x + w * 0.5) / total * 2.0 - 1.0
-			var at := pos + Vector2(x + w * 0.5, -rise * (1.0 - u * u))
-			var drop := Vector2(0, size * 0.1) if layer == 0 else Vector2.ZERO
-			ci.draw_set_transform(at + drop, atan(4.0 * rise * u / total))
-			if layer < 2:
-				ci.draw_string_outline(BIG, Vector2(-w * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, INK)
-			else:
-				ci.draw_string(BIG, Vector2(-w * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
-			x += w
+		ci.draw_set_transform(pos + (Vector2(3, 6) if layer == 0 else Vector2.ZERO), deg_to_rad(-6.0))
+		var back := SHADOW if layer == 0 else MAROON
+		if layer < 2:
+			ci.draw_colored_polygon(tail, back)
+			ci.draw_string_outline(SCRIPT, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(20 * u), back)
+			if over != "":
+				_spaced(ci, Vector2(14 * u, -106 * u), over, int(40 * u), 14 * u, back, int(12 * u))
+		else:
+			ci.draw_string(SCRIPT, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, CREAM)
+			if over != "":
+				_spaced(ci, Vector2(14 * u, -106 * u), over, int(40 * u), 14 * u, CREAM, 0)
 	ci.draw_set_transform(Vector2.ZERO)
 
 
-## A baseball, turned by `spin` radians.
-static func ball(ci: CanvasItem, c: Vector2, r: float, spin := 0.0) -> void:
-	ci.draw_circle(c + Vector2(0, r * 0.18), r * 1.2, INK)
-	ci.draw_circle(c, r * 1.2, INK)
-	ci.draw_circle(c, r, WHITE)
-	for side in 2:
-		var a: float = spin + PI * side
-		ci.draw_arc(c + Vector2(cos(a), sin(a)) * r * 1.35, r * 0.92, a + PI - 0.75, a + PI + 0.75, 12, RED, r * 0.13)
+static func _spaced(ci: CanvasItem, pos: Vector2, s: String, size: int, gap: float, color: Color, outline: int) -> void:
+	for ch in s:
+		if outline > 0:
+			ci.draw_string_outline(VARSITY, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, color)
+		else:
+			ci.draw_string(VARSITY, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+		pos.x += width(ch, size, VARSITY) + gap
 
 
-static func arrow(ci: CanvasItem, c: Vector2, dir: float, r: float, color: Color) -> void:
-	for k in 2:
-		var q := r * (1.7 if k == 0 else 1.0)
-		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(dir * q, 0), c + Vector2(-dir * q * 0.8, -q), c + Vector2(-dir * q * 0.8, q)]), INK if k == 0 else color)
+## A felt pennant hung by its left edge, `pos` the middle of that edge. A
+## chosen one is bigger, trimmed in gold and flutters with `time`. `value` is
+## a setting written after the label at `value_x`, with arrows if `choices`.
+static func pennant(ci: CanvasItem, pos: Vector2, length: float, label: String, color: Color, tilt: float, on: bool, time := 0.0, value := "", value_x := 0.0, choices := false) -> void:
+	var h := 72.0 if on else 60.0
+	var wave := func(t: float) -> float: return sin(time * 5.0 - t * 5.0) * 7.0 * t * t if on else 0.0
+	var shape := func(inset: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		var half := h * 0.5 - inset
+		var x0 := 14.0 + inset if inset > 0.0 else 0.0
+		var x1 := length - inset * 6.0
+		for i in 17:
+			var t := i / 16.0
+			pts.append(Vector2(lerpf(x0, x1, t), -half * (1.0 - t) + wave.call(t)))
+		for i in range(15, -1, -1):
+			var t := i / 16.0
+			pts.append(Vector2(lerpf(x0, x1, t), half * (1.0 - t) + wave.call(t)))
+		return pts
+	var body: PackedVector2Array = shape.call(0.0)
+	var turn := deg_to_rad(tilt)
+	ci.draw_set_transform(pos + Vector2(3, 6), turn)
+	ci.draw_colored_polygon(body, SHADOW)
+	ci.draw_set_transform(pos, turn)
+	ci.draw_colored_polygon(body, color)
+	if on:
+		var trim: PackedVector2Array = shape.call(5.0)
+		trim.append(trim[0])
+		ci.draw_polyline(trim, GOLD, 2.5, true)
+	ci.draw_rect(Rect2(-5, -h * 0.5 - 3, 19, h + 6), CREAM)
+	var ink := GOLD if on else CREAM
+	var fs := 30 if on else 25
+	word(ci, Vector2(30, fs * 0.36), label, fs, ink, VARSITY)
+	if value != "":
+		word(ci, Vector2(value_x, fs * 0.36), value, fs, ink, VARSITY)
+		if on and choices:
+			for d in [-1.0, 1.0]:
+				var c := Vector2(value_x - 20 if d < 0.0 else value_x + width(value, fs, VARSITY) + 20, 0)
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(d * 7, 0), c + Vector2(-d * 5, -8), c + Vector2(-d * 5, 8)]), ink)
+	ci.draw_set_transform(Vector2.ZERO)
 
 
-## A fat rounded card with a white edge.
-static func card(ci: CanvasItem, r: Rect2, color := BLUE, radius := 22, edge := 5) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(radius)
-	sb.set_border_width_all(edge)
-	sb.border_color = WHITE
-	sb.shadow_color = INK
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 5)
-	ci.draw_style_box(sb, r)
+## A square felt banner with a cream binding down the left and a stitched edge.
+static func banner(ci: CanvasItem, r: Rect2, color: Color) -> void:
+	ci.draw_rect(Rect2(r.position + Vector2(4, 7), r.size), SHADOW)
+	ci.draw_rect(r, color)
+	var s := r.grow_individual(-24, -9, -9, -9)
+	var c := [s.position, Vector2(s.end.x, s.position.y), s.end, Vector2(s.position.x, s.end.y)]
+	for i in 4:
+		ci.draw_dashed_line(c[i], c[(i + 1) % 4], Color(GOLD, 0.75), 2.0, 9.0)
+	ci.draw_rect(Rect2(r.position + Vector2(-4, -3), Vector2(18, r.size.y + 6)), CREAM)
 
 
 ## A button picture in the HUD's notation ("A", "hold:A", "S", "RB", "START")
@@ -100,7 +160,7 @@ static func key(ci: CanvasItem, b: String, pos: Vector2, scale := 1.4) -> float:
 		"RB", "LB", "RT", "LT":
 			Hud.bumper(ci, k, mid)
 		"START":
-			ci.draw_rect(Rect2(0, -9, w, 18), WHITE)
+			ci.draw_rect(Rect2(0, -9, w, 18), CREAM)
 			ci.draw_string(SMALL, Vector2(0, 5), k, HORIZONTAL_ALIGNMENT_CENTER, w, 13, INK)
 		_:
 			_face(ci, k, mid, b.begins_with("hold:"))
@@ -109,7 +169,7 @@ static func key(ci: CanvasItem, b: String, pos: Vector2, scale := 1.4) -> float:
 
 
 static func _face(ci: CanvasItem, letter: String, c: Vector2, held: bool) -> void:
-	ci.draw_circle(c, 13.5 if held else 12.0, WHITE)
+	ci.draw_circle(c, 13.5 if held else 12.0, CREAM)
 	Hud.face_button(ci, letter, c, held)
 
 

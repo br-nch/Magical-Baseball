@@ -65,20 +65,18 @@ func _input(event: InputEvent) -> void:
 class View extends Control:
 	var menu: PauseMenu
 
+	func _init() -> void:
+		material = MenuArt.felt()
+
 	func _draw() -> void:
-		var S := size
-		draw_rect(Rect2(Vector2.ZERO, S), Color(MenuArt.INK, 0.55))
-		var mid := S * 0.5
-		var tw := MenuArt.width("Paused", 84, MenuArt.BIG)
-		MenuArt.arch(self, Vector2(mid.x - tw * 0.5, mid.y - 70), "Paused", 84, MenuArt.PINK, 16, 24)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(MenuArt.INK, 0.55))
+		var mid := size * 0.5
+		var tw := MenuArt.width("Paused", 110, MenuArt.SCRIPT)
+		MenuArt.jersey(self, Vector2(mid.x - tw * 0.5, mid.y - 70), "Paused", 110)
 		if menu.note != "":
 			var nw := MenuArt.width(menu.note, 24)
-			MenuArt.word(self, Vector2(mid.x - nw * 0.5, mid.y - 18), menu.note, 24, MenuArt.WHITE, MenuArt.SMALL, 10)
+			MenuArt.word(self, Vector2(mid.x - nw * 0.5, mid.y + 16), menu.note, 24, MenuArt.CREAM, MenuArt.SMALL, 6)
 		for i in PauseMenu.ROWS.size():
 			var on := i == menu.sel
-			var fs := 46 if on else 36
-			var w := MenuArt.width(PauseMenu.ROWS[i], fs, MenuArt.BIG)
-			var at := Vector2(mid.x - w * 0.5, mid.y + 56 + i * 68)
-			if on:
-				MenuArt.ball(self, at + Vector2(-42, -16), 19.0)
-			MenuArt.word(self, at, PauseMenu.ROWS[i], fs, MenuArt.YELLOW if on else MenuArt.WHITE, MenuArt.BIG, 16)
+			MenuArt.pennant(self, Vector2(mid.x - (160 if on else 180), mid.y + 74 + i * 80), 380 if on else 340,
+				PauseMenu.ROWS[i], MenuArt.FELTS[i], MenuArt.TILTS[i], on)

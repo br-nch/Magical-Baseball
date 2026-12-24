@@ -107,7 +107,7 @@ Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `ass
 
 - `scripts/main.gd` - boot, the main menu and launching modes. `scripts/core/game_modes.gd` lists the menu entries and saved settings; a new mode is an entry there plus a case in `Main._launch()`.
 - `scripts/ui/main_menu.gd` - the main menu and options.
-- `scripts/ui/menu_art.gd` - the look of the menus: big outlined lettering, bright cards, button pictures. Fonts are Chango and Lilita One (`assets/fonts/`, both OFL). `menu_style.gd` is the older, darker look, still used by the HUD, character select and Stat Lab. Keep menu text short: no descriptions under rows.
+- `scripts/ui/menu_art.gd` - the look of the menus: felt pennants and banners (`shaders/felt.gdshader`), varsity lettering, jersey-script title, button pictures. Fonts are Molle, Graduate and Zilla Slab (`assets/fonts/`, all OFL). `menu_style.gd` is the older, darker look, still used by the HUD, character select and Stat Lab. Keep menu text short: no descriptions under rows.
 - `scripts/modes/tutorial.gd` - the How to Play card.
 - `scripts/gameplay/match_controller.gd` - the game loop and rules (pitch, swing, fielding, running, outs, innings).
 - `scripts/gameplay/fielder_anim.gd`, `fielding_pose.gd`, `fielding_ik.gd` - how fielders look while fielding: the glove meets the ball (crouch, lunge, hop, dive), the ball sits in the glove, moves to the throwing hand and leaves from it; tags; Tratchuar's wand, Gremlin's tongue. Visual only. `tests/fielding_drill.gd` films scripted drills of each.

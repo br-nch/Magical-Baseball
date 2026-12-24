@@ -5,9 +5,9 @@ extends CanvasLayer
 
 signal chosen(id: String)
 
-const LEFT := 110.0
-const TOP := 352.0     # baseline of the first row
-const ROW_H := 68.0
+const LEFT := 70.0
+const TOP := 330.0     # middle of the first pennant
+const ROW_H := 77.0
 const REPEAT_DELAY := 0.38
 const REPEAT_RATE := 0.11
 
@@ -137,27 +137,19 @@ func _change(id: String, step: int) -> void:
 class View extends Control:
 	var menu: MainMenu
 
-	func _draw() -> void:
-		var x := MainMenu.LEFT
-		MenuArt.arch(self, Vector2(x + 6, 128), "Magical", 62, MenuArt.PINK, 14, 20)
-		MenuArt.arch(self, Vector2(x - 34, 226), "Baseball", 96, MenuArt.YELLOW, 24, 26)
+	func _init() -> void:
+		material = MenuArt.felt()
 
+	func _draw() -> void:
+		MenuArt.jersey(self, Vector2(48, 216), "Baseball", 128, "MAGICAL")
 		var rows := menu.rows()
 		for i in rows.size():
-			var row: Dictionary = rows[i]
+			var id: String = rows[i].id
 			var on := i == menu.sel
-			# rows drop in one after another
-			var k := clampf((menu._t - i * 0.035) / 0.2, 0.0, 1.0)
-			var pos := Vector2(x - 50.0 * pow(1.0 - k, 3.0), MainMenu.TOP + i * MainMenu.ROW_H)
-			var size_ := 46 if on else 36
-			var col := MenuArt.YELLOW if on else MenuArt.WHITE
-			if on:
-				MenuArt.ball(self, pos + Vector2(-42, -16), 19.0, menu._t * 2.5)
-			MenuArt.word(self, pos, row.title, size_, col, MenuArt.BIG, 16)
-			var value := menu.value_text(row.id)
-			if value != "":
-				var vx := x + 330.0
-				if on and menu.has_choices(row.id):
-					MenuArt.arrow(self, Vector2(vx - 34, pos.y - 15), -1, 11, MenuArt.WHITE)
-					MenuArt.arrow(self, Vector2(vx + MenuArt.width(value, size_, MenuArt.BIG) + 34, pos.y - 15), 1, 11, MenuArt.WHITE)
-				MenuArt.word(self, Vector2(vx, pos.y), value, size_, col, MenuArt.BIG, 16)
+			# rows swing in one after another
+			var k := pow(1.0 - clampf((menu._t - i * 0.035) / 0.2, 0.0, 1.0), 3.0)
+			var pos := Vector2(MainMenu.LEFT + (28.0 if on else 0.0) - 60.0 * k, MainMenu.TOP + i * MainMenu.ROW_H)
+			var value := menu.value_text(id)
+			var length := (430.0 if on else 380.0) + (240.0 if menu.page == "options" else 0.0)
+			MenuArt.pennant(self, pos, length, rows[i].title, MenuArt.FELTS[i % MenuArt.FELTS.size()],
+				MenuArt.TILTS[i % MenuArt.TILTS.size()], on, menu._t, value, 226.0, menu.has_choices(id))
