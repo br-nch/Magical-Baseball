@@ -76,6 +76,7 @@ var stage: Stage
 var inputs: Array[InputSource] = []
 var rng := RandomNumberGenerator.new()
 var log_events := false
+var audible := true   # off for the game behind the menu
 
 var phase: Phase = Phase.INTRO
 var phase_time := 0.0
@@ -249,6 +250,19 @@ func _ready() -> void:
 func _log(s: String) -> void:
 	if log_events:
 		print("[%s%d %d-%d %do] %s" % ["T" if state.top else "B", state.inning, state.score[0], state.score[1], state.outs, s])
+
+
+## Play a sound (see Sfx). `at` is where in the park it comes from, in this
+## node's own space like ball.position; leave it out for sounds that should be
+## as clear from any camera. Silent in the game behind the menu.
+func sound(name: StringName, volume_db := 0.0, pitch_scale := 1.0, at := Vector3.INF, bus := Sfx.SFX) -> void:
+	if audible:
+		Sfx.play(self, name, volume_db, pitch_scale, bus, to_global(at) if at.is_finite() else at)
+
+
+## Start a repeating sound; null in the game behind the menu.
+func sound_loop(name: StringName, volume_db := 0.0, bus := Sfx.SFX) -> AudioStreamPlayer:
+	return Sfx.loop(self, name, volume_db, bus) if audible else null
 
 
 # ---------------------------------------------------------------- helpers
