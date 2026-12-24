@@ -8,9 +8,6 @@ const RINGS := 4
 const RING_EVERY := 0.07
 const RING_TIME := 0.42    # s from the beak to the pitcher
 const LIFE := 1.2
-const RATE := 22050
-
-static var _sound: AudioStreamWAV
 
 var _t := 0.0
 var _pose: HonkPose
@@ -24,9 +21,7 @@ static func start(m: MatchController, goose: PlayerFigure, pitcher: Fielder) -> 
 	fx._pitcher = pitcher
 	fx._pose = HonkPose.start(goose)
 	m.add_child(fx)
-	# the menu's background game stays quiet
-	if m.inputs[0] is PlayerInput or m.inputs[1] is PlayerInput:
-		fx._play()
+	m.sound(&"powers/honk", -5.0)
 
 
 func _ready() -> void:
@@ -87,48 +82,3 @@ func _process(dt: float) -> void:
 		_pitcher.figure.body_shift = Vector3.UP * 0.28 * sin(PI * s / 0.3)
 	if _t >= LIFE:
 		queue_free()
-
-
-func _play() -> void:
-	if _sound == null:
-		_sound = _make_sound()
-	var p := AudioStreamPlayer.new()
-	p.stream = _sound
-	p.volume_db = -5.0
-	add_child(p)
-	p.play()
-
-
-## "Ha-ronk": a short low note that cracks up into a long brassy one. Built
-## from the overtones of a buzzing reed, loudest around a goose's nasal bands.
-static func _make_sound() -> AudioStreamWAV:
-	var n := int(RATE * 0.62)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var ph := 0.0
-	var noise := 0.0
-	var peak := 0.001
-	for i in n:
-		var t := float(i) / RATE
-		var f := 290.0 if t < 0.12 else 470.0 - 150.0 * smoothstep(0.2, 0.6, t)
-		f *= 1.0 + 0.012 * sin(TAU * 31.0 * t)   # the rattle in it
-		ph = fmod(ph + f / RATE, 1.0)
-		var v := 0.0
-		for h in range(1, 15):
-			var hz := f * h
-			var amp := 0.25 / h + exp(-pow((hz - 1150.0) / 380.0, 2.0)) + 0.55 * exp(-pow((hz - 2600.0) / 600.0, 2.0))
-			v += amp * sin(TAU * ph * h)
-		noise = lerpf(noise, randf_range(-1.0, 1.0), 0.5)
-		v += noise * 0.35
-		var env := smoothstep(0.0, 0.015, t) * (1.0 - 0.75 * exp(-pow((t - 0.125) / 0.014, 2.0))) * (1.0 - smoothstep(0.42, 0.61, t))
-		out[i] = v * env * (0.7 if t < 0.12 else 1.0)
-		peak = maxf(peak, absf(out[i]))
-	var bytes := PackedByteArray()
-	bytes.resize(n * 2)
-	for i in n:
-		bytes.encode_s16(i * 2, int(out[i] / peak * 30000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = RATE
-	w.data = bytes
-	return w
