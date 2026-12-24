@@ -133,6 +133,7 @@ func _drive_flip(pressed: int) -> void:
 	if pressed & InputFrame.B:
 		_finished = true
 		set_physics_process(false)
+		Sfx.ui(&"ui/back")
 		back.emit()
 	elif pressed & (InputFrame.A | InputFrame.START):
 		_flip.hurry()

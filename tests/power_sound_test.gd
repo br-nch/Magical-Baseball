@@ -1,5 +1,5 @@
 extends SceneTree
-## Every sound the scripts ask for has a file, and the powers sound when they
+## Every sound the scripts ask for has a file, the coin flip is heard, and the powers sound when they
 ## should (and Grok's doesn't when it shouldn't). Run:
 ##   godot --headless --fixed-fps 60 -s tests/power_sound_test.gd
 
@@ -41,6 +41,23 @@ func _run() -> void:
 	await physics_frame
 	m.set_physics_process(false)
 	_files()
+
+	# the coin flip, watched and hurried along
+	for hurried in [false, true]:
+		var coin := CoinFlip.new(0, ["A", "B"] as Array[String])
+		root.add_child(coin)
+		coin.set_physics_process(false)
+		var cues: Array[StringName] = []
+		Sfx.last_played = &""
+		for i in 130:
+			if hurried and i == 40:
+				coin.hurry()
+			coin._physics_process(DT)
+			if Sfx.last_played != &"":
+				cues.append(Sfx.last_played)
+				Sfx.last_played = &""
+		_check("the coin goes up and lands%s" % (" when hurried" if hurried else ""), cues == [&"ui/coin_toss", &"ui/coin_land"], str(cues))
+		coin.free()
 
 	# Grok: nothing when she arms it, all of it in the review
 	_up(0)

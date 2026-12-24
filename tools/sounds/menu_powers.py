@@ -108,6 +108,26 @@ def resume():
     return place((0, x * env(d, 0.02, 0.06) * 0.4), (0.13, wood(620, 0.08, 0.4) * 0.9))
 
 
+def _coin(f, d):
+    return modes(f, [(1, 1, d * 0.4), (1.004, 0.6, d * 0.35), (1.73, 0.5, d * 0.25), (2.61, 0.45, d * 0.15), (3.9, 0.2, d * 0.07)], d)
+
+
+def coin_toss():
+    """A thumb flicks the coin up: it rings, fluttering as it turns."""
+    d = 1.3
+    t = times(d)
+    flutter = 0.55 + 0.45 * np.cos(2 * np.pi * 8.2 * t)
+    return room(place((0, wood(1500, 0.03, 1.0) * 0.5), (0.004, _coin(2350, d) * flutter)), 0.15)
+
+
+def coin_land():
+    """Down it comes, bounces once (CoinFlip.BOUNCE), and somebody picks first."""
+    hit = lambda f, s: _coin(f, 0.35) * 0.6 + wood(520, 0.35, 0.8, s)
+    rattle = [(0.35 + 0.045 * i - 0.002 * i * i, _coin(2100 + 40 * i, 0.12) * (0.4 - 0.06 * i)) for i in range(6)]
+    call = [(0.15, organ('G4', 0.10, 0.5)), (0.27, sum(organ(n, 0.38, 0.35) for n in ('C5', 'E5', 'G5')))]
+    return room(place((0, hit(2050, 90)), (0.35, hit(2200, 91) * 0.5), *rattle, *call), 0.2)
+
+
 # ---------------------------------------------------------------- stars
 
 
@@ -379,6 +399,7 @@ MENU = {
     'move': -27, 'change': -23, 'select': -18, 'back': -20, 'deny': -21, 'page': -25,
     'pick': -17, 'unpick': -20, 'lift': -22, 'drop': -20, 'shuffle': -22, 'ready': -18,
     'start': -17, 'pause': -19, 'resume': -19,
+    'coin_toss': -20, 'coin_land': -17,
 }
 POWERS = {
     'star_ready': -20, 'star_off': -23,
