@@ -37,6 +37,7 @@ const PLANNED_POWERS := [&"tongue_grab"]
 
 ## Name and one-line description of each power, for the select screen.
 const POWER_INFO := {
+	&"long_legs": ["LONG LEGS", "Catches balls nobody else can reach, but can't bend: grounders roll between his stilts."],
 	&"pitch_eater": ["CHOMP", "RB at bat: eats the pitch and grows for the rest of the game. Always a strike."],
 	&"ridiculous_speed": ["RIDICULOUS SPEED", "Stupidly fast. Good luck stopping in the field."],
 	&"tongue_grab": ["TONGUE GRAB", "Snags grounders and fly balls out of reach with his tongue."],
@@ -66,6 +67,8 @@ static func create_power(id: StringName) -> Power:
 	match id:
 		&"":
 			return null
+		&"long_legs":
+			return LongLegs.new()
 		&"overturned_call":
 			return OverturnedCall.new()
 		&"donut":

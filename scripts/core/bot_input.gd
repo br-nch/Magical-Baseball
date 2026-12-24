@@ -187,19 +187,18 @@ func _dive_or_jump(m, c: Fielder, f: InputFrame) -> int:
 	var r := c.catch_radius(MatchController.CATCH_RADIUS, m.ball.vel.length())
 	var top := c.catch_height(MatchController.CATCH_HEIGHT)
 	var button := 0
-	for i in mini(m.ball_path.size(), 8):
+	var mv := c.dive_move
+	for i in mini(m.ball_path.size(), ceili(mv.lead_max / MatchController.PATH_DT)):
 		var p: Vector3 = m.ball_path[i]
 		var t: float = (i + 1) * MatchController.PATH_DT
 		var to := Vector3(p.x - c.position.x, 0, p.z - c.position.z)
 		var up := p.y - c.position.y
-		if not c.can_catch(up):
-			continue
 		var run := r + c.speed_toward(to) * t
-		if to.length() < run and up < top:
+		if to.length() < run and up < top and c.can_catch(up):
 			return 0   # he gets there on his feet
 		if button != 0:
 			continue
-		if up < c.dive_move.max_height and t >= 0.15 and t <= 0.4 and to.length() < run + c.dive_move.ahead:
+		if up < mv.max_height and t >= mv.lead_min and t <= mv.lead_max and mv.covers(to.length(), t, r, run - r):
 			button = InputFrame.LT
 			f.stick = Vector2(to.x, -to.z).normalized()
 		elif up >= top and up < top + Fielder.JUMP_HEIGHT * 0.8 and t >= 0.2 and t <= 0.4 and to.length() < r:

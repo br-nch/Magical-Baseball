@@ -209,6 +209,12 @@ func can_catch(_up: float, _f: Fielder) -> bool:
 	return true
 
 
+## A live ball is going by at a height can_catch() turned down (called every
+## tick, wherever the ball is).
+func on_cant_catch(_f: Fielder, _match) -> void:
+	pass
+
+
 ## He has just caught or picked up the ball.
 func on_catch(_f: Fielder, _match) -> void:
 	pass
