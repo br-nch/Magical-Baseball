@@ -126,6 +126,7 @@ func _run() -> void:
 	_hit(20.0, -5.0)
 	r = m.runners[-1]
 	_check(is_equal_approx(r.current_speed(), normal * DonutPower.STROLL_SPEED), "donut: strolls")
+	_check(r.figure.skeleton.has_node("Frosting"), "frosting on the runner too")
 	m._move_runner(r, 1.0 / 60.0)
 	_check(r.figure.current == "stroll", "and looks it")
 	r.base_from = 1

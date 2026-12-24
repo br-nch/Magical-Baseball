@@ -27,3 +27,4 @@ hit_direction = 2
 spread = 0
 skin_color = Color(0.96, 0.95, 0.93, 1)
 model_id = "pierrot"
+powers = Array[StringName]([&"heartbreak"])

@@ -36,14 +36,13 @@ func cpu_chance(m) -> float:
 
 
 ## Frosting on his face for the rest of the at-bat, so both players can see it.
-func on_batter_ready(m) -> void:
+func dress(fig: PlayerFigure) -> void:
 	if fed:
-		DonutSnack.smear(m.batter_fig)
+		DonutSnack.smear(fig)
 
 
-func on_batter_runs(r: Runner, m) -> void:
+func on_batter_runs(_r: Runner, m) -> void:
 	if fed:
-		DonutSnack.smear(r.figure)
 		m.hud.sub_label.text = "%s thinks it's gone" % owner_character.display_name
 
 
