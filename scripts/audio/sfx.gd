@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## A sound is a file: assets/sounds/<name>.wav, or several takes of it,
 ## <name>_1.wav, <name>_2.wav and so on, picked at random without playing the
-## same one twice running. Names can have a folder in them (powers/honk). The
-## files are made by the scripts in tools/sounds/.
+## same one twice running. Names can have a folder in them (powers/honk). Long
+## ones can be .ogg instead, which is a tenth of the size. The files are made by the scripts in tools/sounds/.
 ##
 ## In a match, call MatchController.sound() or sound_loop(): they keep quiet in
 ## the game behind the menu and stop when the match goes away. Menus call ui().
@@ -69,15 +69,18 @@ static func ui(name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 ## Start a sound that repeats until its player is freed. Change volume_db on
 ## the player this returns to fade it.
 static func loop(parent: Node, name: StringName, volume_db := 0.0, bus := SFX) -> AudioStreamPlayer:
-	var w := stream(name) as AudioStreamWAV
-	if w == null:
+	var s := stream(name)
+	if s == null:
 		return null
-	w = w.duplicate()
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_begin = 0
-	w.loop_end = roundi(w.get_length() * w.mix_rate)
+	s = s.duplicate()
+	if s is AudioStreamWAV:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = roundi(s.get_length() * s.mix_rate)
+	elif s is AudioStreamOggVorbis:
+		s.loop = true
 	var p := AudioStreamPlayer.new()
-	p.stream = w
+	p.stream = s
 	p.volume_db = volume_db
 	p.bus = bus
 	parent.add_child(p)
@@ -89,11 +92,12 @@ static func loop(parent: Node, name: StringName, volume_db := 0.0, bus := SFX) -
 static func stream(name: StringName) -> AudioStream:
 	if not _takes.has(name):
 		var found: Array[AudioStream] = []
-		if ResourceLoader.exists(DIR + name + ".wav"):
-			found.append(load(DIR + name + ".wav"))
+		var file := _file(name)
+		if file != "":
+			found.append(load(file))
 		var n := 1
-		while ResourceLoader.exists("%s%s_%d.wav" % [DIR, name, n]):
-			found.append(load("%s%s_%d.wav" % [DIR, name, n]))
+		while _file("%s_%d" % [name, n]) != "":
+			found.append(load(_file("%s_%d" % [name, n])))
 			n += 1
 		if found.is_empty():
 			push_warning("no sound called %s" % name)
@@ -106,6 +110,13 @@ static func stream(name: StringName) -> AudioStream:
 		i = (i + 1) % takes.size()
 	_last_take[name] = i
 	return takes[i]
+
+
+static func _file(name: String) -> String:
+	for ext: String in [".wav", ".ogg"]:
+		if ResourceLoader.exists(DIR + name + ext):
+			return DIR + name + ext
+	return ""
 
 
 ## The volume settings (0 to FULL_VOLUME): "sound" is everything, "crowd" is

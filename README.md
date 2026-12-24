@@ -92,13 +92,14 @@ Each batter gets a rulebook strike zone (midpoint of shoulders and belt down to 
 
 ## Sound
 
-Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav`, or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
+Every sound goes through `Sfx` (`scripts/audio/sfx.gd`). A sound is a file, `assets/sounds/<name>.wav` (or `.ogg` for long ones), or several takes of it (`<name>_1.wav`, `<name>_2.wav`, ...) picked at random; names can include a folder.
 
 - In a match: `sound(&"powers/honk", volume_db, pitch, at, bus)` on `MatchController` (all but the name optional; `at` is a spot in the park, leave it out for a sound that is equally clear from every camera), and `sound_loop(name, volume_db, bus)` for one that repeats. Both keep quiet in the game behind the menu, pause with the game and stop when it ends.
 - In menus: `Sfx.ui(name)`.
 - Buses are in `default_bus_layout.tres`: SFX, Voice, Crowd and UI into Master, which has a limiter. Sound and Crowd volume are in the Options menu.
 - The files are made by Python scripts in `tools/sounds/` (needs numpy) with shared building blocks in `synth.py`. After adding files, open the project once and commit the `.import` files too.
 - `tests/sound_test.gd` checks the setup.
+- The crowd is `Crowd` (`scripts/audio/crowd.gd`): a murmur that gets restless with the count, the runners and the score, and a table of what they do when something happens. New moment in a match: `crowd.react(&"cheer", team)`, where `team` is who it was good for (they lean towards the home side). The files are built by `tools/sounds/crowd.py` from public domain recordings in `tools/sounds/crowd_sources/` plus made-up voices. `tests/crowd_test.gd` checks the reactions.
 
 ## Layout
 
